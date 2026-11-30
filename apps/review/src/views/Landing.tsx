@@ -2,7 +2,7 @@ import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReviewItem } from '@designhub/format/core';
 import { fixtureFiles } from '../lib/demo';
 import { Button } from '../ui/Button';
-import { Icon, Mark } from '../ui/Icon';
+import { BezdockMark, Icon, Mark } from '../ui/Icon';
 import { ItemRow } from '../ui/ItemRow';
 import data from './story.json';
 import { Tiles } from './Tiles';
@@ -348,7 +348,7 @@ export function Landing({ onSignIn }: { onSignIn: () => void }) {
       {/* Bezdock footer: same type size, colour, rule and spacing as bezdock.com's .bz-footer */}
       <footer className="mx-auto max-w-6xl px-4 md:px-6">
         <div className="flex flex-col items-start gap-x-6 gap-y-3 border-t border-line pt-6 pb-9 text-body text-ink-muted sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
-          <span>&copy; 2026 Bezdock&trade;. All rights reserved.</span>
+          <a href="https://bezdock.com" className="flex items-center gap-2"><BezdockMark /><span>&copy; 2026 Bezdock&trade;. All rights reserved.</span></a>
           <span>DesignHub is a <a href="https://bezdock.com" className="text-ink">Bezdock</a> tool</span>
         </div>
       </footer>

@@ -26,6 +26,15 @@ export function Icon({ name, size = 20, className = '' }: { name: IconName; size
   );
 }
 
+/** Bezdock Split mark (from bezdock.com icons.svg), used for the Bezdock endorsement in the footer. */
+export function BezdockMark({ size = 16 }: { size?: number }) {
+  return (
+    <svg aria-hidden width={size} height={size} viewBox="0 0 24 24" className="shrink-0 fill-ink">
+      <path d="M8 2h8a6 6 0 0 1 6 6v7.5H2V8a6 6 0 0 1 6-6ZM2 17.5h20V18a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4Z" />
+    </svg>
+  );
+}
+
 /** DesignHub mark, "Flipped, settling": the bezdock mark upside down (dock slab on top, block below) with one wedge, the change an agent proposes, settling into the open corner. Always monochrome ink. */
 export const MARK_BASE = 'M6 2h12a4 4 0 0 1 4 4v.5H2V6a4 4 0 0 1 4-4ZM2 8.5h9V22H8a6 6 0 0 1-6-6Z';
 export const MARK_PIECE = 'M14.5 10h7.5L14.5 19.5Z';
