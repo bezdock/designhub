@@ -40,12 +40,13 @@ What the plugin enforces while Claude works:
 - After an edit: impeccable's detector runs if the project has `impeccable` installed.
 - Stop: changed files are checked; Claude cannot finish with violations (3 rounds max).
 
-## Deploy the review app (Vercel)
+## Deploy the review app (Cloudflare Pages)
 
-The Vercel project builds from `apps/review` (settings in `apps/review/vercel.json`) and redeploys on every push to main. Sign-in functions live in `apps/review/api/` (Cloudflare Pages wrappers in `functions/` also work).
+Pages project via Git integration on `bezdock/designhub`, production branch `main`:
+root directory `apps/review`, framework None, build command `cd ../.. && pnpm install --frozen-lockfile && pnpm build:review`, output `dist`, env `NODE_VERSION=22`, `SKIP_DEPENDENCY_INSTALL=1`. Sign-in functions are in `apps/review/functions/` (Vercel equivalents in `apps/review/api/`).
 
 1. Open `https://<deployment>/setup`, press Create GitHub App (pre-filled: private, Contents + Pull requests write).
-2. Add the two values it shows to the Vercel project as `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET`, then redeploy.
+2. Add the two values it shows to the Pages project (Settings, Variables and Secrets) as `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET`, then redeploy.
 3. Install the app on the repos that have `design/`, and sign in. `/?demo` works without any setup and never writes to GitHub.
 
 Keys: `j` / `k` move, `a` approve, `r` reject (note inline, `⌘↵` to send), `A` approve all without problems, `1`-`5` switch views.
