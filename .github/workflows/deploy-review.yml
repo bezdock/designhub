@@ -1,0 +1,25 @@
+name: deploy-review
+# Deploys apps/review to Vercel (project designhub-review). The Hobby plan can't link
+# private org repos, so pushes deploy through the CLI. Needs repo secret VERCEL_TOKEN.
+on:
+  push:
+    branches: [main]
+    paths: [apps/review/**, packages/format/**, design/**, fixtures/sample/**, pnpm-lock.yaml, .github/workflows/deploy-review.yml]
+  workflow_dispatch:
+
+concurrency: deploy-review
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      VERCEL_ORG_ID: team_limfPNcBoq9EgLcZU3PIRK8J
+      VERCEL_PROJECT_ID: prj_dx6oarb9jvAHIXViKmUivEp34DvS
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Deploy (remote build, root apps/review)
+        if: env.VERCEL_TOKEN != ''
+        run: npx --yes vercel@65.16.0 deploy --prod --yes --token "$VERCEL_TOKEN"
+      - if: env.VERCEL_TOKEN == ''
+        run: echo "::warning::VERCEL_TOKEN secret not set, skipping deploy"
