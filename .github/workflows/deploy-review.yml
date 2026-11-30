@@ -1,6 +1,7 @@
 name: deploy-review
-# Deploys apps/review to Vercel (project designhub-review). The Hobby plan can't link
-# private org repos, so pushes deploy through the CLI. Needs repo secret VERCEL_TOKEN.
+# Deploys apps/review (static app + functions/) to Cloudflare Pages project designhub-review.
+# Needs repo secret CLOUDFLARE_API_TOKEN (template "Edit Cloudflare Workers").
+# CLOUDFLARE_ACCOUNT_ID is optional when the token reaches only one account.
 on:
   push:
     branches: [main]
@@ -13,13 +14,23 @@ jobs:
   deploy:
     runs-on: ubuntu-latest
     env:
-      VERCEL_ORG_ID: team_limfPNcBoq9EgLcZU3PIRK8J
-      VERCEL_PROJECT_ID: prj_dx6oarb9jvAHIXViKmUivEp34DvS
-      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      WRANGLER: pnpm dlx wrangler@4.162.0
     steps:
+      - if: env.CLOUDFLARE_API_TOKEN == ''
+        run: echo "::error::CLOUDFLARE_API_TOKEN secret not set" && exit 1
       - uses: actions/checkout@v4
-      - name: Deploy (remote build, root apps/review)
-        if: env.VERCEL_TOKEN != ''
-        run: npx --yes vercel@65.16.0 deploy --prod --yes --token "$VERCEL_TOKEN"
-      - if: env.VERCEL_TOKEN == ''
-        run: echo "::warning::VERCEL_TOKEN secret not set, skipping deploy"
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build:review
+      - name: Create Pages project if missing
+        working-directory: apps/review
+        run: $WRANGLER pages project create designhub-review --production-branch main || true
+      - name: Deploy
+        working-directory: apps/review
+        run: $WRANGLER pages deploy dist --project-name designhub-review --branch main --commit-dirty=true
