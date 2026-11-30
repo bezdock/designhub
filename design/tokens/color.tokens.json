@@ -1,0 +1,251 @@
+{
+  "$extensions": {
+    "designhub": {
+      "status": "in_review",
+      "by": "agent",
+      "pairs": [
+        [
+          "color.ink",
+          "color.canvas"
+        ],
+        [
+          "color.ink",
+          "color.panel"
+        ],
+        [
+          "color.ink-muted",
+          "color.canvas"
+        ],
+        [
+          "color.ink-muted",
+          "color.panel"
+        ],
+        [
+          "color.on-approve",
+          "color.approve"
+        ],
+        [
+          "color.on-reject",
+          "color.reject"
+        ],
+        [
+          "color.status-review",
+          "color.panel",
+          "large"
+        ],
+        [
+          "color.status-approved",
+          "color.panel",
+          "large"
+        ],
+        [
+          "color.status-deprecated",
+          "color.panel",
+          "large"
+        ],
+        [
+          "color.focus",
+          "color.canvas",
+          "ui"
+        ],
+        [
+          "color.line-strong",
+          "color.panel",
+          "ui"
+        ]
+      ]
+    }
+  },
+  "color": {
+    "$type": "color",
+    "graphite": {
+      "0": {
+        "$value": {
+          "colorSpace": "oklch",
+          "components": [
+            0.995,
+            0.002,
+            90
+          ]
+        }
+      },
+      "50": {
+        "$value": {
+          "colorSpace": "oklch",
+          "components": [
+            0.975,
+            0.004,
+            90
+          ]
+        }
+      },
+      "100": {
+        "$value": {
+          "colorSpace": "oklch",
+          "components": [
+            0.945,
+            0.005,
+            90
+          ]
+        }
+      },
+      "200": {
+        "$value": {
+          "colorSpace": "oklch",
+          "components": [
+            0.9,
+            0.006,
+            90
+          ]
+        }
+      },
+      "300": {
+        "$value": {
+          "colorSpace": "oklch",
+          "components": [
+            0.82,
+            0.008,
+            260
+          ]
+        }
+      },
+      "500": {
+        "$value": {
+          "colorSpace": "oklch",
+          "components": [
+            0.6,
+            0.012,
+            260
+          ]
+        }
+      },
+      "600": {
+        "$value": {
+          "colorSpace": "oklch",
+          "components": [
+            0.5,
+            0.014,
+            260
+          ]
+        }
+      },
+      "700": {
+        "$value": {
+          "colorSpace": "oklch",
+          "components": [
+            0.4,
+            0.016,
+            260
+          ]
+        }
+      },
+      "800": {
+        "$value": {
+          "colorSpace": "oklch",
+          "components": [
+            0.3,
+            0.016,
+            260
+          ]
+        }
+      },
+      "850": {
+        "$value": {
+          "colorSpace": "oklch",
+          "components": [
+            0.25,
+            0.015,
+            260
+          ]
+        }
+      },
+      "900": {
+        "$value": {
+          "colorSpace": "oklch",
+          "components": [
+            0.21,
+            0.014,
+            260
+          ]
+        }
+      },
+      "950": {
+        "$value": {
+          "colorSpace": "oklch",
+          "components": [
+            0.17,
+            0.012,
+            260
+          ]
+        }
+      }
+    },
+    "signal": {
+      "400": {
+        "$value": {
+          "colorSpace": "oklch",
+          "components": [
+            0.8,
+            0.15,
+            75
+          ]
+        },
+        "$description": "Focus and keyboard selection. Never an action."
+      },
+      "700": {
+        "$value": {
+          "colorSpace": "oklch",
+          "components": [
+            0.52,
+            0.12,
+            65
+          ]
+        }
+      }
+    },
+    "go": {
+      "300": {
+        "$value": {
+          "colorSpace": "oklch",
+          "components": [
+            0.8,
+            0.13,
+            150
+          ]
+        }
+      },
+      "600": {
+        "$value": {
+          "colorSpace": "oklch",
+          "components": [
+            0.5,
+            0.13,
+            150
+          ]
+        }
+      }
+    },
+    "stop": {
+      "300": {
+        "$value": {
+          "colorSpace": "oklch",
+          "components": [
+            0.8,
+            0.1,
+            28
+          ]
+        }
+      },
+      "600": {
+        "$value": {
+          "colorSpace": "oklch",
+          "components": [
+            0.52,
+            0.17,
+            28
+          ]
+        }
+      }
+    }
+  }
+}

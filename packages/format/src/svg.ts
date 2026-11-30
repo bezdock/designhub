@@ -1,6 +1,6 @@
 import { METADATA_RE, parseIconMeta } from './load.js';
 import type { IconMeta } from './schema.js';
-import type { Violation } from './violation.js';
+import { utf8Bytes, type Violation } from './violation.js';
 
 export const ICON_MAX_BYTES = 1536;
 
@@ -26,7 +26,7 @@ export function checkSvg(path: string, svg: string): Violation[] {
     }
   }
   if (/\sid="/.test(body)) v('icon-id', 'ids can collide when icons are inlined', 'remove id attributes', 'warn');
-  const bytes = Buffer.byteLength(svg);
+  const bytes = utf8Bytes(svg);
   if (bytes > ICON_MAX_BYTES) v('icon-size', `${bytes} B > ${ICON_MAX_BYTES} B`, 'simplify paths');
   return out;
 }

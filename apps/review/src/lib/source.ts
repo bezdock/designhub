@@ -1,0 +1,42 @@
+/** Where design files come from and where decisions are committed. GitHub in production, in-memory in demo mode. */
+
+export interface RepoRef { owner: string; repo: string; defaultBranch: string }
+
+export interface Target {
+  repo: RepoRef;
+  kind: 'pr' | 'branch';
+  /** branch name to read and commit to */
+  ref: string;
+  number?: number;
+  title?: string;
+  /** base branch for diffs (PRs only) */
+  baseRef?: string;
+  /** false for PRs from forks: we cannot commit there */
+  writable: boolean;
+  url?: string;
+  updatedAt?: string;
+}
+
+export interface CommitResult {
+  sha: string;
+  /** set when the commit had to open a new PR (decisions on the default branch) */
+  target?: Target;
+}
+
+export interface Snapshot {
+  files: Record<string, string>;
+  /** every path in the repo at that ref, to check impl/screen links */
+  paths: Set<string>;
+}
+
+export interface Source {
+  readonly mode: 'github' | 'demo';
+  user(): Promise<{ login: string }>;
+  repos(): Promise<RepoRef[]>;
+  targets(repo: RepoRef): Promise<Target[]>;
+  snapshot(repo: RepoRef, ref: string): Promise<Snapshot>;
+  commit(target: Target, changes: Record<string, string>, message: string): Promise<CommitResult>;
+}
+
+export const targetKey = (t: Pick<Target, 'kind' | 'ref' | 'number'>) => (t.kind === 'pr' ? `pr-${t.number}` : `branch-${t.ref}`);
+export const repoKey = (r: Pick<RepoRef, 'owner' | 'repo'>) => `${r.owner}/${r.repo}`;

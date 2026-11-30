@@ -1,0 +1,38 @@
+{
+  "name": "status-chip",
+  "description": "Item status. Text plus a shape, never color alone.",
+  "anatomy": [
+    "root",
+    "dot",
+    "label"
+  ],
+  "props": {
+    "status": [
+      "draft",
+      "in-review",
+      "approved",
+      "deprecated"
+    ]
+  },
+  "states": [
+    "default"
+  ],
+  "tokens": {
+    "draft.dot.bg": "{color.status-draft}",
+    "in-review.dot.bg": "{color.status-review}",
+    "approved.dot.bg": "{color.status-approved}",
+    "deprecated.dot.bg": "{color.status-deprecated}",
+    "label.fg": "{color.ink-muted}",
+    "label.type": "{type.caption}"
+  },
+  "rules": [
+    "Deprecated also strikes through the item name"
+  ],
+  "impl": "apps/review/src/ui/StatusChip.tsx",
+  "$extensions": {
+    "designhub": {
+      "status": "in_review",
+      "by": "agent"
+    }
+  }
+}

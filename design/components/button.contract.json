@@ -1,0 +1,53 @@
+{
+  "name": "button",
+  "description": "Review actions. Approve and reject are the only filled buttons.",
+  "anatomy": [
+    "root",
+    "label",
+    "kbd?"
+  ],
+  "props": {
+    "variant": [
+      "approve",
+      "reject",
+      "quiet"
+    ]
+  },
+  "states": [
+    "default",
+    "hover",
+    "focus-visible",
+    "disabled",
+    "loading"
+  ],
+  "async": true,
+  "tokens": {
+    "approve.root.bg": "{color.approve}",
+    "approve.label.fg": "{color.on-approve}",
+    "reject.root.bg": "{color.reject}",
+    "reject.label.fg": "{color.on-reject}",
+    "quiet.root.border": "{color.line-strong}",
+    "quiet.label.fg": "{color.ink}",
+    "root.radius": "{radius.control}",
+    "root.padding-x": "{space.inset.control}",
+    "label.type": "{type.body-sm}",
+    "kbd.type": "{type.code}",
+    "root.height": "{size.control}"
+  },
+  "a11y": {
+    "role": "button",
+    "minTarget": 24,
+    "focusRing": "{color.focus}"
+  },
+  "rules": [
+    "Every action shows its key",
+    "Never two filled buttons of the same variant in a view"
+  ],
+  "impl": "apps/review/src/ui/Button.tsx",
+  "$extensions": {
+    "designhub": {
+      "status": "in_review",
+      "by": "agent"
+    }
+  }
+}

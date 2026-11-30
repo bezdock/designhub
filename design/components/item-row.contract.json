@@ -1,0 +1,40 @@
+{
+  "name": "item-row",
+  "description": "One reviewable item in a list. Keyboard-first.",
+  "anatomy": [
+    "root",
+    "kind",
+    "name",
+    "status"
+  ],
+  "states": [
+    "default",
+    "hover",
+    "selected",
+    "focus-visible",
+    "disabled"
+  ],
+  "tokens": {
+    "root.bg@selected": "{color.selection}",
+    "root.height": "{size.row}",
+    "root.padding-x": "{space.inset.row}",
+    "name.type": "{type.body}",
+    "name.fg": "{color.ink}",
+    "kind.type": "{type.code}",
+    "kind.fg": "{color.ink-muted}"
+  },
+  "a11y": {
+    "role": "option",
+    "focusRing": "{color.focus}"
+  },
+  "impl": "apps/review/src/ui/ItemRow.tsx",
+  "rules": [
+    "j and k move, a approves, r rejects"
+  ],
+  "$extensions": {
+    "designhub": {
+      "status": "in_review",
+      "by": "agent"
+    }
+  }
+}

@@ -1,12 +1,10 @@
-import { existsSync } from 'node:fs';
-import { join } from 'node:path';
 import { contrast, hexOf, THRESHOLDS } from './color.js';
 import { items, type Design } from './load.js';
 import { buildManifest, manifestJson } from './manifest.js';
 import { type ColorValue, type Contract, MANIFEST_MAX_BYTES, Manifest, TOKEN_TYPES, type TokenType } from './schema.js';
 import { checkSvg } from './svg.js';
 import { aliasTarget, containsAlias, flattenFile, isAlias, resolveToken, type Token, tokenSet } from './tokens.js';
-import type { Violation } from './violation.js';
+import { utf8Bytes, type Violation } from './violation.js';
 
 export const BRAND_MAX_LINES = 60;
 const GENERIC_FONTS = ['inter', 'roboto', 'arial', 'helvetica', 'helvetica neue', 'system-ui', 'open sans', 'sans-serif'];
@@ -37,7 +35,7 @@ export interface ValidateOptions {
 export function validateDesign(design: Design, opts: ValidateOptions = {}): Violation[] {
   const out: Violation[] = [...design.problems];
   const push = (v: Violation) => out.push(v);
-  const exists = (p: string) => existsSync(join(design.root, p));
+  const exists = design.exists;
 
   /* tokens: shape, types */
   const all: Token[] = [];
@@ -168,7 +166,7 @@ export function validateDesign(design: Design, opts: ValidateOptions = {}): Viol
   } else {
     const r = Manifest.safeParse(design.manifestRaw);
     if (!r.success) push({ path: 'design/manifest.json', rule: 'manifest', severity: 'error', msg: r.error.issues[0]?.message ?? 'invalid' });
-    const bytes = Buffer.byteLength(JSON.stringify(design.manifestRaw));
+    const bytes = utf8Bytes(JSON.stringify(design.manifestRaw));
     if (bytes > MANIFEST_MAX_BYTES) push({ path: 'design/manifest.json', rule: 'manifest-size', severity: 'error', msg: `${bytes} B > ${MANIFEST_MAX_BYTES} B` });
     if (opts.drift !== false) {
       if (r.success && manifestJson(buildManifest(design)) !== manifestJson(r.data)) {

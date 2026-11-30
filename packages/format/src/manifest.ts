@@ -1,32 +1,34 @@
-import { createHash } from 'node:crypto';
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
-import { basename, join } from 'node:path';
-import { DESIGN_DIR, type Design, items } from './load.js';
+import { type Design, items } from './load.js';
 import type { Manifest, Status } from './schema.js';
 import { flattenFile } from './tokens.js';
 
 export const COMPONENTS_COLLAPSE_AT = 25;
 
-const hash = (s: string, n: number) => createHash('sha256').update(s).digest('hex').slice(0, n);
+/** cyrb53-style 64-bit string hash, pure JS so Node and the browser agree. */
+export function hashString(str: string, n = 7): string {
+  let h1 = 0xdeadbeef;
+  let h2 = 0x41c6ce57;
+  for (let i = 0; i < str.length; i++) {
+    const ch = str.charCodeAt(i);
+    h1 = Math.imul(h1 ^ ch, 2654435761);
+    h2 = Math.imul(h2 ^ ch, 1597334677);
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return ((h2 >>> 0).toString(16).padStart(8, '0') + (h1 >>> 0).toString(16).padStart(8, '0')).slice(0, n);
+}
+const hash = (s: string, n: number) => hashString(s, n);
 
 /** Content hash of everything under design/ except manifest.json and generated/. Changes iff the system changes. */
-export function designRev(root: string): string {
-  const dir = join(root, DESIGN_DIR);
-  const h = createHash('sha256');
-  const walk = (d: string, rel: string) => {
-    for (const f of readdirSync(d).sort()) {
-      const abs = join(d, f);
-      const r = rel ? `${rel}/${f}` : f;
-      if (r === 'manifest.json' || r === 'generated') continue;
-      if (statSync(abs).isDirectory()) walk(abs, r);
-      else h.update(`${r}\0`).update(readFileSync(abs)).update('\0');
-    }
-  };
-  if (existsSync(dir)) walk(dir, '');
-  return h.digest('hex').slice(0, 7);
+export function designRev(design: Design): string {
+  const parts = Object.keys(design.files)
+    .filter((p) => p !== 'design/manifest.json' && !p.startsWith('design/generated/'))
+    .sort()
+    .map((p) => `${p}\0${design.files[p]}`);
+  return hash(parts.join('\0'), 7);
 }
 
-export function buildManifest(design: Design, rev = designRev(design.root)): Manifest {
+export function buildManifest(design: Design, rev = designRev(design)): Manifest {
   const raw = design.manifestRaw ?? {};
   const counts: Record<string, Set<string>> = {};
   const nsToGroup = new Map<string, string>();
@@ -65,7 +67,7 @@ export function buildManifest(design: Design, rev = designRev(design.root)): Man
   const rejected = its.filter((i) => i.meta.status === 'draft' && i.meta.note).length;
   const m: Manifest = {
     v: 1,
-    name: typeof raw.name === 'string' ? raw.name : basename(design.root),
+    name: typeof raw.name === 'string' ? raw.name : design.root.split(/[\\/]/).filter(Boolean).pop() ?? 'design',
     stack: typeof raw.stack === 'string' ? raw.stack : 'unknown',
     themes: design.themes,
     tokens,

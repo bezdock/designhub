@@ -1,9 +1,9 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, sep } from 'node:path';
 import { checkCode, checkComponentUsage, codeContext, UI_FILE_RE } from './code-check.js';
-import { generateAll } from './generate.js';
-import { type Design, loadDesign } from './load.js';
-import { buildManifest, manifestJson } from './manifest.js';
+import { buildOutputs, generateAll } from './generate.js';
+import type { Design } from './load.js';
+import { loadDesign } from './fs.js';
 import type { Manifest } from './schema.js';
 import { validateDesign } from './validate.js';
 import type { Violation } from './violation.js';
@@ -11,8 +11,7 @@ import type { Violation } from './violation.js';
 /** Regenerate design/manifest.json and design/generated/*. Returns what changed. */
 export function buildDesign(root: string): { manifest: Manifest; changed: string[] } {
   const design = loadDesign(root);
-  const manifest = buildManifest(design);
-  const files: Record<string, string> = { 'design/manifest.json': `${manifestJson(manifest)}\n`, ...generateAll(design) };
+  const { manifest, files } = buildOutputs(design);
   const changed: string[] = [];
   for (const [p, content] of Object.entries(files)) {
     const abs = join(root, p);

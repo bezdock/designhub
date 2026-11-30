@@ -1,0 +1,70 @@
+{
+  "$extensions": {
+    "designhub": {
+      "status": "in_review",
+      "by": "agent"
+    }
+  },
+  "color": {
+    "$type": "color",
+    "canvas": {
+      "$value": "{color.graphite.950}",
+      "$description": "App background"
+    },
+    "panel": {
+      "$value": "{color.graphite.900}",
+      "$description": "Lists and preview panes"
+    },
+    "sunken": {
+      "$value": "{color.graphite.850}",
+      "$description": "Wells, code, swatch backdrops"
+    },
+    "ink": {
+      "$value": "{color.graphite.50}",
+      "$description": "Primary text"
+    },
+    "ink-muted": {
+      "$value": "{color.graphite.300}",
+      "$description": "Secondary text, metadata"
+    },
+    "line": {
+      "$value": "{color.graphite.800}",
+      "$description": "Hairline dividers"
+    },
+    "line-strong": {
+      "$value": "{color.graphite.500}",
+      "$description": "Control borders"
+    },
+    "selection": {
+      "$value": "{color.graphite.800}",
+      "$description": "Selected row background"
+    },
+    "focus": {
+      "$value": "{color.signal.400}"
+    },
+    "approve": {
+      "$value": "{color.go.300}"
+    },
+    "on-approve": {
+      "$value": "{color.graphite.950}"
+    },
+    "reject": {
+      "$value": "{color.stop.300}"
+    },
+    "on-reject": {
+      "$value": "{color.graphite.950}"
+    },
+    "status-draft": {
+      "$value": "{color.graphite.300}"
+    },
+    "status-review": {
+      "$value": "{color.signal.400}"
+    },
+    "status-approved": {
+      "$value": "{color.go.300}"
+    },
+    "status-deprecated": {
+      "$value": "{color.stop.300}"
+    }
+  }
+}

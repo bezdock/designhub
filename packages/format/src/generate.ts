@@ -1,7 +1,8 @@
 import { stringify } from 'yaml';
 import { cssColor, hexOf } from './color.js';
 import type { Design } from './load.js';
-import type { ColorValue, DimensionValue, DurationValue } from './schema.js';
+import { buildManifest, manifestJson } from './manifest.js';
+import type { ColorValue, DimensionValue, DurationValue, Manifest } from './schema.js';
 import { aliasTarget, cssVar, formatValue, isAlias, resolveToken, type Token, type TokenSet, tokenSet } from './tokens.js';
 import { parseContractKey } from './validate.js';
 
@@ -66,8 +67,11 @@ export function tailwindCss(design: Design): string {
   const rest = (n: string) => n.split('.').slice(1).join('-');
   const last = (n: string) => n.split('.').at(-1)!;
   const lines: string[] = [];
+  // expose semantic colors only (when there are any) so classes can't bypass the semantic layer
+  const hasSemanticColors = [...set.values()].some((t) => t.name.startsWith('color.') && t.tier === 'semantic');
   for (const t of [...set.values()].sort(sortByName)) {
     const ref = `var(${cssVar(t.name)})`;
+    if (hasSemanticColors && t.name.startsWith('color.') && t.tier === 'primitive') continue;
     const ns = t.name.split('.')[0];
     let type = t.type;
     if (!type) {
@@ -240,4 +244,10 @@ export function generateAll(design: Design): GeneratedFiles {
     'design/generated/tokens.ts': tokensTs(design),
     'design/generated/DESIGN.md': designMd(design),
   };
+}
+
+/** manifest.json + generated/ for a design, without touching disk. */
+export function buildOutputs(design: Design): { manifest: Manifest; files: GeneratedFiles } {
+  const manifest = buildManifest(design);
+  return { manifest, files: { 'design/manifest.json': `${manifestJson(manifest)}\n`, ...generateAll(design) } };
 }

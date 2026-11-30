@@ -1,5 +1,3 @@
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
-import { join, posix, relative, sep } from 'node:path';
 import { Contract, FileMeta, Flow, IconMeta, type Meta } from './schema.js';
 import type { Violation } from './violation.js';
 
@@ -17,8 +15,12 @@ export interface FlowEntry { path: string; name: string; json: unknown; data?: F
 export interface IconEntry { path: string; name: string; svg: string; meta?: IconMeta }
 
 export interface Design {
-  /** absolute repo root (parent of design/) */
+  /** repo root (parent of design/); absolute on disk, '' in the browser */
   root: string;
+  /** every file under design/, keyed by repo-relative path */
+  files: Record<string, string>;
+  /** does a repo-relative path exist (impl, screens)? */
+  exists: (path: string) => boolean;
   manifestRaw?: Record<string, unknown>;
   brand?: string;
   tokenFiles: TokenFileEntry[];
@@ -34,15 +36,11 @@ export interface Design {
 
 export const DESIGN_DIR = 'design';
 
-const rel = (root: string, abs: string) => relative(root, abs).split(sep).join(posix.sep);
-const list = (dir: string, ext: string) =>
-  existsSync(dir) && statSync(dir).isDirectory()
-    ? readdirSync(dir).filter((f) => f.endsWith(ext)).sort()
-    : [];
+const D = `${DESIGN_DIR}/`;
 
-function readJson(abs: string, path: string, problems: Violation[]): unknown {
+function readJson(text: string, path: string, problems: Violation[]): unknown {
   try {
-    return JSON.parse(readFileSync(abs, 'utf8'));
+    return JSON.parse(text);
   } catch (e) {
     problems.push({ path, rule: 'json', severity: 'error', msg: (e as Error).message.split('\n')[0]! });
     return undefined;
@@ -72,27 +70,40 @@ export function themeOrder(themes: string[]): string[] {
   return [...themes].sort((a, b) => (a === 'light' ? -1 : b === 'light' ? 1 : a.localeCompare(b)));
 }
 
-export function loadDesign(root: string): Design {
-  const d = join(root, DESIGN_DIR);
+/** Files directly inside a design/ subfolder with an extension, sorted. */
+function inDir(files: Record<string, string>, dir: string, ext: string): string[] {
+  const prefix = `${D}${dir}/`;
+  return Object.keys(files)
+    .filter((p) => p.startsWith(prefix) && !p.slice(prefix.length).includes('/') && p.endsWith(ext))
+    .sort();
+}
+const fileName = (p: string) => p.slice(p.lastIndexOf('/') + 1);
+
+export interface ParseOptions { root?: string; exists?: (path: string) => boolean }
+
+/**
+ * Pure parser: works in Node and the browser.
+ * `files` maps repo-relative paths (design/...) to contents.
+ */
+export function parseDesign(files: Record<string, string>, opts: ParseOptions = {}): Design {
   const problems: Violation[] = [];
   const design: Design = {
-    root, tokenFiles: [], themes: [], contracts: [], flows: [], icons: [], reviews: new Map(), problems,
+    root: opts.root ?? '', files, exists: opts.exists ?? ((p) => p in files),
+    tokenFiles: [], themes: [], contracts: [], flows: [], icons: [], reviews: new Map(), problems,
   };
-  if (!existsSync(d)) {
+  if (!Object.keys(files).some((p) => p.startsWith(D))) {
     problems.push({ path: DESIGN_DIR, rule: 'missing', severity: 'error', msg: 'no design/ folder' });
     return design;
   }
-  const mf = join(d, 'manifest.json');
-  if (existsSync(mf)) {
-    const j = readJson(mf, rel(root, mf), problems);
+  const mf = `${D}manifest.json`;
+  if (files[mf] !== undefined) {
+    const j = readJson(files[mf], mf, problems);
     if (j && typeof j === 'object') design.manifestRaw = j as Record<string, unknown>;
   }
-  const brand = join(d, 'brand.md');
-  if (existsSync(brand)) design.brand = readFileSync(brand, 'utf8');
+  if (files[`${D}brand.md`] !== undefined) design.brand = files[`${D}brand.md`];
 
-  const addTokenFile = (abs: string, group: string, theme?: string) => {
-    const path = rel(root, abs);
-    const json = readJson(abs, path, problems);
+  const addTokenFile = (path: string, group: string, theme?: string) => {
+    const json = readJson(files[path]!, path, problems);
     if (!json || typeof json !== 'object' || Array.isArray(json)) return;
     const entry: TokenFileEntry = { path, group, json: json as Record<string, unknown> };
     if (theme) entry.theme = theme;
@@ -102,23 +113,17 @@ export function loadDesign(root: string): Design {
     else problems.push({ path, rule: 'status', severity: 'error', msg: 'missing or invalid $extensions.designhub', fix: 'add {"status":"draft","by":"agent"}' });
     design.tokenFiles.push(entry);
   };
-  const td = join(d, 'tokens');
-  for (const f of list(td, '.tokens.json')) addTokenFile(join(td, f), f.replace('.tokens.json', ''));
-  const thd = join(td, 'themes');
-  for (const f of list(thd, '.tokens.json')) {
-    const t = f.replace('.tokens.json', '');
+  for (const p of inDir(files, 'tokens', '.tokens.json')) addTokenFile(p, fileName(p).replace('.tokens.json', ''));
+  for (const p of inDir(files, 'tokens/themes', '.tokens.json')) {
+    const t = fileName(p).replace('.tokens.json', '');
     design.themes.push(t);
-    addTokenFile(join(thd, f), `themes/${t}`, t);
+    addTokenFile(p, `themes/${t}`, t);
   }
   design.themes = themeOrder(design.themes);
 
-  const cd = join(d, 'components');
-  for (const f of list(cd, '.contract.json')) {
-    const abs = join(cd, f);
-    const path = rel(root, abs);
-    const name = f.replace('.contract.json', '');
-    const json = readJson(abs, path, problems);
-    const entry: ContractEntry = { path, name, json };
+  for (const path of inDir(files, 'components', '.contract.json')) {
+    const json = readJson(files[path]!, path, problems);
+    const entry: ContractEntry = { path, name: fileName(path).replace('.contract.json', ''), json };
     if (json !== undefined) {
       const r = Contract.safeParse(json);
       if (r.success) entry.data = r.data;
@@ -126,13 +131,9 @@ export function loadDesign(root: string): Design {
     }
     design.contracts.push(entry);
   }
-
-  const fd = join(d, 'flows');
-  for (const f of list(fd, '.flow.json')) {
-    const abs = join(fd, f);
-    const path = rel(root, abs);
-    const json = readJson(abs, path, problems);
-    const entry: FlowEntry = { path, name: f.replace('.flow.json', ''), json };
+  for (const path of inDir(files, 'flows', '.flow.json')) {
+    const json = readJson(files[path]!, path, problems);
+    const entry: FlowEntry = { path, name: fileName(path).replace('.flow.json', ''), json };
     if (json !== undefined) {
       const r = Flow.safeParse(json);
       if (r.success) entry.data = r.data;
@@ -140,19 +141,14 @@ export function loadDesign(root: string): Design {
     }
     design.flows.push(entry);
   }
-
-  const id = join(d, 'icons');
-  for (const f of list(id, '.svg')) {
-    const abs = join(id, f);
-    const svg = readFileSync(abs, 'utf8');
-    const entry: IconEntry = { path: rel(root, abs), name: f.replace('.svg', ''), svg };
+  for (const path of inDir(files, 'icons', '.svg')) {
+    const svg = files[path]!;
+    const entry: IconEntry = { path, name: fileName(path).replace('.svg', ''), svg };
     const { meta } = parseIconMeta(svg);
     if (meta) entry.meta = meta;
     design.icons.push(entry);
   }
-
-  const rd = join(d, 'reviews');
-  for (const f of list(rd, '.md')) design.reviews.set(`reviews/${f}`, readFileSync(join(rd, f), 'utf8'));
+  for (const path of inDir(files, 'reviews', '.md')) design.reviews.set(path.slice(D.length), files[path]!);
   return design;
 }
 

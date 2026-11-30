@@ -16,3 +16,5 @@ export function formatViolation(v: Violation): string {
 }
 
 export const hasErrors = (vs: Violation[]) => vs.some((v) => v.severity === 'error');
+
+export const utf8Bytes = (s: string) => new TextEncoder().encode(s).length;

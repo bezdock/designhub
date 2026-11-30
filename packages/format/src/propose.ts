@@ -1,7 +1,8 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { buildDesign } from './build.js';
-import { loadDesign, parseIconMeta } from './load.js';
+import { loadDesign } from './fs.js';
+import { parseIconMeta } from './load.js';
 import { KEBAB_RE, type Meta } from './schema.js';
 import { setIconMeta } from './svg.js';
 import { validateDesign } from './validate.js';

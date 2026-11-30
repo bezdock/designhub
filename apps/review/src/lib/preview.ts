@@ -1,0 +1,81 @@
+import { parseContractKey } from '@designhub/format/core';
+import type { CSSProperties } from 'react';
+import { type Contract, resolveCss, type TokenSet } from './model';
+
+export interface PartPreview { name: string; style: CSSProperties }
+export interface Cell { root: CSSProperties; parts: PartPreview[]; styled: boolean }
+export interface Matrix { axis?: string; variants: string[]; states: string[]; cell: (variant: string | undefined, state: string) => Cell }
+
+/** Pick the prop that becomes the matrix rows: "variant" if present, else the first enum prop. */
+export function variantAxis(c: Contract): { axis?: string; values: string[]; defaults: Set<string> } {
+  const enums = Object.entries(c.props ?? {}).filter((e): e is [string, string[]] => Array.isArray(e[1]));
+  const axis = enums.find(([k]) => k === 'variant') ?? enums[0];
+  const defaults = new Set<string>();
+  for (const [k, vals] of enums) if (k !== axis?.[0]) defaults.add(vals.includes('md') ? 'md' : vals[0]!);
+  return { ...(axis ? { axis: axis[0] } : {}), values: axis?.[1] ?? [], defaults };
+}
+
+function apply(style: CSSProperties, prop: string, css: string, raw: string) {
+  switch (prop) {
+    case 'bg': style.background = css; break;
+    case 'fg': case 'color': case 'icon-color': style.color = css; break;
+    case 'border': style.border = `1px solid ${css}`; break;
+    case 'outline': style.outline = `1px solid ${css}`; break;
+    case 'radius': style.borderRadius = css; break;
+    case 'padding': style.padding = css; break;
+    case 'padding-x': style.paddingInline = css; break;
+    case 'padding-y': style.paddingBlock = css; break;
+    case 'gap': style.gap = css; break;
+    case 'height': style.minHeight = css; break;
+    case 'width': style.width = css; break;
+    case 'size': style.width = css; style.height = css; break;
+    case 'border-width': style.borderWidth = css; break;
+    case 'shadow': style.boxShadow = css; break;
+    case 'type': {
+      style.font = css;
+      const ls = / ls=(\S+)$/.exec(raw)?.[1];
+      if (ls) style.letterSpacing = ls;
+      break;
+    }
+    default: break;
+  }
+}
+
+/** Contract -> variant x state matrix rendered with resolved token values for one theme. */
+export function componentMatrix(c: Contract, set: TokenSet): Matrix {
+  const { axis, values, defaults } = variantAxis(c);
+  const parsed = Object.entries(c.tokens).flatMap(([k, ref]) => {
+    const key = parseContractKey(k);
+    return key ? [{ ...key, ref: ref.slice(1, -1) }] : [];
+  });
+  const parts = c.anatomy
+    .map((a) => ({ name: a.replace(/\?$/, ''), optional: a.endsWith('?') }))
+    .filter((p) => p.name !== 'root' && (!p.optional || parsed.some((t) => t.part === p.name)));
+  const focusRing = c.a11y?.focusRing ? resolveCss(set, c.a11y.focusRing.slice(1, -1)) : undefined;
+
+  const cell = (variant: string | undefined, state: string): Cell => {
+    let styled = state === 'default';
+    const styleFor = (part: string): CSSProperties => {
+      const s: CSSProperties = {};
+      const rank = (t: (typeof parsed)[number]) => (t.variant ? 2 : 0) + (t.state ? 1 : 0);
+      const matching = parsed
+        .filter((t) => t.part === part && (!t.state || t.state === state) && (!t.variant || t.variant === variant || defaults.has(t.variant)))
+        .sort((a, b) => rank(a) - rank(b));
+      for (const t of matching) {
+        const r = resolveCss(set, t.ref);
+        if (!r) continue;
+        if (t.state === state && state !== 'default') styled = true;
+        apply(s, t.prop, r.css, r.text);
+      }
+      return s;
+    };
+    const root: CSSProperties = { display: 'inline-flex', alignItems: 'center', gap: 6, ...styleFor('root') };
+    if (state === 'focus-visible' && focusRing) {
+      root.outline = `2px solid ${focusRing.css}`;
+      root.outlineOffset = 2;
+      styled = true;
+    }
+    return { root, parts: parts.map((p) => ({ name: p.name, style: styleFor(p.name) })), styled };
+  };
+  return { ...(axis ? { axis } : {}), variants: values, states: c.states, cell };
+}
