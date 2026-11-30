@@ -13,6 +13,7 @@ import { Catalog, type CatalogView } from './views/Catalog';
 import { Detail } from './views/Detail';
 import { Thumb } from './views/previews';
 import { SignIn } from './views/SignIn';
+import { type LoadStep, LoadingInbox } from './views/Shell';
 
 type View = 'inbox' | CatalogView;
 const VIEWS: { id: View; label: string; short: string; key: string; icon: IconName }[] = [
@@ -60,6 +61,7 @@ export function App() {
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [log, setLog] = useState<LogLine[]>([]);
+  const [steps, setSteps] = useState<LoadStep[]>([]);
   const say = useCallback((text: string, err = false) => {
     const id = Date.now() + Math.random();
     setLog((l) => [...l.slice(-2), { id, text, ...(err ? { error: true } : {}) }]);
@@ -72,10 +74,22 @@ export function App() {
     (async () => {
       try {
         setState('loading');
+        const done: LoadStep[] = [];
+        const step = (label: string) => { if (live) setSteps([...done, { label, done: false }]); };
+        const finish = (label: string, detail?: string) => { done.push({ label, done: true, ...(detail ? { detail } : {}) }); };
+        step(source.mode === 'demo' ? 'Opening the sample repo' : 'Checking your GitHub sign-in');
         const u = await source.user();
+        finish(source.mode === 'demo' ? 'Opened the sample repo' : 'Signed in', `@${u.login}`);
+        step('Finding repos with design/');
         const repos = await source.repos();
+        finish('Found repos with design/', String(repos.length));
+        step('Listing open pull requests');
         const targets = (await Promise.all(repos.map((r) => source.targets(r)))).flat();
-        const loaded = await Promise.all(targets.map(async (t) => ({ key: fullKey(t), loaded: await loadTarget(source, t) })));
+        finish('Listed branches and pull requests', String(targets.length));
+        let read = 0;
+        const reading = () => { if (live) setSteps([...done, { label: 'Reading design files', detail: `${read}/${targets.length}`, done: false }]); };
+        reading();
+        const loaded = await Promise.all(targets.map(async (t) => { const l = await loadTarget(source, t); read++; reading(); return { key: fullKey(t), loaded: l }; }));
         if (!live) return;
         setLogin(u.login);
         setEntries(loaded);
@@ -216,7 +230,7 @@ export function App() {
         </p>
       )}
 
-      {state === 'loading' && <Loading />}
+      {state === 'loading' && <LoadingInbox steps={steps} />}
       {state === 'error' && (
         <div className="mx-auto w-full max-w-md px-4 py-12" role="alert">
           <h1 className="text-title-sm text-ink">Could not load design folders</h1>
@@ -323,14 +337,6 @@ export function App() {
 
 function Count({ n }: { n: number }) {
   return <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-accent px-1.5 font-mono text-caption text-on-accent">{n}</span>;
-}
-
-function Loading() {
-  return (
-    <div className="grid gap-3 px-4 py-6 md:max-w-sm" role="status" aria-label="Loading design folders">
-      {[0, 1, 2, 3, 4].map((i) => <div key={i} className="h-11 animate-pulse rounded-control bg-sunken" />)}
-    </div>
-  );
 }
 
 function targetLabel(t: Target) {

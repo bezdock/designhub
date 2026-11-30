@@ -206,7 +206,7 @@ export function Tiles() {
   }, []);
   return (
     <div ref={ref} data-live={live || undefined} className="dh-tiles grid gap-4 md:grid-cols-6">
-      <Tile className="md:col-span-3" title="Contrast is measured, not guessed" body="Every color pair is checked with APCA and WCAG in each theme before a proposal reaches you. These numbers are computed live."><ContrastViz /></Tile>
+      <Tile className="md:col-span-3" title="Contrast is measured, not guessed" body="Every color pair is checked with APCA and WCAG in each theme before a proposal reaches you. These numbers come from the same checker."><ContrastViz /></Tile>
       <Tile className="md:col-span-3" title="Raw values bounce" body="Hooks check each edit before it is written and answer with the token to use, in one line, so the agent fixes it on its own."><HookViz /></Tile>
       <Tile className="md:col-span-2" title="Both themes, always" body="Proposals render on the system's own light and dark surfaces."><ThemeViz /></Tile>
       <Tile className="md:col-span-2" title="Icons on the grid" body="SVGs are checked for viewBox, stroke and size, then previewed at 16 to 40px."><IconsViz /></Tile>
@@ -214,6 +214,35 @@ export function Tiles() {
       <Tile className="md:col-span-2" title="Keyboard first" body="j and k move, a approves, r rejects with a note. No modals."><KeysViz /></Tile>
       <Tile className="md:col-span-2" title="Every decision is a commit" body="Approvals land on the agent's pull request with generated CSS kept in sync. You merge."><GitViz /></Tile>
       <Tile className="md:col-span-2" title="Swipe on your phone" body="Each proposal is a card: right approves, left asks for a change."><PhoneViz /></Tile>
+    </div>
+  );
+}
+
+const TIPS = [
+  { title: 'Keyboard first', body: 'j and k move, a approves, r rejects with a note.', Viz: KeysViz },
+  { title: 'Raw values bounce', body: 'Hooks answer a hardcoded value with the token to use.', Viz: HookViz },
+  { title: 'Contrast is measured', body: 'Every color pair is checked with APCA and WCAG, per theme.', Viz: ContrastViz },
+  { title: 'Every decision is a commit', body: 'Approvals land on the agent\'s pull request. You merge.', Viz: GitViz },
+];
+
+/** One tile at a time, shown while the app reads your repos. */
+export function LoadingTip() {
+  const i = useStep(TIPS.length, 6000);
+  const { title, body, Viz } = TIPS[i]!;
+  return (
+    <div className="dh-tiles w-full max-w-md" data-live="">
+      <article key={title} className="dh-enter overflow-hidden rounded-sheet border border-line bg-panel shadow-md shadow-edge">
+        <div className="dh-canvas flex h-56 items-center justify-center overflow-hidden border-b border-line"><Viz /></div>
+        <div className="flex items-start justify-between gap-4 p-4">
+          <div>
+            <h2 className="text-title-sm text-ink">{title}</h2>
+            <p className="mt-1 text-body-sm text-ink-muted">{body}</p>
+          </div>
+          <span className="flex shrink-0 gap-1 pt-2" aria-hidden>
+            {TIPS.map((t, k) => <span key={t.title} className={`h-1 rounded-full transition-all duration-(--motion-duration-base) ${k === i ? 'w-4 bg-accent' : 'w-1 bg-line-strong'}`} />)}
+          </span>
+        </div>
+      </article>
     </div>
   );
 }

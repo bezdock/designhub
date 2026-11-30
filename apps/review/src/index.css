@@ -90,3 +90,8 @@
 @keyframes dh-blink { 50% { opacity: 0; } }
 .dh-beat { animation: dh-beat calc(var(--motion-duration-slow) * 5) var(--motion-ease-standard) infinite; }
 @keyframes dh-beat { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.35; transform: scale(0.7); } }
+
+/* loading skeletons: a soft sweep across sunken surfaces */
+.dh-shimmer { background: linear-gradient(90deg, var(--color-sunken) 0%, var(--color-raised) 50%, var(--color-sunken) 100%); background-size: 200% 100%; animation: dh-sweep calc(var(--motion-duration-slow) * 5) var(--motion-ease-standard) infinite; }
+@keyframes dh-sweep { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+@media (prefers-reduced-motion: reduce) { .dh-shimmer { animation: none; } }
