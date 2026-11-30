@@ -12,7 +12,7 @@
       "$description": "App background"
     },
     "panel": {
-      "$value": "{color.carbon.950}",
+      "$value": "{color.carbon.925}",
       "$description": "Lists, panes and cards"
     },
     "raised": {
@@ -20,11 +20,11 @@
       "$description": "Cards and bars that sit above a panel"
     },
     "sunken": {
-      "$value": "{color.carbon.925}",
+      "$value": "{color.carbon.950}",
       "$description": "Wells, code, swatch backdrops"
     },
     "ink": {
-      "$value": "{color.carbon.50}",
+      "$value": "{color.carbon.25}",
       "$description": "Primary text"
     },
     "ink-muted": {
@@ -48,14 +48,11 @@
       "$description": "Selected row background"
     },
     "focus": {
-      "$value": "{color.iris.300}"
+      "$value": "{color.signal.400}"
     },
     "accent": {
-      "$value": "{color.iris.300}",
-      "$description": "DesignHub brand: focus rings, selection marker, current view"
-    },
-    "on-accent": {
-      "$value": "{color.carbon.1000}"
+      "$value": "{color.signal.400}",
+      "$description": "Bezdock signal orange: live, focus, current view, selection marker. Never a fill for buttons, text blocks or decisions"
     },
     "approve": {
       "$value": "{color.go.300}"
@@ -70,13 +67,14 @@
       "$value": "{color.carbon.1000}"
     },
     "status-review": {
-      "$value": "{color.signal.400}"
+      "$value": "{color.signal.400}",
+      "$description": "In review uses the live signal, so the palette keeps one strong hue"
     },
     "status-approved": {
       "$value": "{color.go.300}"
     },
     "status-deprecated": {
-      "$value": "{color.stop.300}"
+      "$value": "{color.carbon.400}"
     },
     "status-draft": {
       "$value": "{color.carbon.400}"

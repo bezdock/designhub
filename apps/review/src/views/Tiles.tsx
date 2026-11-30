@@ -147,7 +147,7 @@ function KeysViz() {
       </ul>
       <div className="flex justify-center gap-1.5">
         {['j', 'k', 'a', 'r'].map((k) => (
-          <kbd key={k} className={`inline-flex size-8 items-center justify-center rounded-control border font-mono text-code transition-all duration-(--motion-duration-fast) ${KEYS[step] === k ? 'translate-y-px border-accent bg-accent text-on-accent' : 'border-line bg-raised text-ink-muted shadow-sm'}`}>{k}</kbd>
+          <kbd key={k} className={`inline-flex size-8 items-center justify-center rounded-control border font-mono text-code transition-all duration-(--motion-duration-fast) ${KEYS[step] === k ? 'translate-y-px border-accent bg-ink text-canvas' : 'border-line bg-raised text-ink-muted shadow-sm'}`}>{k}</kbd>
         ))}
       </div>
     </div>

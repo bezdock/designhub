@@ -347,8 +347,11 @@ export function Landing({ onSignIn }: { onSignIn: () => void }) {
 
       <footer className="border-t border-line">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-3 px-4 py-6 text-caption text-ink-faint md:px-6">
-          <Mark size={16} />DesignHub
-          <a href="/setup" className="ml-auto hover:text-ink">Set up sign-in</a>
+          <Mark size={16} /><span>&copy; 2026 Bezdock&trade;. All rights reserved.</span>
+          <span className="ml-auto flex flex-wrap gap-x-4 gap-y-1">
+            <a href="/setup" className="hover:text-ink">Set up sign-in</a>
+            <span>DesignHub is a <a href="https://bezdock.com" className="text-ink-muted hover:text-ink">Bezdock</a> tool</span>
+          </span>
         </div>
       </footer>
     </div>
