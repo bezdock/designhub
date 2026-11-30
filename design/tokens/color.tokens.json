@@ -38,10 +38,6 @@
           "color.reject"
         ],
         [
-          "color.on-accent",
-          "color.accent"
-        ],
-        [
           "color.status-review",
           "color.panel",
           "large"
@@ -78,7 +74,7 @@
           "components": [
             0.997,
             0.001,
-            270
+            263
           ]
         }
       },
@@ -88,17 +84,18 @@
           "components": [
             0.985,
             0.002,
-            270
+            263
           ]
-        }
+        },
+        "$description": "Bezdock paper #FAFAFA"
       },
       "50": {
         "$value": {
           "colorSpace": "oklch",
           "components": [
-            0.97,
+            0.965,
             0.003,
-            270
+            263
           ]
         }
       },
@@ -106,9 +103,9 @@
         "$value": {
           "colorSpace": "oklch",
           "components": [
-            0.94,
+            0.935,
             0.004,
-            270
+            263
           ]
         }
       },
@@ -116,9 +113,9 @@
         "$value": {
           "colorSpace": "oklch",
           "components": [
-            0.9,
+            0.895,
             0.006,
-            270
+            263
           ]
         }
       },
@@ -126,9 +123,9 @@
         "$value": {
           "colorSpace": "oklch",
           "components": [
-            0.82,
-            0.008,
-            270
+            0.8,
+            0.012,
+            263
           ]
         }
       },
@@ -136,19 +133,20 @@
         "$value": {
           "colorSpace": "oklch",
           "components": [
-            0.7,
-            0.01,
-            270
+            0.682,
+            0.018,
+            263
           ]
-        }
+        },
+        "$description": "Bezdock slate (#9096A1), nudged 1% lighter to pass APCA on panels"
       },
       "500": {
         "$value": {
           "colorSpace": "oklch",
           "components": [
-            0.58,
-            0.012,
-            270
+            0.6,
+            0.018,
+            263
           ]
         }
       },
@@ -156,9 +154,9 @@
         "$value": {
           "colorSpace": "oklch",
           "components": [
-            0.47,
-            0.012,
-            270
+            0.46,
+            0.016,
+            263
           ]
         }
       },
@@ -166,9 +164,9 @@
         "$value": {
           "colorSpace": "oklch",
           "components": [
-            0.38,
-            0.012,
-            270
+            0.39,
+            0.015,
+            263
           ]
         }
       },
@@ -176,9 +174,9 @@
         "$value": {
           "colorSpace": "oklch",
           "components": [
-            0.31,
-            0.011,
-            270
+            0.345,
+            0.015,
+            263
           ]
         }
       },
@@ -186,9 +184,9 @@
         "$value": {
           "colorSpace": "oklch",
           "components": [
-            0.26,
-            0.01,
-            270
+            0.31,
+            0.014,
+            263
           ]
         }
       },
@@ -196,19 +194,20 @@
         "$value": {
           "colorSpace": "oklch",
           "components": [
-            0.215,
-            0.009,
-            270
+            0.284,
+            0.014,
+            263
           ]
-        }
+        },
+        "$description": "Bezdock rule #262A31"
       },
       "900": {
         "$value": {
           "colorSpace": "oklch",
           "components": [
-            0.185,
-            0.008,
-            270
+            0.235,
+            0.011,
+            263
           ]
         }
       },
@@ -216,19 +215,20 @@
         "$value": {
           "colorSpace": "oklch",
           "components": [
-            0.165,
-            0.007,
-            270
+            0.208,
+            0.011,
+            263
           ]
-        }
+        },
+        "$description": "Bezdock panel #15181D"
       },
       "950": {
         "$value": {
           "colorSpace": "oklch",
           "components": [
-            0.14,
-            0.006,
-            270
+            0.19,
+            0.01,
+            263
           ]
         }
       },
@@ -236,43 +236,37 @@
         "$value": {
           "colorSpace": "oklch",
           "components": [
-            0.115,
-            0.005,
-            270
+            0.173,
+            0.009,
+            263
           ]
-        }
+        },
+        "$description": "Bezdock charcoal #0E1014"
       }
     },
-    "iris": {
-      "300": {
-        "$value": {
-          "colorSpace": "oklch",
-          "components": [
-            0.8,
-            0.1,
-            285
-          ]
-        }
-      },
+    "signal": {
+      "$description": "Bezdock signal orange. Live, focus, current only. Never text blocks, buttons, backgrounds, decisions or the mark.",
       "400": {
         "$value": {
           "colorSpace": "oklch",
           "components": [
-            0.72,
-            0.15,
-            285
+            0.702,
+            0.196,
+            41
           ]
-        }
+        },
+        "$description": "#FF6A2B, dark themes"
       },
-      "600": {
+      "500": {
         "$value": {
           "colorSpace": "oklch",
           "components": [
-            0.55,
-            0.2,
-            285
+            0.67,
+            0.222,
+            37
           ]
-        }
+        },
+        "$description": "#FF4F00, light themes"
       }
     },
     "go": {
@@ -280,9 +274,9 @@
         "$value": {
           "colorSpace": "oklch",
           "components": [
-            0.82,
-            0.15,
-            155
+            0.78,
+            0.1,
+            162
           ]
         }
       },
@@ -290,9 +284,9 @@
         "$value": {
           "colorSpace": "oklch",
           "components": [
-            0.52,
-            0.14,
-            155
+            0.5,
+            0.11,
+            162
           ]
         }
       }
@@ -302,9 +296,9 @@
         "$value": {
           "colorSpace": "oklch",
           "components": [
-            0.8,
-            0.12,
-            25
+            0.79,
+            0.085,
+            12
           ]
         }
       },
@@ -312,31 +306,9 @@
         "$value": {
           "colorSpace": "oklch",
           "components": [
-            0.55,
-            0.19,
-            25
-          ]
-        }
-      }
-    },
-    "signal": {
-      "400": {
-        "$value": {
-          "colorSpace": "oklch",
-          "components": [
-            0.83,
-            0.14,
-            80
-          ]
-        }
-      },
-      "700": {
-        "$value": {
-          "colorSpace": "oklch",
-          "components": [
-            0.55,
-            0.12,
-            70
+            0.52,
+            0.15,
+            12
           ]
         }
       }

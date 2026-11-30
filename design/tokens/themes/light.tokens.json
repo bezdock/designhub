@@ -24,7 +24,7 @@
       "$description": "Wells, code, swatch backdrops"
     },
     "ink": {
-      "$value": "{color.carbon.950}",
+      "$value": "{color.carbon.1000}",
       "$description": "Primary text"
     },
     "ink-muted": {
@@ -48,14 +48,11 @@
       "$description": "Selected row background"
     },
     "focus": {
-      "$value": "{color.iris.600}"
+      "$value": "{color.signal.500}"
     },
     "accent": {
-      "$value": "{color.iris.600}",
-      "$description": "DesignHub brand: focus rings, selection marker, current view"
-    },
-    "on-accent": {
-      "$value": "{color.carbon.0}"
+      "$value": "{color.signal.500}",
+      "$description": "Bezdock signal orange: live, focus, current view, selection marker. Never a fill for buttons, text blocks or decisions"
     },
     "approve": {
       "$value": "{color.go.600}"
@@ -70,13 +67,14 @@
       "$value": "{color.carbon.0}"
     },
     "status-review": {
-      "$value": "{color.signal.700}"
+      "$value": "{color.signal.500}",
+      "$description": "In review uses the live signal, so the palette keeps one strong hue"
     },
     "status-approved": {
       "$value": "{color.go.600}"
     },
     "status-deprecated": {
-      "$value": "{color.stop.600}"
+      "$value": "{color.carbon.500}"
     },
     "status-draft": {
       "$value": "{color.carbon.600}"
