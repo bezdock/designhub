@@ -26,14 +26,14 @@ export function Icon({ name, size = 20, className = '' }: { name: IconName; size
   );
 }
 
-/** DesignHub mark, "Docked frame": an artboard resting on the Bezdock dock slab. Always monochrome ink. */
-export const MARK_FRAME = 'M8 2h8a6 6 0 0 1 6 6v7.5H2V8a6 6 0 0 1 6-6Zm0 3.2h8A2.8 2.8 0 0 1 18.8 8v4.3H5.2V8A2.8 2.8 0 0 1 8 5.2Z';
-export const MARK_SLAB = 'M2 17.5h20V18a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4Z';
+/** DesignHub mark, "Slot": the system with one piece lifted out, the change an agent proposes. Always monochrome ink. */
+export const MARK_BASE = 'M8 2h3v11h11v3a6 6 0 0 1-6 6H8a6 6 0 0 1-6-6V8a6 6 0 0 1 6-6Z';
+export const MARK_PIECE = 'M16 2h3a3 3 0 0 1 3 3v3a3 3 0 0 1-3 3h-3a3 3 0 0 1-3-3V5a3 3 0 0 1 3-3Z';
 export function Mark({ size = 24 }: { size?: number }) {
   return (
     <svg aria-hidden width={size} height={size} viewBox="0 0 24 24" className="shrink-0 fill-ink">
-      <path fillRule="evenodd" d={MARK_FRAME} />
-      <path d={MARK_SLAB} />
+      <path d={MARK_BASE} />
+      <path d={MARK_PIECE} />
     </svg>
   );
 }

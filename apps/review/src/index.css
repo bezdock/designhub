@@ -96,9 +96,9 @@
 @keyframes dh-sweep { from { background-position: 100% 0; } to { background-position: -100% 0; } }
 @media (prefers-reduced-motion: reduce) { .dh-shimmer { animation: none; } }
 
-/* loader: the frame lifts and docks back onto the slab, like a proposal landing on the system */
-.dh-mark-frame { animation: dh-mark-dock calc(var(--motion-duration-slow) * 6) var(--motion-ease-standard) infinite; }
-@keyframes dh-mark-dock { 0%, 100% { transform: translateY(0); } 40%, 60% { transform: translateY(-3px); } }
+/* loader: the proposed piece lifts out and clicks back into its slot */
+.dh-mark-piece { animation: dh-mark-dock calc(var(--motion-duration-slow) * 6) var(--motion-ease-standard) infinite; }
+@keyframes dh-mark-dock { 0%, 100% { transform: translateY(0); } 40%, 60% { transform: translate(2px, -2px); } }
 .dh-late { animation: dh-late calc(var(--motion-duration-slow) * 4) steps(1, end) both; }
 @keyframes dh-late { from { visibility: hidden; } }
-@media (prefers-reduced-motion: reduce) { .dh-mark-frame { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .dh-mark-piece { animation: none; } }
