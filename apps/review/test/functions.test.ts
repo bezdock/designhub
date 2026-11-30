@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { onRequestGet as cfCallback } from '../functions/api/auth/callback';
 import { onRequestGet as cfLogin } from '../functions/api/auth/login';
 import { GET as vercelLogin } from '../api/auth/login';
+import { onRequest as middleware } from '../functions/_middleware';
 
 const env = { GITHUB_CLIENT_ID: 'Iv1.abc', GITHUB_CLIENT_SECRET: 's3cret' };
 const ctx = (url: string, cookie?: string, e: object = env) =>
@@ -46,5 +47,20 @@ describe('vercel wrapper', () => {
     const res = vercelLogin(new Request('https://v.example/api/auth/login'));
     expect(new URL(res.headers.get('Location')!).searchParams.get('client_id')).toBe('Iv1.v');
     vi.unstubAllEnvs();
+  });
+});
+
+describe('canonical domain', () => {
+  const run = (url: string) => middleware({ request: new Request(url), next: () => new Response('ok') } as unknown as Parameters<typeof middleware>[0]) as Response;
+  it('redirects other domains to designhub.bezdock.com, keeping path and query', () => {
+    for (const host of ['dh.bezdock.com', 'designhub-7j9.pages.dev']) {
+      const res = run(`https://${host}/api/auth/login?x=1`);
+      expect(res.status).toBe(301);
+      expect(res.headers.get('Location')).toBe('https://designhub.bezdock.com/api/auth/login?x=1');
+    }
+  });
+  it('serves the canonical domain and preview deploys as is', async () => {
+    expect(await run('https://designhub.bezdock.com/?demo').text()).toBe('ok');
+    expect(await run('https://abc123.designhub-7j9.pages.dev/').text()).toBe('ok');
   });
 });
