@@ -1,5 +1,4 @@
 import { Icon, Mark } from '../ui/Icon';
-import { LoadingTip } from './Tiles';
 
 export interface LoadStep { label: string; detail?: string; done: boolean }
 
@@ -24,9 +23,9 @@ export function LoadingInbox({ steps }: { steps?: LoadStep[] }) {
           ))}
         </div>
       </aside>
-      <div className="dh-canvas flex flex-1 flex-col items-center justify-center gap-6 px-4 py-6 md:p-8">
-        <LoadingTip />
-        <ol className="grid w-full max-w-md gap-2.5 font-mono text-code" aria-live="polite">
+      <div className="dh-canvas flex flex-1 flex-col items-center justify-center gap-8 px-4 py-6 md:p-8">
+        <Assemble />
+        <ol className="grid w-fit gap-2.5 font-mono text-code" aria-live="polite">
           {(steps ?? [{ label: 'Starting DesignHub', done: false }]).map((s, i) => (
             <li key={i} className="dh-enter flex items-center gap-2.5">
               <span className={`inline-flex size-4 shrink-0 items-center justify-center rounded-full ${s.done ? 'bg-approve text-on-approve' : 'border border-line-strong'}`}>
@@ -51,6 +50,17 @@ export function AppShell() {
         <span className="dh-shimmer ml-4 hidden h-9 w-96 rounded-panel md:block" aria-hidden />
       </header>
       <LoadingInbox />
+    </div>
+  );
+}
+
+/** Abstract loader: a 4x4 grid of tokens that morph between square, circle and pill in a diagonal wave. */
+function Assemble() {
+  return (
+    <div className="dh-assemble grid grid-cols-4 gap-2.5 p-2" aria-hidden>
+      {Array.from({ length: 16 }, (_, i) => (
+        <span key={i} className="size-5 rounded-sm bg-line-strong" style={{ animationDelay: `calc(var(--motion-duration-fast) * ${(i % 4) + Math.floor(i / 4)})` }} />
+      ))}
     </div>
   );
 }

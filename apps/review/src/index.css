@@ -95,3 +95,13 @@
 .dh-shimmer { background: linear-gradient(90deg, var(--color-sunken) 0%, var(--color-raised) 50%, var(--color-sunken) 100%); background-size: 200% 100%; animation: dh-sweep calc(var(--motion-duration-slow) * 5) var(--motion-ease-standard) infinite; }
 @keyframes dh-sweep { from { background-position: 100% 0; } to { background-position: -100% 0; } }
 @media (prefers-reduced-motion: reduce) { .dh-shimmer { animation: none; } }
+
+/* abstract loader: tokens snapping into place in a diagonal wave */
+.dh-assemble > span { animation: dh-assemble calc(var(--motion-duration-slow) * 8) var(--motion-ease-standard) infinite; }
+@keyframes dh-assemble {
+  0%, 100% { transform: scale(0.55); border-radius: var(--radius-sm); background: var(--color-line-strong); }
+  20% { transform: scale(1); border-radius: 50%; background: var(--color-accent); }
+  40% { transform: scale(0.9) rotate(45deg); border-radius: var(--radius-sm); background: var(--color-ink-faint); }
+  60% { transform: scale(1) scaleX(1.25); border-radius: var(--radius-control); background: var(--color-raised); }
+}
+@media (prefers-reduced-motion: reduce) { .dh-assemble > span { animation: none; } }

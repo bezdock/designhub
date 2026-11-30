@@ -217,32 +217,3 @@ export function Tiles() {
     </div>
   );
 }
-
-const TIPS = [
-  { title: 'Keyboard first', body: 'j and k move, a approves, r rejects with a note.', Viz: KeysViz },
-  { title: 'Raw values bounce', body: 'Hooks answer a hardcoded value with the token to use.', Viz: HookViz },
-  { title: 'Contrast is measured', body: 'Every color pair is checked with APCA and WCAG, per theme.', Viz: ContrastViz },
-  { title: 'Every decision is a commit', body: 'Approvals land on the agent\'s pull request. You merge.', Viz: GitViz },
-];
-
-/** One tile at a time, shown while the app reads your repos. */
-export function LoadingTip() {
-  const i = useStep(TIPS.length, 6000);
-  const { title, body, Viz } = TIPS[i]!;
-  return (
-    <div className="dh-tiles w-full max-w-md" data-live="">
-      <article key={title} className="dh-enter overflow-hidden rounded-sheet border border-line bg-panel shadow-md shadow-edge">
-        <div className="dh-canvas flex h-56 items-center justify-center overflow-hidden border-b border-line"><Viz /></div>
-        <div className="flex items-start justify-between gap-4 p-4">
-          <div>
-            <h2 className="text-title-sm text-ink">{title}</h2>
-            <p className="mt-1 text-body-sm text-ink-muted">{body}</p>
-          </div>
-          <span className="flex shrink-0 gap-1 pt-2" aria-hidden>
-            {TIPS.map((t, k) => <span key={t.title} className={`h-1 rounded-full transition-all duration-(--motion-duration-base) ${k === i ? 'w-4 bg-accent' : 'w-1 bg-line-strong'}`} />)}
-          </span>
-        </div>
-      </article>
-    </div>
-  );
-}
