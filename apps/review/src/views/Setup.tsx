@@ -1,0 +1,61 @@
+import { useEffect, useState } from 'react';
+import { Button } from '../ui/Button';
+
+interface Created { slug: string; html_url: string; client_id: string; client_secret: string }
+
+/** One-click GitHub App creation via the manifest flow, then the two values to paste into Cloudflare. */
+export function Setup() {
+  const params = new URLSearchParams(location.search);
+  const code = params.get('code');
+  const [org, setOrg] = useState('bezdock');
+  const [created, setCreated] = useState<Created>();
+  const [error, setError] = useState<string>();
+  const origin = location.origin;
+
+  useEffect(() => {
+    if (!code) return;
+    fetch('/api/setup/convert', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code }) })
+      .then(async (r) => { const j = await r.json(); if (!r.ok) throw new Error(j.error); setCreated(j); history.replaceState(null, '', '/setup'); })
+      .catch((e: Error) => setError(e.message));
+  }, [code]);
+
+  const manifest = {
+    name: 'DesignHub Review',
+    url: origin,
+    redirect_url: `${origin}/setup`,
+    callback_urls: [`${origin}/api/auth/callback`],
+    hook_attributes: { url: origin, active: false },
+    public: false,
+    default_permissions: { contents: 'write', pull_requests: 'write', metadata: 'read' },
+  };
+  const action = org.trim() ? `https://github.com/organizations/${encodeURIComponent(org.trim())}/settings/apps/new` : 'https://github.com/settings/apps/new';
+
+  return (
+    <main className="mx-auto grid max-w-xl gap-6 px-4 py-12">
+      <h1 className="text-title text-ink">Set up GitHub sign-in</h1>
+      {error && <p role="alert" className="text-body-sm text-status-deprecated">{error}</p>}
+      {!created ? (
+        <form method="post" action={action} className="grid gap-3">
+          <p className="text-body text-ink-muted">Creates a private GitHub App with Contents and Pull requests write access. You review it on GitHub before it is created.</p>
+          <label htmlFor="org" className="text-body-sm text-ink">Organization (leave empty for your personal account)</label>
+          <input id="org" value={org} onChange={(e) => setOrg(e.target.value)} className="h-8 rounded-control border border-line bg-panel px-2 text-body text-ink" />
+          <input type="hidden" name="manifest" value={JSON.stringify(manifest)} />
+          <Button type="submit" variant="approve">Create GitHub App</Button>
+        </form>
+      ) : (
+        <ol className="grid list-decimal gap-4 pl-5 text-body text-ink">
+          <li>In Cloudflare Pages, open this project, Settings, Variables and Secrets, and add:
+            <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 font-mono text-code">
+              <dt>GITHUB_CLIENT_ID</dt><dd className="break-all select-all">{created.client_id}</dd>
+              <dt>GITHUB_CLIENT_SECRET</dt><dd className="break-all select-all">{created.client_secret}</dd>
+            </dl>
+            <p className="mt-1 text-body-sm text-ink-muted">Store the secret as encrypted. It is shown only once.</p>
+          </li>
+          <li>Redeploy the latest deployment so the variables apply.</li>
+          <li><a className="underline" href={`${created.html_url}/installations/new`}>Install the app</a> on the repos that have a design/ folder.</li>
+          <li><a className="underline" href="/">Sign in</a>.</li>
+        </ol>
+      )}
+    </main>
+  );
+}
