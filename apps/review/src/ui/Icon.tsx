@@ -26,12 +26,16 @@ export function Icon({ name, size = 20, className = '' }: { name: IconName; size
   );
 }
 
-/** Bezdock Split mark (from bezdock.com icons.svg), used for the Bezdock endorsement in the footer. */
-export function BezdockMark({ size = 16 }: { size?: number }) {
+/** Bezdock lockup per bezdock.com guidelines: Split mark at wordmark height (the 16px drawing below 24px),
+ *  gap of 0.25em, lowercase "bezdock" in Geist 600 with wordmark tracking, ink, no underline. */
+export function BezdockLockup({ className = '' }: { className?: string }) {
   return (
-    <svg aria-hidden width={size} height={size} viewBox="0 0 24 24" className="shrink-0 fill-ink">
-      <path d="M8 2h8a6 6 0 0 1 6 6v7.5H2V8a6 6 0 0 1 6-6ZM2 17.5h20V18a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4Z" />
-    </svg>
+    <a href="https://bezdock.com" aria-label="Bezdock" className={`inline-flex items-center gap-[0.25em] font-semibold leading-none tracking-[-0.045em] text-ink no-underline ${className}`}>
+      <svg aria-hidden viewBox="0 0 16 16" className="size-[1.05em] shrink-0 fill-current">
+        <path d="M5 1h6a4 4 0 0 1 4 4v5H1V5a4 4 0 0 1 4-4ZM1 11.5h14v.5a3 3 0 0 1-3 3H4a3 3 0 0 1-3-3Z" />
+      </svg>
+      bezdock
+    </a>
   );
 }
 
