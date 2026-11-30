@@ -1,3 +1,4 @@
+import { formatHex } from 'culori';
 import { colorDistance, cssColor, hexOf, parseCssColor } from './color.js';
 import type { Design } from './load.js';
 import type { ColorValue, DimensionValue, DurationValue } from './schema.js';
@@ -146,3 +147,23 @@ export function checkComponentUsage(path: string, text: string, design: Design):
 }
 
 export { cssColor };
+
+export interface Extracted { colors: [string, number][]; fontSizes: [string, number][]; spacing: [string, number][]; radius: [string, number][]; durations: [string, number][] }
+
+/** Count hardcoded values in existing code, as raw material for bootstrapping tokens. */
+export function extractValues(texts: string[], top = 24): Extracted {
+  const bins = { colors: new Map<string, number>(), fontSizes: new Map<string, number>(), spacing: new Map<string, number>(), radius: new Map<string, number>(), durations: new Map<string, number>() };
+  const inc = (m: Map<string, number>, k: string) => m.set(k, (m.get(k) ?? 0) + 1);
+  for (const text of texts) {
+    for (const m of text.matchAll(COLOR_RE)) {
+      const c = parseCssColor(m[1]!);
+      if (c) inc(bins.colors, formatHex(c) ?? m[1]!);
+    }
+    for (const m of text.matchAll(FONT_SIZE_RE)) inc(bins.fontSizes, `${m[1]}${m[2]}`);
+    for (const m of text.matchAll(SPACE_RE)) if (Number(m[1]) !== 0) inc(bins.spacing, `${Math.abs(Number(m[1]))}${m[2]}`);
+    for (const m of text.matchAll(RADIUS_RE)) inc(bins.radius, `${m[1]}${m[2]}`);
+    for (const m of text.matchAll(DURATION_RE)) inc(bins.durations, `${m[1]}${m[2]}`);
+  }
+  const sorted = (m: Map<string, number>) => [...m.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, top);
+  return { colors: sorted(bins.colors), fontSizes: sorted(bins.fontSizes), spacing: sorted(bins.spacing), radius: sorted(bins.radius), durations: sorted(bins.durations) };
+}

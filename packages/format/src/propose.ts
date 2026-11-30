@@ -8,7 +8,7 @@ import { setIconMeta } from './svg.js';
 import { validateDesign } from './validate.js';
 import { hasErrors, type Violation } from './violation.js';
 
-export const PROPOSE_KINDS = ['tokens', 'component', 'icon', 'flow', 'brand'] as const;
+export const PROPOSE_KINDS = ['tokens', 'component', 'icon', 'flow', 'brand', 'manifest'] as const;
 export type ProposeKind = (typeof PROPOSE_KINDS)[number];
 
 export interface ProposeInput {
@@ -34,6 +34,7 @@ export function proposePath(kind: ProposeKind, name: string): string | undefined
   switch (kind) {
     case 'tokens': return /^(themes\/)?[a-z0-9]+(-[a-z0-9]+)*$/.test(name) ? `design/tokens/${name}.tokens.json` : undefined;
     case 'brand': return 'design/brand.md';
+    case 'manifest': return 'design/manifest.json';
     default: {
       if (!KEBAB_RE.test(name)) return undefined;
       const dir = { component: 'components', icon: 'icons', flow: 'flows' }[kind];
@@ -149,7 +150,15 @@ export function propose(root: string, input: ProposeInput): ProposeResult {
   let statusOut: string = status;
 
   try {
-    if (input.kind === 'brand') {
+    if (input.kind === 'manifest') {
+      const c = parseJson(input.content);
+      const old: Obj = prev ? parseJson(prev) : {};
+      const name = typeof c.name === 'string' && c.name.trim() ? c.name.trim() : old.name;
+      const stack = typeof c.stack === 'string' && c.stack.trim() ? c.stack.trim() : old.stack;
+      if (typeof name !== 'string' || typeof stack !== 'string') return fail('manifest content needs {"name": "...", "stack": "..."}');
+      next = `${JSON.stringify({ ...old, v: 1, name, stack })}\n`;
+      statusOut = 'n/a';
+    } else if (input.kind === 'brand') {
       if (typeof input.content !== 'string') return fail('brand content must be markdown');
       next = input.content.trimEnd() + '\n';
       statusOut = 'n/a';
@@ -220,7 +229,8 @@ export function propose(root: string, input: ProposeInput): ProposeResult {
   mkdirSync(dirname(abs), { recursive: true });
   writeFileSync(abs, next);
   const after = validateDesign(loadDesign(root), { drift: false });
-  const introduced = after.filter((v) => !before.has(key(v)));
+  // manifest.json is rebuilt right after, so its own findings never block a proposal
+  const introduced = after.filter((v) => !before.has(key(v)) && !v.rule.startsWith('manifest'));
   const own = after.filter((v) => v.path === path && before.has(key(v)));
   const violations = [...introduced, ...own];
   if (hasErrors(introduced)) {

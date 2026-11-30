@@ -1,0 +1,30 @@
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test
+      - name: Built files are committed (plugin/dist, design/generated, schemas)
+        run: git diff --exit-code
+      - run: pnpm --filter @designhub/review exec playwright install --with-deps chromium
+      - run: pnpm e2e
+      - name: DesignHub's own design/
+        uses: ./check
+      - name: Sample fixture
+        uses: ./check
+        with:
+          root: fixtures/sample

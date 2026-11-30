@@ -62,8 +62,8 @@ export function createServer(root: string): McpServer {
     description: 'Write a design change for human review (never approved). Validates; rejects and reverts on errors. tokens: partial tree merged into the file, null deletes.',
     inputSchema: {
       kind: z.enum(PROPOSE_KINDS),
-      name: z.string().describe('tokens: file (color, themes/dark); else kebab-case name'),
-      content: z.union([z.string(), z.record(z.string(), z.unknown())]).describe('JSON for tokens/component/flow, SVG for icon, markdown for brand'),
+      name: z.string().describe('tokens: file (color, themes/dark); manifest/brand: any; else kebab-case name'),
+      content: z.union([z.string(), z.record(z.string(), z.unknown())]).describe('JSON for tokens/component/flow, {name,stack} for manifest, SVG for icon, markdown for brand'),
       reason: z.string().describe('one line for the reviewer'),
       status: z.enum(['draft', 'in_review']).optional().describe('default in_review'),
     },

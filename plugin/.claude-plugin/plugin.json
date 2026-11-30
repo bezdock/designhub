@@ -1,0 +1,7 @@
+{
+  "name": "designhub",
+  "version": "0.1.0",
+  "description": "Agent-maintained design systems in your repo's design/ folder. Token-only styling, propose-don't-approve, anti-slop hooks.",
+  "author": { "name": "bezdock" },
+  "keywords": ["design-system", "design-tokens", "mcp", "anti-slop"]
+}

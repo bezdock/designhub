@@ -1,0 +1,23 @@
+name: DesignHub check
+description: Validate design/, fail on stale manifest or generated files, and reject approvals made outside DesignHub Review.
+inputs:
+  base:
+    description: Git ref to compare against for the approval guard. Defaults to the pull request base.
+    default: ''
+  root:
+    description: Repo root that contains design/.
+    default: '.'
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v4
+      with:
+        node-version: 22
+    - name: Check design/
+      shell: bash
+      env:
+        BASE: ${{ inputs.base || github.event.pull_request.base.sha }}
+        ROOT: ${{ inputs.root }}
+      run: |
+        if [ -n "$BASE" ]; then git fetch --no-tags --depth=200 origin "$BASE" >/dev/null 2>&1 || true; fi
+        node "$GITHUB_ACTION_PATH/../plugin/dist/ci.mjs" --root "$ROOT" ${BASE:+--base "$BASE"}

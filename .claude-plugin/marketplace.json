@@ -1,0 +1,12 @@
+{
+  "name": "designhub",
+  "owner": { "name": "bezdock" },
+  "plugins": [
+    {
+      "name": "designhub",
+      "source": "./plugin",
+      "description": "Agent-maintained design systems: MCP server, anti-slop hooks, skills.",
+      "version": "0.1.0"
+    }
+  ]
+}

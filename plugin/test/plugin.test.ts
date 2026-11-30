@@ -1,0 +1,156 @@
+import { execFileSync, spawnSync } from 'node:child_process';
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
+import { describe, expect, it } from 'vitest';
+import { readDesignFiles } from '@designhub/format';
+import { APPROVAL_TRAILER, runCi, statusGuard } from '../src/ci';
+
+const PLUGIN = resolve(import.meta.dirname, '..');
+const REPO = resolve(PLUGIN, '..');
+const FIXTURE = join(REPO, 'fixtures/sample');
+const HOOK = join(PLUGIN, 'dist/hook.mjs');
+
+function repoCopy(): string {
+  const dir = mkdtempSync(join(tmpdir(), 'designhub-plugin-'));
+  cpSync(FIXTURE, dir, { recursive: true });
+  const g = (...a: string[]) => execFileSync('git', a, { cwd: dir, stdio: 'ignore' });
+  g('init', '-q', '-b', 'main');
+  g('-c', 'user.name=t', '-c', 'user.email=t@t', 'add', '-A');
+  g('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'init');
+  return dir;
+}
+const hook = (event: string, input: object, root: string) => {
+  const r = spawnSync(process.execPath, [HOOK, event], { input: JSON.stringify(input), encoding: 'utf8', env: { ...process.env, CLAUDE_PROJECT_DIR: root } });
+  expect(r.stderr).toBe('');
+  return r.stdout ? JSON.parse(r.stdout) : undefined;
+};
+
+describe('plugin package', () => {
+  it('has a marketplace, manifest, MCP config and hooks pointing at committed bundles', () => {
+    const market = JSON.parse(readFileSync(join(REPO, '.claude-plugin/marketplace.json'), 'utf8'));
+    expect(market.plugins[0]).toMatchObject({ name: 'designhub', source: './plugin' });
+    expect(JSON.parse(readFileSync(join(PLUGIN, '.claude-plugin/plugin.json'), 'utf8')).name).toBe('designhub');
+    const hooks = readFileSync(join(PLUGIN, 'hooks/hooks.json'), 'utf8');
+    for (const m of hooks.matchAll(/dist\/(\w+\.mjs)/g)) expect(existsSync(join(PLUGIN, 'dist', m[1]!))).toBe(true);
+    expect(JSON.parse(readFileSync(join(PLUGIN, '.mcp.json'), 'utf8')).mcpServers.designhub.args[0]).toBe('${CLAUDE_PLUGIN_ROOT}/dist/mcp.mjs');
+    for (const s of ['designhub', 'designhub-bootstrap']) {
+      const md = readFileSync(join(PLUGIN, `skills/${s}/SKILL.md`), 'utf8');
+      expect(md).toMatch(new RegExp(`^---\\nname: ${s}\\ndescription: .+\\n---\\n`));
+      expect(md.split('\n').length).toBeLessThan(150);
+    }
+  });
+
+  it('committed dist/ matches a fresh build', () => {
+    const out = mkdtempSync(join(tmpdir(), 'designhub-dist-'));
+    execFileSync(process.execPath, ['build.mjs', out], { cwd: PLUGIN });
+    const list = (d: string): string[] => readdirSync(d, { recursive: true, withFileTypes: true }).filter((e) => e.isFile()).map((e) => join(e.parentPath, e.name).slice(d.length)).sort();
+    const fresh = list(out);
+    expect(list(join(PLUGIN, 'dist'))).toEqual(fresh);
+    for (const f of fresh) expect(readFileSync(join(PLUGIN, 'dist', f), 'utf8'), f).toBe(readFileSync(join(out, f), 'utf8'));
+  });
+});
+
+describe('hooks (bundled)', () => {
+  const root = repoCopy();
+
+  it('session-start injects the manifest and rejected notes', () => {
+    const ctx = hook('session-start', {}, root).hookSpecificOutput.additionalContext as string;
+    expect(ctx).toMatch(/^DesignHub manifest \(design\/\): \{"v":1,"name":"Ledgerline"/);
+    expect(ctx).toContain('- component card: Card needs a border in dark mode');
+    expect(ctx.length / 3).toBeLessThan(260);
+  });
+
+  it('session-start points to bootstrap when there is no design/', () => {
+    const empty = mkdtempSync(join(tmpdir(), 'designhub-none-'));
+    expect(hook('session-start', {}, empty).hookSpecificOutput.additionalContext).toMatch(/designhub-bootstrap/);
+  });
+
+  it('pre-edit blocks hand edits to design/ and hardcoded values, warns on in-review tokens', () => {
+    const deny = (o: { hookSpecificOutput: { permissionDecision: string; permissionDecisionReason?: string } }) => o.hookSpecificOutput;
+    expect(deny(hook('pre-edit', { tool_input: { file_path: join(root, 'design/tokens/color.tokens.json'), content: '{}' } }, root)).permissionDecision).toBe('deny');
+    expect(deny(hook('pre-edit', { tool_input: { file_path: 'design/generated/tokens.css', content: '' } }, root)).permissionDecisionReason).toMatch(/build output/);
+    const hard = deny(hook('pre-edit', { tool_input: { file_path: 'src/x.tsx', content: 'const s = { color: "#0b121a", fontSize: "18px" };' } }, root));
+    expect(hard.permissionDecision).toBe('deny');
+    expect(hard.permissionDecisionReason).toContain('hardcoded-color: #0b121a -> var(--color-text-default)');
+    const warn = hook('pre-edit', { tool_input: { file_path: 'src/x.css', new_string: '.a { transition-duration: var(--motion-duration-fast); }' } }, root).hookSpecificOutput;
+    expect(warn).toMatchObject({ permissionDecision: 'allow' });
+    expect(warn.additionalContext).toContain('motion.duration.fast is in review');
+    expect(hook('pre-edit', { tool_input: { file_path: 'src/x.css', new_string: '.a { color: var(--color-text-default); }' } }, root)).toBeUndefined();
+    expect(hook('pre-edit', { tool_input: { file_path: 'README.md', content: '#fff' } }, root)).toBeUndefined();
+  });
+
+  it('post-edit relays impeccable findings only when it is installed locally', () => {
+    expect(hook('post-edit', { tool_input: { file_path: 'src/components/Button.tsx' } }, root)).toBeUndefined();
+    const bin = join(root, 'node_modules/.bin');
+    mkdirSync(bin, { recursive: true });
+    writeFileSync(join(bin, 'impeccable'), `#!/bin/sh\necho '[{"file":"src/components/Button.tsx","line":3,"rule":"gradient-text","message":"Gradient text on heading"}]'\nexit 2\n`);
+    chmodSync(join(bin, 'impeccable'), 0o755);
+    const r = hook('post-edit', { tool_input: { file_path: 'src/components/Button.tsx' } }, root);
+    expect(r.decision).toBe('block');
+    expect(r.reason).toContain('src/components/Button.tsx:3 gradient-text: Gradient text on heading');
+  });
+
+  it('stop blocks on new violations for at most 3 rounds', () => {
+    const r2 = repoCopy();
+    expect(hook('stop', { session_id: 's1' }, r2)).toBeUndefined();
+    writeFileSync(join(r2, 'src/New.tsx'), 'export const N = () => <p style={{ color: "#123456" }} />;\n');
+    const sid = `s${Date.now()}`;
+    for (let i = 1; i <= 3; i++) {
+      const r = hook('stop', { session_id: sid }, r2);
+      expect(r.decision).toBe('block');
+      expect(r.reason).toContain(`round ${i}/3`);
+      expect(r.reason).toContain('src/New.tsx:1 hardcoded-color');
+    }
+    expect(hook('stop', { session_id: sid }, r2).systemMessage).toMatch(/remain after 3 rounds/);
+  });
+});
+
+describe('ci status guard', () => {
+  const base = readDesignFiles(FIXTURE);
+  const edit = (path: string, f: (o: Record<string, any>) => void) => {
+    const o = JSON.parse(base[path]!);
+    f(o);
+    return { ...base, [path]: `${JSON.stringify(o, null, 2)}\n` };
+  };
+  const BTN = 'design/components/button.contract.json';
+  const INPUT = 'design/components/input.contract.json';
+
+  it('passes an unchanged tree', () => expect(statusGuard(base, base, () => '')).toEqual([]));
+  it('fails approved content edited without review', () => {
+    const head = edit(BTN, (o) => { o.rules.push('new rule'); });
+    expect(statusGuard(base, head, () => '').map((v) => v.rule)).toEqual(['status-approved-edited']);
+  });
+  it('fails an approval made outside the review app, passes one with the trailer', () => {
+    const head = edit(INPUT, (o) => { o.$extensions.designhub = { status: 'approved', by: 'akhiakl' }; });
+    expect(statusGuard(base, head, () => 'manual edit').map((v) => v.rule)).toEqual(['status-unreviewed-approval']);
+    expect(statusGuard(base, head, () => `design: approve component input\n\n${APPROVAL_TRAILER('akhiakl')}.`)).toEqual([]);
+  });
+  it('fails agent approvals, including per-token ones', () => {
+    const head = edit('design/tokens/color.tokens.json', (o) => { o.color.clay['600'].$extensions.designhub = { status: 'approved', by: 'agent' }; });
+    expect(statusGuard(base, head, () => '').map((v) => v.rule)).toEqual(['status-agent-approved']);
+  });
+  it('runs end to end against git history', () => {
+    const root = repoCopy();
+    expect(runCi(root, 'HEAD')).toEqual([]);
+    const p = join(root, BTN);
+    const o = JSON.parse(readFileSync(p, 'utf8'));
+    o.rules.push('sneaky');
+    writeFileSync(p, `${JSON.stringify(o, null, 2)}\n`);
+    expect(runCi(root, 'HEAD').map((v) => v.rule)).toContain('status-approved-edited');
+  });
+});
+
+describe('bundled MCP server', () => {
+  it('starts over stdio and serves the 8 tools', async () => {
+    const client = new Client({ name: 't', version: '0' });
+    await client.connect(new StdioClientTransport({ command: process.execPath, args: [join(PLUGIN, 'dist/mcp.mjs')], env: { ...process.env, DESIGNHUB_ROOT: FIXTURE } as Record<string, string> }));
+    const { tools } = await client.listTools();
+    expect(tools).toHaveLength(8);
+    const r = await client.callTool({ name: 'design_manifest', arguments: {} });
+    expect((r.content as { text: string }[])[0]!.text).toContain('"name":"Ledgerline"');
+    await client.close();
+  });
+});

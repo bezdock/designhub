@@ -118,6 +118,22 @@ export function validateDesign(design: Design, opts: ValidateOptions = {}): Viol
     }
   }
 
+  const sizes = [...new Set([...(sets.get(themes[0])?.values() ?? [])].flatMap((t) => {
+    try {
+      const r = resolveToken(sets.get(themes[0])!, t.name);
+      const fs = r.type === 'typography' ? (r.value as { fontSize: { value: number; unit: string } }).fontSize : undefined;
+      return fs ? [fs.unit === 'rem' ? fs.value * 16 : fs.value] : [];
+    } catch { return []; }
+  }))].sort((a, b) => a - b);
+  if (sizes.length >= 4) {
+    const ratios = sizes.slice(1).map((s, i) => s / sizes[i]!);
+    const spread = Math.max(...ratios) - Math.min(...ratios);
+    if (spread > 0.2) {
+      const typeFile = design.tokenFiles.find((f) => f.group === 'type')?.path ?? design.tokenFiles[0]!.path;
+      push({ path: typeFile, rule: 'type-scale', severity: 'warn', msg: `font sizes ${sizes.join('/')} use inconsistent steps (ratios ${ratios.map((r) => r.toFixed(2)).join(', ')})`, fix: 'derive sizes from one ratio' });
+    }
+  }
+
   /* components */
   const base = sets.get(themes[0]) ?? new Map<string, Token>();
   for (const c of design.contracts) {

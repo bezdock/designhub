@@ -110,3 +110,20 @@ describe('propose', () => {
     expect(propose(root, { kind: 'tokens', name: '../x', content: {}, reason: 'x' }).ok).toBe(false);
   });
 });
+
+describe('bootstrap from nothing', () => {
+  it('builds a design/ folder from proposals alone', async () => {
+    const { mkdtempSync } = await import('node:fs');
+    const { tmpdir } = await import('node:os');
+    const root = mkdtempSync(join(tmpdir(), 'designhub-empty-'));
+    expect(propose(root, { kind: 'manifest', name: 'x', content: { name: 'Acme', stack: 'react-css' }, reason: 'bootstrap' }).ok).toBe(true);
+    const r = propose(root, {
+      kind: 'tokens', name: 'color', reason: 'bootstrap palette',
+      content: { color: { $type: 'color', ink: { $value: { colorSpace: 'oklch', components: [0.2, 0.02, 250] } }, paper: { $value: { colorSpace: 'oklch', components: [0.98, 0.01, 90] } }, text: { $value: '{color.ink}' }, page: { $value: '{color.paper}' } }, $extensions: { designhub: { pairs: [['color.text', 'color.page']] } } },
+    });
+    expect(r).toMatchObject({ ok: true, status: 'in_review' });
+    const m = readJson(root, 'design/manifest.json');
+    expect(m).toMatchObject({ name: 'Acme', stack: 'react-css', tokens: { color: 4 }, pending: 1 });
+    expect(checkPaths(root)).toEqual([]);
+  });
+});

@@ -12,7 +12,8 @@
     "test": "pnpm build && vitest run",
     "e2e": "pnpm --filter @designhub/review e2e",
     "test:all": "pnpm test && pnpm e2e",
-    "eval": "pnpm build && vitest run packages/mcp/test/budget.test.ts"
+    "eval": "pnpm build && vitest run packages/mcp/test/budget.test.ts",
+    "build:review": "pnpm --filter \"@designhub/review...\" build"
   },
   "devDependencies": {
     "@types/node": "^22.19.0",
