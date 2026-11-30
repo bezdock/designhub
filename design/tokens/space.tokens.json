@@ -1,12 +1,11 @@
 {
   "$extensions": {
     "designhub": {
-      "status": "in_review",
-      "by": "agent"
+      "status": "approved",
+      "by": "akhiakl"
     }
   },
   "space": {
-    "$type": "dimension",
     "1": {
       "$value": {
         "value": 4,
@@ -55,6 +54,7 @@
         "unit": "px"
       }
     },
+    "$type": "dimension",
     "inset": {
       "control": {
         "$value": "{space.3}",
@@ -96,7 +96,6 @@
     }
   },
   "size": {
-    "$type": "dimension",
     "32": {
       "$value": {
         "value": 32,
@@ -109,6 +108,7 @@
         "unit": "px"
       }
     },
+    "$type": "dimension",
     "control": {
       "$value": "{size.32}"
     },

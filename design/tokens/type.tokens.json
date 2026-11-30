@@ -1,8 +1,8 @@
 {
   "$extensions": {
     "designhub": {
-      "status": "in_review",
-      "by": "agent"
+      "status": "approved",
+      "by": "akhiakl"
     }
   },
   "type": {
