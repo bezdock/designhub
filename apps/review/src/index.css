@@ -96,12 +96,12 @@
 @keyframes dh-sweep { from { background-position: 100% 0; } to { background-position: -100% 0; } }
 @media (prefers-reduced-motion: reduce) { .dh-shimmer { animation: none; } }
 
-/* abstract loader: tokens snapping into place in a diagonal wave */
-.dh-assemble > span { animation: dh-assemble calc(var(--motion-duration-slow) * 8) var(--motion-ease-standard) infinite; }
-@keyframes dh-assemble {
-  0%, 100% { transform: scale(0.55); border-radius: var(--radius-sm); background: var(--color-line-strong); }
-  20% { transform: scale(1); border-radius: 50%; background: var(--color-accent); }
-  40% { transform: scale(0.9) rotate(45deg); border-radius: var(--radius-sm); background: var(--color-ink-faint); }
-  60% { transform: scale(1) scaleX(1.25); border-radius: var(--radius-control); background: var(--color-raised); }
-}
-@media (prefers-reduced-motion: reduce) { .dh-assemble > span { animation: none; } }
+/* loader: the mark's two tiles meet and part, like a proposal landing on the system */
+.dh-mark-back, .dh-mark-front { transform-box: fill-box; transform-origin: center; animation: var(--motion-ease-standard) infinite; animation-duration: calc(var(--motion-duration-slow) * 6); }
+.dh-mark-back { animation-name: dh-mark-back; }
+.dh-mark-front { animation-name: dh-mark-front; }
+@keyframes dh-mark-back { 0%, 100% { transform: translate(-12%, -12%); } 40%, 60% { transform: translate(10%, 10%) scale(0.96); } }
+@keyframes dh-mark-front { 0%, 100% { transform: translate(12%, 12%); } 40%, 60% { transform: translate(-10%, -10%); } }
+.dh-late { animation: dh-late calc(var(--motion-duration-slow) * 4) steps(1, end) both; }
+@keyframes dh-late { from { visibility: hidden; } }
+@media (prefers-reduced-motion: reduce) { .dh-mark-back, .dh-mark-front { animation: none; } }

@@ -24,18 +24,20 @@ export function LoadingInbox({ steps }: { steps?: LoadStep[] }) {
         </div>
       </aside>
       <div className="dh-canvas flex flex-1 flex-col items-center justify-center gap-8 px-4 py-6 md:p-8">
-        <Assemble />
-        <ol className="grid w-fit gap-2.5 font-mono text-code" aria-live="polite">
-          {(steps ?? [{ label: 'Starting DesignHub', done: false }]).map((s, i) => (
-            <li key={i} className="dh-enter flex items-center gap-2.5">
-              <span className={`inline-flex size-4 shrink-0 items-center justify-center rounded-full ${s.done ? 'bg-approve text-on-approve' : 'border border-line-strong'}`}>
-                {s.done ? <Icon name="check" size={12} /> : <span className="dh-beat size-1.5 rounded-full bg-accent" />}
-              </span>
-              <span className={s.done ? 'text-ink-muted' : 'text-ink'}>{s.label}</span>
-              {s.detail && <span className="ml-auto text-ink-faint">{s.detail}</span>}
-            </li>
-          ))}
-        </ol>
+        <MarkMotion />
+        {steps && steps.length > 0 && (
+          <ol className="dh-late grid w-fit gap-2.5 font-mono text-code" aria-live="polite">
+            {steps.map((s, i) => (
+              <li key={i} className="dh-enter flex items-center gap-2.5">
+                <span className={`inline-flex size-4 shrink-0 items-center justify-center rounded-full ${s.done ? 'bg-approve text-on-approve' : 'border border-line-strong'}`}>
+                  {s.done ? <Icon name="check" size={12} /> : <span className="dh-beat size-1.5 rounded-full bg-accent" />}
+                </span>
+                <span className={s.done ? 'text-ink-muted' : 'text-ink'}>{s.label}</span>
+                {s.detail && <span className="ml-auto text-ink-faint">{s.detail}</span>}
+              </li>
+            ))}
+          </ol>
+        )}
       </div>
     </div>
   );
@@ -54,13 +56,12 @@ export function AppShell() {
   );
 }
 
-/** Abstract loader: a 4x4 grid of tokens that morph between square, circle and pill in a diagonal wave. */
-function Assemble() {
+/** The DesignHub mark, animated: the proposed tile slides onto the approved one, settles, and slides back. */
+function MarkMotion() {
   return (
-    <div className="dh-assemble grid grid-cols-4 gap-2.5 p-2" aria-hidden>
-      {Array.from({ length: 16 }, (_, i) => (
-        <span key={i} className="size-5 rounded-sm bg-line-strong" style={{ animationDelay: `calc(var(--motion-duration-fast) * ${(i % 4) + Math.floor(i / 4)})` }} />
-      ))}
-    </div>
+    <svg aria-hidden width="56" height="56" viewBox="0 0 24 24" className="dh-mark overflow-visible">
+      <rect x="2.5" y="2.5" width="13" height="13" rx="3.5" className="dh-mark-back fill-ink-faint" />
+      <rect x="8.5" y="8.5" width="13" height="13" rx="3.5" className="dh-mark-front fill-accent stroke-canvas" strokeWidth="2" />
+    </svg>
   );
 }

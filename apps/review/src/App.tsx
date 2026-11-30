@@ -230,7 +230,7 @@ export function App() {
         </p>
       )}
 
-      {state === 'loading' && <LoadingInbox steps={steps} />}
+      {state === 'loading' && <LoadingInbox {...(source.mode === 'github' ? { steps } : {})} />}
       {state === 'error' && (
         <div className="mx-auto w-full max-w-md px-4 py-12" role="alert">
           <h1 className="text-title-sm text-ink">Could not load design folders</h1>
