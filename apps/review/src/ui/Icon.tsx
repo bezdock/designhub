@@ -26,9 +26,9 @@ export function Icon({ name, size = 20, className = '' }: { name: IconName; size
   );
 }
 
-/** DesignHub mark, "Settling": a system of blocks with one wedge (the change an agent proposes) settling into the open corner. Always monochrome ink. */
-export const MARK_BASE = 'M2 2h20v8H2ZM2 12h9v10H2Z';
-export const MARK_PIECE = 'M14.5 13.5h7.5L14.5 21Z';
+/** DesignHub mark, "Flipped, settling": the bezdock mark upside down (dock slab on top, block below) with one wedge, the change an agent proposes, settling into the open corner. Always monochrome ink. */
+export const MARK_BASE = 'M6 2h12a4 4 0 0 1 4 4v.5H2V6a4 4 0 0 1 4-4ZM2 8.5h9V22H8a6 6 0 0 1-6-6Z';
+export const MARK_PIECE = 'M14.5 10h7.5L14.5 19.5Z';
 export function Mark({ size = 24 }: { size?: number }) {
   return (
     <svg aria-hidden width={size} height={size} viewBox="0 0 24 24" className="shrink-0 fill-ink">
