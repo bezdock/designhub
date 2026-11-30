@@ -1,12 +1,12 @@
 import { formatViolation, type ReviewItem } from '@designhub/format/core';
-import { useEffect, useRef } from 'react';
+import { type CSSProperties, type PointerEvent, useEffect, useRef, useState } from 'react';
 import { jsonDiff, type Row, tokenFileDiff } from '../lib/diff';
 import { blocking, changeOf, itemViolations, type Loaded } from '../lib/model';
 import { Button } from '../ui/Button';
 import { Icon } from '../ui/Icon';
 import { KIND_LABEL } from '../ui/ItemRow';
 import { StatusChip } from '../ui/StatusChip';
-import { ComponentPreview, ContractFacts, ContrastTable, DiffRows, FlowGraph, IconPreview, Section, TokenPreview, TokenTable } from './previews';
+import { ComponentPreview, ContractFacts, ContrastTable, DiffRows, FlowGraph, IconPreview, Section, Thumb, TokenPreview, TokenTable } from './previews';
 
 export interface DetailProps {
   loaded: Loaded;
@@ -40,44 +40,65 @@ export function Detail(p: DetailProps) {
   const priorNote = item.note ? l.design.reviews.get(item.note)?.replace(/^---[\s\S]*?---\s*/, '').trim() : undefined;
   const pending = item.status === 'in_review';
   const canApprove = !p.busy && errors.length === 0;
+  const swipe = useSwipe(pending && !p.rejecting, (dir) => { if (dir > 0) { if (canApprove) p.onApprove(); } else p.onStartReject(); });
 
   return (
     <article ref={top} aria-label={`${KIND_LABEL[item.kind]} ${item.name}`} className="min-w-0 pb-28 md:pb-10">
-      {/* phone: back to the list, position, previous and next */}
-      <div className="sticky top-0 z-20 flex h-14 items-center gap-1 border-b border-line bg-panel px-2 md:hidden">
-        <button type="button" onClick={p.onBack} className="inline-flex h-11 items-center gap-1 rounded-control px-2 text-body-sm font-medium text-ink">
+      {/* phone: back to the list, where you are in the queue, previous and next */}
+      <div className="sticky top-0 z-20 flex h-14 items-center gap-2 border-b border-line bg-canvas/80 px-2 backdrop-blur-md md:hidden">
+        <button type="button" onClick={p.onBack} className="inline-flex h-11 items-center gap-1 rounded-control pr-2 text-body-sm font-medium text-ink">
           <Icon name="back" />Inbox
         </button>
-        <span className="mx-auto text-caption text-ink-muted">{p.position + 1} of {p.total}</span>
-        <button type="button" aria-label="Previous item" disabled={p.position <= 0} onClick={() => p.onMove(-1)} className="inline-flex size-11 items-center justify-center rounded-control text-ink disabled:opacity-40"><Icon name="up" /></button>
-        <button type="button" aria-label="Next item" disabled={p.position >= p.total - 1} onClick={() => p.onMove(1)} className="inline-flex size-11 items-center justify-center rounded-control text-ink disabled:opacity-40"><Icon name="down" /></button>
+        <div className="flex min-w-0 flex-1 items-center gap-1" aria-label={`${p.position + 1} of ${p.total}`}>
+          {p.total <= 16
+            ? Array.from({ length: p.total }, (_, i) => <span key={i} className={`h-1 flex-1 rounded-full ${i === p.position ? 'bg-accent' : i < p.position ? 'bg-ink-faint' : 'bg-line'}`} />)
+            : <span className="h-1 flex-1 overflow-hidden rounded-full bg-line"><span className="block h-full bg-accent" style={{ width: `${((p.position + 1) / p.total) * 100}%` }} /></span>}
+        </div>
+        <span className="w-10 text-center font-mono text-code text-ink-muted">{p.position + 1}/{p.total}</span>
+        <button type="button" aria-label="Previous item" disabled={p.position <= 0} onClick={() => p.onMove(-1)} className="inline-flex size-10 items-center justify-center rounded-control text-ink disabled:opacity-30"><Icon name="up" /></button>
+        <button type="button" aria-label="Next item" disabled={p.position >= p.total - 1} onClick={() => p.onMove(1)} className="inline-flex size-10 items-center justify-center rounded-control text-ink disabled:opacity-30"><Icon name="down" /></button>
       </div>
 
-      <header className="border-b border-line bg-canvas px-4 pt-5 pb-4 md:sticky md:top-0 md:z-10 md:px-8 md:pt-6">
-        <div className="flex max-w-5xl items-start justify-between gap-6">
-          <div className="min-w-0">
-            <p className="text-caption text-ink-muted">{KIND_LABEL[item.kind]}{change ? ` · ${change === 'added' ? 'new in this pull request' : 'changed in this pull request'}` : ''}</p>
-            <h2 className="mt-0.5 text-title break-words text-ink">{item.name}</h2>
-            <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
-              <StatusChip status={item.status} />
-              <span className="font-mono text-code break-all text-ink-muted">{item.path}</span>
+      {/* phone: the item is a card you can swipe; desktop: a sticky header */}
+      <div className="max-md:px-3 max-md:pt-3">
+        <header
+          {...swipe.handlers}
+          style={swipe.style}
+          className="relative bg-canvas max-md:touch-pan-y max-md:overflow-hidden max-md:rounded-sheet max-md:border max-md:border-line max-md:bg-raised max-md:shadow-lg max-md:shadow-edge md:sticky md:top-0 md:z-10 md:border-b md:border-line md:bg-canvas/85 md:px-8 md:py-5 md:backdrop-blur-md"
+        >
+          <div className="dh-canvas flex h-36 items-center justify-center border-b border-line md:hidden"><Thumb design={l.design} item={item} size="lg" /></div>
+          <div className="flex max-w-5xl items-center justify-between gap-6 max-md:p-4">
+            <div className="flex min-w-0 items-center gap-4">
+              <span className="max-md:hidden"><Thumb design={l.design} item={item} size="lg" /></span>
+              <div className="min-w-0">
+                <p className="text-caption text-ink-muted">{KIND_LABEL[item.kind]}{change ? ` · ${change === 'added' ? 'new in this pull request' : 'changed in this pull request'}` : ''}</p>
+                <h2 className="mt-0.5 font-mono text-title break-words text-ink">{item.name}</h2>
+                <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <StatusChip status={item.status} />
+                  <span className="font-mono text-code break-all text-ink-faint">{item.path}</span>
+                </div>
+              </div>
             </div>
+            {pending && !p.rejecting && (
+              <div className="hidden shrink-0 gap-2 md:flex">
+                <Button variant="reject" kbd="r" onClick={p.onStartReject} disabled={p.busy}><Icon name="x" size={16} />Reject</Button>
+                <Button variant="approve" kbd="a" onClick={p.onApprove} disabled={!canApprove} loading={p.busy}><Icon name="check" size={16} />Approve</Button>
+              </div>
+            )}
           </div>
-          {pending && !p.rejecting && (
-            <div className="hidden shrink-0 gap-2 md:flex">
-              <Button variant="reject" kbd="r" onClick={p.onStartReject} disabled={p.busy}><Icon name="x" size={16} />Reject</Button>
-              <Button variant="approve" kbd="a" onClick={p.onApprove} disabled={!canApprove} loading={p.busy}><Icon name="check" size={16} />Approve</Button>
-            </div>
-          )}
-        </div>
-      </header>
+          {/* swipe stamps */}
+          <span aria-hidden className="pointer-events-none absolute top-4 left-4 rounded-control border-2 border-approve px-2 py-0.5 text-title-sm text-status-approved uppercase md:hidden" style={{ opacity: swipe.right }}>{canApprove ? 'Approve' : 'Blocked'}</span>
+          <span aria-hidden className="pointer-events-none absolute top-4 right-4 rounded-control border-2 border-reject px-2 py-0.5 text-title-sm text-status-deprecated uppercase md:hidden" style={{ opacity: swipe.left }}>Reject</span>
+        </header>
+        {pending && !p.rejecting && <p className="mt-2 text-center text-caption text-ink-faint md:hidden">Swipe right to approve, left to reject</p>}
+      </div>
 
-      <div className="grid max-w-5xl gap-8 px-4 pt-5 md:px-8 md:pt-6">
+      <div className="grid max-w-5xl gap-8 px-4 pt-6 md:px-8 md:pt-8">
         {p.rejecting && (
           <>
-            <div aria-hidden className="fixed inset-0 z-30 bg-ink/40 md:hidden" onClick={p.onCancel} />
+            <div aria-hidden className="fixed inset-0 z-30 bg-canvas/70 backdrop-blur-sm md:hidden" onClick={p.onCancel} />
             <form
-              className="z-40 border-line-strong bg-panel p-4 max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:rounded-t-panel max-md:border-t max-md:pb-[max(1rem,env(safe-area-inset-bottom))] md:rounded-panel md:border"
+              className="z-40 border-line bg-raised p-4 shadow-lg shadow-edge max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:rounded-t-sheet max-md:border-t max-md:pb-[max(1rem,env(safe-area-inset-bottom))] md:rounded-panel md:border"
               onSubmit={(e) => { e.preventDefault(); p.onReject(); }}
             >
               <label htmlFor="note" className="text-body font-medium text-ink">What should the agent change?</label>
@@ -91,7 +112,7 @@ export function Detail(p: DetailProps) {
                   if (e.key === 'Escape') { e.preventDefault(); p.onCancel(); }
                 }}
                 rows={3}
-                className="mt-2 w-full rounded-control border border-line-strong bg-canvas p-3 text-body text-ink"
+                className="mt-2 w-full rounded-control border border-line bg-sunken p-3 text-body text-ink placeholder:text-ink-faint"
                 placeholder="Be specific: which token, state or rule, and what to do instead."
               />
               <p className="mt-1 text-caption text-ink-muted">The agent reads this note in its next session and sends a fix.</p>
@@ -104,7 +125,7 @@ export function Detail(p: DetailProps) {
         )}
 
         {vs.length > 0 && (
-          <div className={`rounded-panel border p-4 ${errors.length ? 'border-reject' : 'border-line'}`}>
+          <div className={`rounded-panel border bg-panel p-4 shadow-edge ${errors.length ? 'border-reject' : 'border-line'}`}>
             <h3 className="text-body font-medium text-ink">{errors.length ? `${errors.length} blocking ${errors.length > 1 ? 'problems' : 'problem'}` : 'Warnings'}</h3>
             <ul className="mt-2 grid gap-1 font-mono text-code break-words">
               {vs.map((v) => <li key={formatViolation(v)} className={v.severity === 'error' ? 'text-status-deprecated' : 'text-ink-muted'}>{formatViolation(v).replace(`${item.path} `, '')}</li>)}
@@ -124,7 +145,7 @@ export function Detail(p: DetailProps) {
 
       {/* phone: decisions within thumb reach */}
       {pending && !p.rejecting && (
-        <div className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-2 gap-3 border-t border-line bg-panel px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:hidden">
+        <div className="fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-20 grid grid-cols-2 gap-2 rounded-sheet border border-line bg-raised/90 p-2 shadow-lg shadow-edge backdrop-blur-md md:hidden">
           <Button variant="reject" size="lg" onClick={p.onStartReject} disabled={p.busy}><Icon name="x" size={18} />Reject</Button>
           <Button variant="approve" size="lg" onClick={p.onApprove} disabled={!canApprove} loading={p.busy}><Icon name="check" size={18} />Approve</Button>
         </div>
@@ -188,4 +209,43 @@ function Body({ loaded: l, item }: DetailProps) {
       ) : null;
     }
   }
+}
+
+const SWIPE = 96;
+
+/** Horizontal swipe on touch only; vertical scrolling stays native. dir 1 = right, -1 = left. */
+function useSwipe(enabled: boolean, onSwipe: (dir: 1 | -1) => void) {
+  const [dx, setDx] = useState(0);
+  const st = useRef<{ x: number; y: number; on: boolean | null; buzzed: boolean } | null>(null);
+  const handlers = {
+    onPointerDown: (e: PointerEvent) => {
+      if (!enabled || e.pointerType !== 'touch' || (e.target as HTMLElement).closest('button, a, [data-noswipe]')) return;
+      st.current = { x: e.clientX, y: e.clientY, on: null, buzzed: false };
+    },
+    onPointerMove: (e: PointerEvent) => {
+      const d = st.current;
+      if (!d) return;
+      const mx = e.clientX - d.x;
+      const my = e.clientY - d.y;
+      if (d.on === null) {
+        if (Math.abs(mx) > 10 && Math.abs(mx) > Math.abs(my) * 1.4) { d.on = true; (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); }
+        else if (Math.abs(my) > 10) { st.current = null; return; }
+      }
+      if (!d.on) return;
+      setDx(mx);
+      if (Math.abs(mx) > SWIPE && !d.buzzed) { d.buzzed = true; navigator.vibrate?.(8); }
+    },
+    onPointerUp: () => {
+      const d = st.current;
+      st.current = null;
+      if (d?.on && Math.abs(dx) > SWIPE) onSwipe(dx > 0 ? 1 : -1);
+      setDx(0);
+    },
+    onPointerCancel: () => { st.current = null; setDx(0); },
+  };
+  const style: CSSProperties = dx
+    ? { transform: `translateX(${dx}px) rotate(${dx / 40}deg)`, transition: 'none' }
+    : { transition: 'transform var(--motion-duration-slow) var(--motion-ease-out)' };
+  const clamp = (n: number) => Math.max(0, Math.min(1, n));
+  return { handlers, style, right: clamp(dx / SWIPE), left: clamp(-dx / SWIPE) };
 }

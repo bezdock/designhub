@@ -11,6 +11,8 @@ import { Icon, type IconName, Mark } from './ui/Icon';
 import { Kbd } from './ui/Kbd';
 import { Catalog, type CatalogView } from './views/Catalog';
 import { Detail } from './views/Detail';
+import { Landing } from './views/Landing';
+import { Thumb } from './views/previews';
 import { SignIn } from './views/SignIn';
 
 type View = 'inbox' | CatalogView;
@@ -55,6 +57,7 @@ export function App() {
   const [catalogKey, setCatalogKey] = useState<string>();
   const [rejecting, setRejecting] = useState(false);
   const [open, setOpen] = useState(false);
+  const [signingIn, setSigningIn] = useState(() => new URLSearchParams(location.search).has('signin'));
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [log, setLog] = useState<LogLine[]>([]);
@@ -182,7 +185,10 @@ export function App() {
     return () => window.removeEventListener('keydown', onKey);
   }, [view, move, approve, approveAll, item, rejecting]);
 
-  if (!source) return <SignIn {...(auth.error ? { error: auth.error } : {})} onToken={(t, r) => { saveToken(t, r); setSource(new GitHubSource(t)); }} />;
+  if (!source) {
+    if (!signingIn && !auth.error) return <Landing onSignIn={() => setSigningIn(true)} />;
+    return <SignIn {...(auth.error ? { error: auth.error } : {})} onToken={(t, r) => { saveToken(t, r); setSource(new GitHubSource(t)); }} />;
+  }
 
   const position = flat.findIndex((f) => f.key === sel?.key && f.item.id === sel?.id);
   const detailOpen = view === 'inbox' && open && !!item;
@@ -190,13 +196,13 @@ export function App() {
 
   return (
     <div className="flex min-h-dvh min-w-0 flex-col md:h-dvh">
-      <header className={`sticky top-0 z-20 flex h-14 shrink-0 items-center gap-2 border-b border-line bg-panel px-4 md:px-5 ${detailOpen ? 'max-md:hidden' : ''}`}>
+      <header className={`sticky top-0 z-20 flex h-14 shrink-0 items-center gap-2 border-b border-line bg-canvas/80 px-4 backdrop-blur-md md:px-5 ${detailOpen ? 'max-md:hidden' : ''}`}>
         <span className="flex items-center gap-2 pr-2"><Mark /><span className="text-title-sm text-ink">DesignHub</span></span>
-        <nav aria-label="Views" className="ml-4 hidden gap-1 md:flex">
+        <nav aria-label="Views" className="ml-4 hidden gap-0.5 rounded-panel border border-line bg-sunken p-0.5 md:flex">
           {VIEWS.map((v) => (
             <button key={v.id} type="button" onClick={() => setView(v.id)} aria-current={view === v.id ? 'page' : undefined} title={`${v.label} (${v.key})`}
-              className={`inline-flex h-9 items-center gap-2 rounded-control px-3 text-body-sm font-medium transition-colors duration-(--motion-duration-fast) ${view === v.id ? 'bg-selection text-ink' : 'text-ink-muted hover:bg-sunken hover:text-ink'}`}>
-              <Icon name={v.icon} size={16} />{v.label}
+              className={`inline-flex h-8 items-center gap-2 rounded-control px-3 text-body-sm font-medium transition-colors duration-(--motion-duration-fast) ${view === v.id ? 'bg-raised text-ink shadow-sm shadow-edge' : 'text-ink-muted hover:text-ink'}`}>
+              <Icon name={v.icon} size={16} className={view === v.id ? 'text-accent' : ''} />{v.label}
               {v.id === 'inbox' && flat.length > 0 && <Count n={flat.length} />}
             </button>
           ))}
@@ -208,7 +214,7 @@ export function App() {
           </button>
           {login && (
             <span className="ml-1 flex items-center gap-2" title={`Signed in as @${login}`}>
-              <span aria-hidden className="inline-flex size-8 items-center justify-center rounded-full bg-sunken text-caption text-ink uppercase">{login.slice(0, 1)}</span>
+              <span aria-hidden className="inline-flex size-8 items-center justify-center rounded-full border border-line bg-raised text-caption text-ink uppercase shadow-edge">{login.slice(0, 1)}</span>
               <span className="hidden text-ink lg:inline">@{login}</span>
             </span>
           )}
@@ -219,7 +225,10 @@ export function App() {
         </div>
       </header>
       {source.mode === 'demo' && (
-        <p className={`shrink-0 border-b ${detailOpen ? 'max-md:hidden' : ''} border-line bg-sunken px-4 py-2 text-caption text-ink-muted md:px-5`}>Demo with a sample repo. Decisions are simulated; nothing is written to GitHub.</p>
+        <p className={`flex shrink-0 items-center gap-2 border-b border-line px-4 py-2 text-caption text-ink-muted md:px-5 ${detailOpen ? 'max-md:hidden' : ''}`}>
+          <span className="rounded-full bg-accent px-2 py-px text-caption text-on-accent">Demo</span>
+          Sample repo. Decisions are simulated; nothing is written to GitHub.
+        </p>
       )}
 
       {state === 'loading' && <Loading />}
@@ -233,21 +242,21 @@ export function App() {
 
       {state === 'ready' && view === 'inbox' && (
         <div className="flex flex-1 flex-col md:grid md:min-h-0 md:grid-cols-[22rem_1fr]">
-          <aside className={`flex-1 bg-panel pb-24 md:overflow-y-auto md:border-r md:border-line md:pb-6 ${detailOpen ? 'max-md:hidden' : ''}`} aria-label="Pending review">
-            <div className="flex items-baseline justify-between px-4 pt-5">
-              <h1 className="text-title text-ink">To review</h1>
-              <span className="text-body-sm text-ink-muted">{flat.length} {flat.length === 1 ? 'item' : 'items'}</span>
+          <aside className={`flex-1 bg-panel pb-28 md:overflow-y-auto md:border-r md:border-line md:pb-6 ${detailOpen ? 'max-md:hidden' : ''}`} aria-label="Pending review">
+            <div className="flex items-end justify-between px-4 pt-6 pb-1">
+              <h1 className="text-display text-ink">To review</h1>
+              <span className="pb-1 font-mono text-code text-ink-muted">{flat.length} {flat.length === 1 ? 'item' : 'items'}</span>
             </div>
             {!inbox.length && (
               <div className="px-4 py-12 text-center">
-                <span className="mx-auto inline-flex size-10 items-center justify-center rounded-full bg-sunken text-status-approved"><Icon name="check" /></span>
+                <span className="mx-auto inline-flex size-12 items-center justify-center rounded-full border border-line bg-raised text-status-approved shadow-md shadow-edge"><Icon name="check" /></span>
                 <p className="mt-3 text-body font-medium text-ink">All caught up</p>
                 <p className="mt-1 text-body-sm text-ink-muted">When agents propose design changes, they show up here.</p>
               </div>
             )}
             {inbox.map((e) => (
-              <section key={e.key} className="mt-4">
-                <div className="flex items-center justify-between gap-3 border-b border-line px-4 pb-2">
+              <section key={e.key} className="mt-5">
+                <div className="flex items-center justify-between gap-3 px-4 pb-2">
                   <div className="min-w-0">
                     <h2 className="truncate text-body-sm font-medium text-ink">{targetLabel(e.loaded.target)}</h2>
                     <p className="truncate font-mono text-code text-ink-muted">{repoKey(e.loaded.target.repo)}</p>
@@ -258,10 +267,10 @@ export function App() {
                     </Button>
                   )}
                 </div>
-                <ul role="listbox" aria-label={targetLabel(e.loaded.target)} className="divide-y divide-line">
+                <ul role="listbox" aria-label={targetLabel(e.loaded.target)} className="grid gap-0.5">
                   {e.items.map((it) => (
                     <ItemRow key={it.id} item={it} selected={sel?.key === e.key && sel.id === it.id} change={changeOf(e.loaded, it)}
-                      errors={blocking(itemViolations(e.loaded, it)).length} onSelect={() => { setSel({ key: e.key, id: it.id }); setRejecting(false); setOpen(true); }} />
+                      errors={blocking(itemViolations(e.loaded, it)).length} thumb={<Thumb design={e.loaded.design} item={it} />} onSelect={() => { setSel({ key: e.key, id: it.id }); setRejecting(false); setOpen(true); }} />
                   ))}
                 </ul>
                 {!e.loaded.target.writable && <p className="px-4 py-2 text-caption text-ink-muted">From a fork: review on GitHub instead.</p>}
@@ -287,12 +296,12 @@ export function App() {
         <main className="min-w-0 flex-1 px-4 pt-5 pb-24 md:overflow-y-auto md:px-8 md:pt-8 md:pb-10">
           <div className="mx-auto max-w-6xl">
             <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-              <h1 className="text-title text-ink">{VIEWS.find((v) => v.id === view)!.label}</h1>
+              <h1 className="text-display text-ink">{VIEWS.find((v) => v.id === view)!.label}</h1>
               {entries.length > 1 && (
                 <label className="grid gap-1 text-caption text-ink-muted sm:w-80">
                   Showing
                   <select value={catalog.key} onChange={(e) => setCatalogKey(e.target.value)}
-                    className="h-10 w-full rounded-control border border-line-strong bg-panel px-2 text-body-sm text-ink">
+                    className="h-10 w-full rounded-control border border-line bg-raised px-2 text-body-sm text-ink shadow-sm shadow-edge">
                     {entries.map((e) => <option key={e.key} value={e.key}>{targetLabel(e.loaded.target)}</option>)}
                   </select>
                 </label>
@@ -304,21 +313,23 @@ export function App() {
       )}
 
       {!detailOpen && (
-        <nav aria-label="Views" className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 border-t border-line bg-panel pb-[env(safe-area-inset-bottom)] md:hidden">
+        <nav aria-label="Views" className="fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-20 grid grid-cols-5 rounded-sheet border border-line bg-raised/90 p-1 shadow-lg shadow-edge backdrop-blur-md md:hidden">
           {VIEWS.map((v) => (
-            <button key={v.id} type="button" onClick={() => setView(v.id)} aria-current={view === v.id ? 'page' : undefined}
-              className={`relative flex min-h-14 flex-col items-center justify-center gap-0.5 text-caption ${view === v.id ? 'text-ink' : 'text-ink-muted'}`}>
-              <Icon name={v.icon} />
+            <button key={v.id} type="button" onClick={() => { setView(v.id); window.scrollTo({ top: 0 }); }} aria-current={view === v.id ? 'page' : undefined}
+              className={`relative flex h-14 flex-col items-center justify-center gap-0.5 rounded-panel text-caption transition-colors duration-(--motion-duration-fast) ${view === v.id ? 'bg-selection text-ink' : 'text-ink-muted'}`}>
+              <Icon name={v.icon} className={view === v.id ? 'text-accent' : ''} />
               {v.short}
-              {v.id === 'inbox' && flat.length > 0 && <span className="absolute top-1.5 left-1/2 ml-2"><Count n={flat.length} /></span>}
+              {v.id === 'inbox' && flat.length > 0 && <span className="absolute top-1 left-1/2 ml-1.5"><Count n={flat.length} /></span>}
             </button>
           ))}
         </nav>
       )}
 
-      <ol aria-live="polite" data-testid="log" className={`pointer-events-none fixed inset-x-4 z-40 grid justify-items-center gap-2 md:inset-x-auto md:right-6 md:bottom-6 md:justify-items-end ${detailOpen ? 'bottom-24' : 'bottom-20'}`}>
+      <ol aria-live="polite" data-testid="log" className={`pointer-events-none fixed inset-x-4 z-40 grid justify-items-center gap-2 md:inset-x-auto md:right-6 md:bottom-6 md:justify-items-end ${detailOpen ? 'bottom-28' : 'bottom-24'}`}>
         {log.map((l) => (
-          <li key={l.id} className={`pointer-events-auto w-full max-w-sm rounded-panel border bg-panel px-4 py-3 text-body-sm ${l.error ? 'border-reject text-status-deprecated' : 'border-line-strong text-ink'}`}>{l.text}</li>
+          <li key={l.id} className={`pointer-events-auto flex w-full max-w-sm items-start gap-2 rounded-panel border bg-raised px-4 py-3 text-body-sm shadow-lg shadow-edge ${l.error ? 'border-reject text-status-deprecated' : 'border-line text-ink'}`}>
+            <Icon name={l.error ? 'x' : 'check'} size={16} className={`mt-0.5 ${l.error ? '' : 'text-status-approved'}`} />{l.text}
+          </li>
         ))}
       </ol>
     </div>
@@ -326,7 +337,7 @@ export function App() {
 }
 
 function Count({ n }: { n: number }) {
-  return <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-ink px-1.5 text-caption text-canvas">{n}</span>;
+  return <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-accent px-1.5 font-mono text-caption text-on-accent">{n}</span>;
 }
 
 function Loading() {

@@ -8,54 +8,66 @@
   "color": {
     "$type": "color",
     "canvas": {
-      "$value": "{color.graphite.50}",
+      "$value": "{color.carbon.25}",
       "$description": "App background"
     },
     "panel": {
-      "$value": "{color.graphite.0}",
-      "$description": "Lists and preview panes"
+      "$value": "{color.carbon.0}",
+      "$description": "Lists, panes and cards"
+    },
+    "raised": {
+      "$value": "{color.carbon.0}",
+      "$description": "Cards and bars that sit above a panel"
     },
     "sunken": {
-      "$value": "{color.graphite.100}",
+      "$value": "{color.carbon.50}",
       "$description": "Wells, code, swatch backdrops"
     },
     "ink": {
-      "$value": "{color.graphite.950}",
+      "$value": "{color.carbon.950}",
       "$description": "Primary text"
     },
     "ink-muted": {
-      "$value": "{color.graphite.700}",
+      "$value": "{color.carbon.600}",
       "$description": "Secondary text, metadata"
     },
+    "ink-faint": {
+      "$value": "{color.carbon.500}",
+      "$description": "Tertiary text, placeholders, large only"
+    },
     "line": {
-      "$value": "{color.graphite.200}",
+      "$value": "{color.carbon.100}",
       "$description": "Hairline dividers"
     },
     "line-strong": {
-      "$value": "{color.graphite.500}",
+      "$value": "{color.carbon.500}",
       "$description": "Control borders"
     },
     "selection": {
-      "$value": "{color.graphite.100}",
+      "$value": "{color.carbon.50}",
       "$description": "Selected row background"
     },
     "focus": {
-      "$value": "{color.signal.700}"
+      "$value": "{color.iris.600}"
+    },
+    "accent": {
+      "$value": "{color.iris.600}",
+      "$description": "DesignHub brand: focus rings, selection marker, current view"
+    },
+    "on-accent": {
+      "$value": "{color.carbon.0}"
     },
     "approve": {
       "$value": "{color.go.600}"
     },
     "on-approve": {
-      "$value": "{color.graphite.0}"
+      "$value": "{color.carbon.0}"
     },
     "reject": {
       "$value": "{color.stop.600}"
     },
     "on-reject": {
-      "$value": "{color.graphite.0}"
-    },
-    "status-draft": {
-      "$value": "{color.graphite.700}"
+      "$value": "{color.carbon.0}"
     },
     "status-review": {
       "$value": "{color.signal.700}"
@@ -65,6 +77,143 @@
     },
     "status-deprecated": {
       "$value": "{color.stop.600}"
+    },
+    "status-draft": {
+      "$value": "{color.carbon.600}"
+    }
+  },
+  "shadow": {
+    "$type": "shadow",
+    "sm": {
+      "$value": [
+        {
+          "color": "{color.shade.a6}",
+          "offsetX": {
+            "value": 0,
+            "unit": "px"
+          },
+          "offsetY": {
+            "value": 1,
+            "unit": "px"
+          },
+          "blur": {
+            "value": 2,
+            "unit": "px"
+          },
+          "spread": {
+            "value": 0,
+            "unit": "px"
+          }
+        }
+      ]
+    },
+    "md": {
+      "$value": [
+        {
+          "color": "{color.shade.a6}",
+          "offsetX": {
+            "value": 0,
+            "unit": "px"
+          },
+          "offsetY": {
+            "value": 1,
+            "unit": "px"
+          },
+          "blur": {
+            "value": 2,
+            "unit": "px"
+          },
+          "spread": {
+            "value": 0,
+            "unit": "px"
+          }
+        },
+        {
+          "color": "{color.shade.a12}",
+          "offsetX": {
+            "value": 0,
+            "unit": "px"
+          },
+          "offsetY": {
+            "value": 4,
+            "unit": "px"
+          },
+          "blur": {
+            "value": 12,
+            "unit": "px"
+          },
+          "spread": {
+            "value": -2,
+            "unit": "px"
+          }
+        }
+      ]
+    },
+    "lg": {
+      "$value": [
+        {
+          "color": "{color.shade.a6}",
+          "offsetX": {
+            "value": 0,
+            "unit": "px"
+          },
+          "offsetY": {
+            "value": 2,
+            "unit": "px"
+          },
+          "blur": {
+            "value": 4,
+            "unit": "px"
+          },
+          "spread": {
+            "value": 0,
+            "unit": "px"
+          }
+        },
+        {
+          "color": "{color.shade.a12}",
+          "offsetX": {
+            "value": 0,
+            "unit": "px"
+          },
+          "offsetY": {
+            "value": 12,
+            "unit": "px"
+          },
+          "blur": {
+            "value": 32,
+            "unit": "px"
+          },
+          "spread": {
+            "value": -8,
+            "unit": "px"
+          }
+        }
+      ]
+    },
+    "edge": {
+      "$value": [
+        {
+          "color": "{color.light.a6}",
+          "offsetX": {
+            "value": 0,
+            "unit": "px"
+          },
+          "offsetY": {
+            "value": 1,
+            "unit": "px"
+          },
+          "blur": {
+            "value": 0,
+            "unit": "px"
+          },
+          "spread": {
+            "value": 0,
+            "unit": "px"
+          },
+          "inset": true
+        }
+      ]
     }
   }
 }

@@ -19,6 +19,12 @@
           "value": 160,
           "unit": "ms"
         }
+      },
+      "slow": {
+        "$value": {
+          "value": 280,
+          "unit": "ms"
+        }
       }
     },
     "ease": {
@@ -30,6 +36,15 @@
           0,
           1
         ]
+      },
+      "out": {
+        "$value": [
+          0.16,
+          1,
+          0.3,
+          1
+        ],
+        "$description": "Settle: sheets, cards returning, toasts"
       }
     }
   }

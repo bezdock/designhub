@@ -1,9 +1,10 @@
-import { contrast, type Flow, flattenFile, THRESHOLDS, utf8Bytes } from '@designhub/format/core';
+import { contrast, type Flow, flattenFile, type ReviewItem, THRESHOLDS, utf8Bytes } from '@designhub/format/core';
 import { Background, Controls, type Edge, MarkerType, type Node, Position, ReactFlow } from '@xyflow/react';
 import { type CSSProperties, useEffect, useState } from 'react';
 import type { Row } from '../lib/diff';
 import { type Contract, cssOf, type Design, hex, resolveCss, themeSets, type TokenSet } from '../lib/model';
 import { componentMatrix } from '../lib/preview';
+import { Icon, type IconName } from '../ui/Icon';
 import { SafeSvg } from '../ui/SafeSvg';
 import { StatusChip } from '../ui/StatusChip';
 
@@ -46,7 +47,7 @@ export function DiffRows({ rows }: { rows: Row[] }) {
   if (!rows.length) return null;
   return (
     <Section title="What changed">
-      <ul className="divide-y divide-line rounded-panel border border-line bg-panel">
+      <ul className="divide-y divide-line rounded-panel border border-line bg-panel shadow-edge">
         {rows.map((r) => (
           <li key={r.key} className="grid gap-1 px-4 py-3 md:grid-cols-[minmax(10rem,16rem)_1fr] md:gap-4">
             <span className="font-mono text-code break-all text-ink-muted">{r.key}</span>
@@ -69,7 +70,7 @@ function TokenSample({ set, name }: { set: TokenSet; name: string }) {
   if (!r) return <span className="text-caption text-status-deprecated">unresolved</span>;
   switch (r.type) {
     case 'color':
-      return <span className="inline-block h-6 w-10 rounded-sm border border-line" style={{ background: r.css }} title={hex(r.value)} />;
+      return <span className="inline-block h-7 w-11 rounded-control border border-line shadow-edge" style={{ background: r.css }} title={hex(r.value)} />;
     case 'typography': {
       const ls = / ls=(\S+)$/.exec(r.text)?.[1];
       return <span style={{ font: cssOf(r.type, r.value), letterSpacing: ls }}>Settle the March ledger</span>;
@@ -106,11 +107,11 @@ function MotionSample({ set, name }: { set: TokenSet; name: string }) {
 /** One token across themes, on the system's own surfaces. */
 export function TokenPreview({ design, name }: { design: Design; name: string }) {
   return (
-    <div className="grid grid-cols-[repeat(auto-fit,minmax(14rem,1fr))] gap-3">
+    <div className="dh-canvas grid grid-cols-[repeat(auto-fit,minmax(14rem,1fr))] gap-3 rounded-panel border border-line p-3">
       {themeSets(design).map(({ theme, set }) => {
         const r = resolveCss(set, name);
         return (
-          <figure key={theme} className="rounded-panel border border-line p-4" style={surfaceOf(set, theme === 'dark')}>
+          <figure key={theme} className="rounded-control border border-line p-4 shadow-sm" style={surfaceOf(set, theme === 'dark')}>
             <TokenSample set={set} name={name} />
             <figcaption className="mt-3 font-mono text-code opacity-80">{theme || 'default'} · {r?.text ?? 'unresolved'}</figcaption>
           </figure>
@@ -128,8 +129,9 @@ export function TokenTable({ design, path }: { design: Design; path: string }) {
   const tokens = flattenFile(file);
   const fileStatus = file.meta?.status;
   const cols = { gridTemplateColumns: `minmax(12rem,1.2fr) repeat(${sets.length}, minmax(0,1fr))` };
+  if (tokens.length && tokens.every((t) => resolveCss(sets[0]!.set, t.name)?.type === 'color')) return <SwatchGrid tokens={tokens} sets={sets} fileStatus={fileStatus} />;
   return (
-    <div className="rounded-panel border border-line bg-panel">
+    <div className="rounded-panel border border-line bg-panel shadow-edge">
       <div className="hidden gap-4 border-b border-line px-4 py-2 text-caption text-ink-muted md:grid" style={cols}>
         <span>Token</span>
         {sets.map((s) => <span key={s.theme}>{s.theme || 'value'}</span>)}
@@ -155,6 +157,37 @@ export function TokenTable({ design, path }: { design: Design; path: string }) {
         ))}
       </ul>
     </div>
+  );
+}
+
+/** Color tokens as tiles: light value on top, dark below when it differs. */
+function SwatchGrid({ tokens, sets, fileStatus }: { tokens: ReturnType<typeof flattenFile>; sets: ReturnType<typeof themeSets>; fileStatus?: string }) {
+  return (
+    <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+      {tokens.map((t) => {
+        const vals = sets.map(({ theme, set }) => ({ theme, r: resolveCss(set, t.name) }));
+        const distinct = new Set(vals.map((v) => v.r?.css)).size > 1;
+        return (
+          <li key={t.name} className="overflow-hidden rounded-panel border border-line bg-panel shadow-sm shadow-edge">
+            <div className="flex h-20 flex-col">
+              {(distinct ? vals : vals.slice(0, 1)).map(({ theme, r }) => (
+                <span key={theme} className="flex flex-1 items-end justify-end px-2 pb-1" style={{ background: r?.css }} title={`${theme}: ${r?.text}`}>
+                  {distinct && <span className="rounded-sm bg-canvas/70 px-1 font-mono text-code text-ink backdrop-blur-sm">{theme}</span>}
+                </span>
+              ))}
+            </div>
+            <div className="border-t border-line p-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="truncate font-mono text-code font-medium text-ink" title={t.name}>{t.name.replace(/^color\./, '')}</span>
+                {t.status !== fileStatus && <StatusChip status={t.status} />}
+              </div>
+              <div className="truncate font-mono text-code text-ink-faint">{vals[0]?.r?.text}</div>
+              {t.description && <div className="mt-1 line-clamp-2 text-caption text-ink-muted">{t.description}</div>}
+            </div>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 
@@ -194,12 +227,12 @@ export function ContrastTable({ design, path }: { design: Design; path: string }
 
 export function ComponentPreview({ design, contract }: { design: Design; contract: Contract }) {
   return (
-    <div className="grid gap-4">
+    <div className="dh-canvas grid gap-3 rounded-panel border border-line p-3">
       {themeSets(design).map(({ theme, set }) => {
         const m = componentMatrix(contract, set);
         const variants = m.variants.length ? m.variants : [undefined];
         return (
-          <div key={theme} className="overflow-x-auto rounded-panel border border-line p-4" style={surfaceOf(set, theme === 'dark')}>
+          <div key={theme} data-noswipe className="overflow-x-auto rounded-panel border border-line p-4 shadow-sm" style={surfaceOf(set, theme === 'dark')}>
             <div className="mb-3 font-mono text-code opacity-70">{theme || 'default'}{m.axis ? ` · rows: ${m.axis}` : ''}</div>
             <table className="border-separate border-spacing-x-4 border-spacing-y-3">
               <thead>
@@ -216,13 +249,7 @@ export function ComponentPreview({ design, contract }: { design: Design; contrac
                       const cell = m.cell(v, s);
                       return (
                         <td key={s} className="align-middle">
-                          <span style={cell.root} data-testid={`cell-${theme}-${v ?? 'base'}-${s}`}>
-                            {cell.parts.map((p) => (
-                              <span key={p.name} style={p.style}>
-                                {p.name === 'icon' && design.icons[0] ? <SafeSvg svg={design.icons[0].svg} size={16} /> : p.name === 'label' ? 'Label' : p.name}
-                              </span>
-                            ))}
-                          </span>
+                          <Cell design={design} cell={cell} testId={`cell-${theme}-${v ?? 'base'}-${s}`} />
                           {!cell.styled && <div className="mt-1 text-caption opacity-60">no {s} tokens</div>}
                         </td>
                       );
@@ -236,6 +263,61 @@ export function ComponentPreview({ design, contract }: { design: Design; contrac
       })}
     </div>
   );
+}
+
+type MatrixCell = ReturnType<ReturnType<typeof componentMatrix>['cell']>;
+
+function Cell({ design, cell, testId }: { design: Design; cell: MatrixCell; testId?: string }) {
+  return (
+    <span style={cell.root} data-testid={testId}>
+      {cell.parts.map((p) => (
+        <span key={p.name} style={p.style}>
+          {p.name === 'icon' && design.icons[0] ? <SafeSvg svg={design.icons[0].svg} size={16} /> : p.name === 'label' ? 'Label' : p.name}
+        </span>
+      ))}
+    </span>
+  );
+}
+
+/* ---------- thumbnails: the actual design, wherever an item is listed ---------- */
+
+export function Thumb({ design, item, size = 'md' }: { design: Design; item: ReviewItem; size?: 'md' | 'lg' }) {
+  const sets = themeSets(design);
+  const set = (sets.find((x) => x.theme === 'light') ?? sets[0]!).set;
+  const box = `relative flex shrink-0 items-center justify-center overflow-hidden rounded-control border border-line bg-sunken text-ink-muted ${size === 'lg' ? 'size-16' : 'size-10'}`;
+  const glyph = (name: IconName) => <span className={box}><Icon name={name} size={size === 'lg' ? 24 : 18} /></span>;
+  switch (item.kind) {
+    case 'token': {
+      const r = item.token ? resolveCss(set, item.token) : undefined;
+      if (r?.type === 'color') return <span className={box} style={{ background: r.css }} />;
+      if (r?.type === 'typography') return <span className={`${box} text-ink`}><span style={{ font: cssOf(r.type, r.value), fontSize: size === 'lg' ? '1.5rem' : '1rem', lineHeight: 1 }}>Aa</span></span>;
+      if (r?.type === 'dimension') return <span className={box}><span className="h-1 rounded-full bg-ink" style={{ width: `min(70%, ${r.css})` }} /></span>;
+      return glyph('tokens');
+    }
+    case 'tokens': {
+      const file = design.tokenFiles.find((f) => f.path === item.path);
+      const colors = file ? flattenFile(file).map((t) => resolveCss(set, t.name)).filter((r) => r?.type === 'color').slice(-4) : [];
+      if (colors.length < 2) return glyph(file?.group === 'type' ? 'components' : 'tokens');
+      return <span className={`${box} grid grid-cols-2 grid-rows-2`}>{colors.map((r, i) => <span key={i} className="size-full" style={{ background: r!.css }} />)}</span>;
+    }
+    case 'icon': {
+      const svg = design.icons.find((i) => i.path === item.path)?.svg;
+      return svg ? <span className={`${box} bg-panel text-ink`}><SafeSvg svg={svg} size={size === 'lg' ? 28 : 18} /></span> : glyph('icons');
+    }
+    case 'component': {
+      const c = design.contracts.find((x) => x.path === item.path)?.data;
+      if (!c) return glyph('components');
+      const m = componentMatrix(c, set);
+      const cell = m.cell(m.variants[0], m.states[0]!);
+      return (
+        <span className={box} style={surfaceOf(set, false)}>
+          <span className={`origin-center ${size === 'lg' ? 'scale-75' : 'scale-[0.4]'}`}><Cell design={design} cell={cell} /></span>
+        </span>
+      );
+    }
+    case 'flow':
+      return glyph('flows');
+  }
 }
 
 export function ContractFacts({ contract }: { contract: Contract }) {
@@ -265,9 +347,9 @@ export function IconPreview({ design, svg, name }: { design: Design; svg: string
   if (brand) surfaces.push({ label: 'brand', style: { background: brand, color: surfaceOf(light, false).background as string } });
   return (
     <div>
-      <div className="flex flex-wrap gap-3">
+      <div className="dh-canvas flex flex-wrap gap-3 rounded-panel border border-line p-3">
         {surfaces.map((s) => (
-          <div key={s.label} className="flex items-end gap-4 rounded-panel border border-line px-4 py-3" style={s.style}>
+          <div key={s.label} className="flex items-end gap-4 rounded-control border border-line px-4 py-3 shadow-sm" style={s.style}>
             {[16, 20, 24].map((n) => <SafeSvg key={n} svg={svg} size={n} label={`${name} ${n}px on ${s.label}`} />)}
             <span className="font-mono text-code opacity-70">{s.label}</span>
           </div>
@@ -314,10 +396,10 @@ export function FlowGraph({ flow, onPick }: { flow: Flow; onPick?: (id: string) 
   const span = Math.max(...lanes.values(), 1);
   const height = wide ? `${Math.max(16, span * 8 + 6)}rem` : `${Math.max(20, lanes.size * 9.5 + 2)}rem`;
   return (
-    <div className="dh-flow overflow-hidden rounded-panel border border-line bg-panel" style={{ height }} data-testid="flow-graph">
+    <div className="dh-flow overflow-hidden rounded-panel border border-line bg-sunken" style={{ height }} data-testid="flow-graph">
       <ReactFlow key={wide ? 'h' : 'v'} nodes={nodes} edges={edges} fitView fitViewOptions={{ padding: 0.15, maxZoom: 1 }} minZoom={0.3} nodesDraggable={false} nodesConnectable={false}
         panOnScroll={false} zoomOnScroll={false} preventScrolling={false} onNodeClick={(_, n) => onPick?.(n.id)} proOptions={{ hideAttribution: true }}>
-        <Background gap={20} size={1} color="var(--color-line)" />
+        <Background gap={16} size={1} color="var(--color-line-strong)" />
         <Controls showInteractive={false} position="bottom-right" />
       </ReactFlow>
     </div>

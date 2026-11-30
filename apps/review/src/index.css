@@ -38,3 +38,20 @@
 .dh-flow .react-flow__edge-text { font-size: var(--text-code); }
 .dh-flow .react-flow__controls { border: 1px solid var(--color-line); border-radius: var(--radius-control); overflow: hidden; box-shadow: none; }
 .dh-flow .react-flow__controls-button { background: var(--color-panel); color: var(--color-ink-muted); border-color: var(--color-line); fill: currentColor; }
+
+@layer base {
+  html { font-feature-settings: "ss01", "cv11"; -webkit-font-smoothing: antialiased; }
+}
+/* Dotted canvas under previews, like a design tool's artboard. */
+.dh-canvas {
+  background-color: var(--color-sunken);
+  background-image: radial-gradient(var(--color-line) 1px, transparent 1px);
+  background-size: var(--space-4) var(--space-4);
+}
+.dh-glow {
+  background-image: radial-gradient(60% 40% at 50% 0%, color-mix(in oklch, var(--color-accent) 18%, transparent), transparent 70%);
+}
+.dh-progress { animation: dh-fill 5200ms linear forwards; } /* designhub-ignore: matches the step timer in Landing.tsx */
+@keyframes dh-fill { from { width: 0; } to { width: 100%; } }
+.dh-enter { animation: dh-in var(--motion-duration-slow) var(--motion-ease-out); }
+@keyframes dh-in { from { opacity: 0; transform: translateY(var(--space-2)); } }

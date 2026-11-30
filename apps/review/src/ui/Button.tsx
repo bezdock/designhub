@@ -3,10 +3,10 @@ import { Kbd } from './Kbd';
 
 type Variant = 'approve' | 'reject' | 'danger' | 'quiet' | 'ghost';
 const VARIANT: Record<Variant, string> = {
-  approve: 'bg-approve text-on-approve hover:opacity-90',
+  approve: 'bg-approve text-on-approve shadow-sm shadow-edge hover:opacity-90',
   danger: 'bg-reject text-on-reject hover:opacity-90',
-  reject: 'border border-line-strong bg-panel text-status-deprecated hover:bg-sunken',
-  quiet: 'border border-line-strong bg-panel text-ink hover:bg-sunken',
+  reject: 'border border-line bg-raised text-status-deprecated shadow-sm shadow-edge hover:bg-sunken',
+  quiet: 'border border-line bg-raised text-ink shadow-sm shadow-edge hover:bg-sunken',
   ghost: 'text-ink-muted hover:bg-sunken hover:text-ink',
 };
 type Size = 'md' | 'lg';

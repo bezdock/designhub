@@ -63,7 +63,7 @@ test('approve all empties the PR, then default-branch leftovers surface', async 
 test('catalog views render tokens, contrast, components, icons and flows', async ({ page }) => {
   await page.keyboard.press('2');
   await expect(page.getByRole('heading', { name: 'Contrast pairs' })).toBeVisible();
-  await expect(page.getByText('color.text.default').first()).toBeVisible();
+  await expect(page.getByText('text.default', { exact: true }).first()).toBeVisible();
   await page.keyboard.press('4');
   await expect(page.getByTestId('cell-dark-primary-hover')).toBeVisible();
   await page.keyboard.press('3');
@@ -104,4 +104,16 @@ test.describe('phone', () => {
       expect(await overflow(), v).toBeLessThanOrEqual(0);
     }
   });
+});
+
+test('landing explains the product and its demos respond', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Your agents design.');
+  await page.getByRole('button', { name: 'Approve this card' }).click();
+  await expect(page.getByText(/committed · /)).toBeVisible();
+  await page.getByRole('button', { name: /You review it visually/ }).click();
+  await expect(page.getByText('designhub review')).toBeVisible();
+  await page.getByRole('button', { name: /Apply the fix|Show the mistake/ }).click();
+  await page.getByRole('link', { name: 'Try the live demo' }).click();
+  await expect(page.getByRole('option', { selected: true })).toHaveCount(1);
 });

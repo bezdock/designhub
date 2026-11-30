@@ -30,8 +30,8 @@ export function Icon({ name, size = 20, className = '' }: { name: IconName; size
 export function Mark({ size = 24 }: { size?: number }) {
   return (
     <svg aria-hidden width={size} height={size} viewBox="0 0 24 24" className="shrink-0">
-      <rect x="3" y="3" width="13" height="13" rx="3" className="fill-ink" />
-      <rect x="8" y="8" width="13" height="13" rx="3" className="fill-approve stroke-canvas" strokeWidth="2" />
+      <rect x="2.5" y="2.5" width="13" height="13" rx="3.5" className="fill-ink-faint" />
+      <rect x="8.5" y="8.5" width="13" height="13" rx="3.5" className="fill-accent stroke-canvas" strokeWidth="2" />
     </svg>
   );
 }
