@@ -48,10 +48,45 @@
   background-image: radial-gradient(var(--color-line) 1px, transparent 1px);
   background-size: var(--space-4) var(--space-4);
 }
-.dh-glow {
-  background-image: radial-gradient(60% 40% at 50% 0%, color-mix(in oklch, var(--color-accent) 18%, transparent), transparent 70%);
-}
-.dh-progress { animation: dh-fill 5200ms linear forwards; } /* designhub-ignore: matches the step timer in Landing.tsx */
-@keyframes dh-fill { from { width: 0; } to { width: 100%; } }
 .dh-enter { animation: dh-in var(--motion-duration-slow) var(--motion-ease-out); }
 @keyframes dh-in { from { opacity: 0; transform: translateY(var(--space-2)); } }
+
+/* ---------- landing tiles: small loops, paused off screen, off for reduced motion ---------- */
+.dh-tiles { --loop: calc(var(--motion-duration-slow) * 16); }
+.dh-tiles:not([data-live]) * { animation-play-state: paused !important; }
+@media (prefers-reduced-motion: reduce) {
+  .dh-tiles *, .dh-enter, .dh-beat, .dh-caret { animation: none !important; }
+}
+.dh-swap-old { animation: dh-old var(--loop) var(--motion-ease-standard) infinite; }
+.dh-swap-new { animation: dh-new var(--loop) var(--motion-ease-standard) infinite; }
+@keyframes dh-old { 0%, 42% { opacity: 1; } 50%, 94% { opacity: 0; transform: translateY(calc(var(--space-1) * -1)); } 100% { opacity: 1; } }
+@keyframes dh-new { 0%, 46% { opacity: 0; transform: translateY(var(--space-1)); } 56%, 92% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+
+.dh-wipe { animation: dh-clip calc(var(--loop) * 1.5) var(--motion-ease-standard) infinite alternate; }
+.dh-wipe-line { animation: dh-line calc(var(--loop) * 1.5) var(--motion-ease-standard) infinite alternate; }
+@keyframes dh-clip { from { clip-path: inset(0 0 0 12%); } to { clip-path: inset(0 0 0 88%); } }
+@keyframes dh-line { from { left: 12%; } to { left: 88%; } }
+
+.dh-draw path { stroke-dasharray: 1; stroke-dashoffset: 1; animation: dh-stroke var(--loop) var(--motion-ease-out) infinite; }
+.dh-draw-line { stroke-dasharray: 1; stroke-dashoffset: 1; animation: dh-stroke var(--loop) var(--motion-ease-out) infinite; }
+.dh-draw { animation-delay: inherit; }
+.dh-draw path { animation-delay: inherit; }
+@keyframes dh-stroke { 0% { stroke-dashoffset: 1; } 35%, 85% { stroke-dashoffset: 0; opacity: 1; } 100% { stroke-dashoffset: 0; opacity: 0; } }
+
+.dh-travel { animation: dh-go var(--loop) var(--motion-ease-standard) infinite; }
+@keyframes dh-go { 0%, 8% { left: var(--space-8); } 38%, 46% { left: 50%; } 76%, 100% { left: calc(100% - var(--space-8)); } }
+.dh-node-pulse { animation: dh-pulse var(--loop) var(--motion-ease-out) infinite; }
+@keyframes dh-pulse { 0%, 12% { border-color: var(--color-accent); } 24%, 100% { border-color: var(--color-line); } }
+
+.dh-pop { animation: dh-pop-in var(--loop) var(--motion-ease-out) infinite both; }
+@keyframes dh-pop-in { 0% { opacity: 0; transform: scale(0.4); } 8%, 90% { opacity: 1; transform: scale(1); } 100% { opacity: 0; } }
+
+.dh-swipe { animation: dh-swipe-card var(--loop) var(--motion-ease-out) infinite; }
+.dh-stamp { animation: dh-stamp-in var(--loop) linear infinite; }
+@keyframes dh-swipe-card { 0%, 30% { transform: none; opacity: 1; } 55% { transform: translateX(140%) rotate(16deg); opacity: 0; } 56% { transform: translateY(var(--space-2)) scale(0.96); opacity: 0; } 70%, 100% { transform: none; opacity: 1; } }
+@keyframes dh-stamp-in { 0%, 25% { opacity: 0; } 40%, 55% { opacity: 1; } 56%, 100% { opacity: 0; } }
+
+.dh-caret { display: inline-block; width: 0.5em; height: 1.1em; margin-left: 1px; vertical-align: text-bottom; background: var(--color-accent); animation: dh-blink calc(var(--motion-duration-slow) * 4) steps(1) infinite; }
+@keyframes dh-blink { 50% { opacity: 0; } }
+.dh-beat { animation: dh-beat calc(var(--motion-duration-slow) * 5) var(--motion-ease-standard) infinite; }
+@keyframes dh-beat { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.35; transform: scale(0.7); } }

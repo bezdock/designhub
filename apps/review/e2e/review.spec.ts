@@ -108,12 +108,9 @@ test.describe('phone', () => {
 
 test('landing explains the product and its demos respond', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('Your agents design.');
-  await page.getByRole('button', { name: 'Approve this card' }).click();
-  await expect(page.getByText(/committed · /)).toBeVisible();
-  await page.getByRole('button', { name: /You review it visually/ }).click();
-  await expect(page.getByText('designhub review')).toBeVisible();
-  await page.getByRole('button', { name: /Apply the fix|Show the mistake/ }).click();
-  await page.getByRole('link', { name: 'Try the live demo' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Design systems your coding agents follow.');
+  await page.getByRole('list', { name: 'Steps' }).getByRole('button').nth(3).click();
+  await expect(page.getByText('Token · new in this pull request')).toBeVisible();
+  await page.getByRole('link', { name: 'Open the demo' }).first().click();
   await expect(page.getByRole('option', { selected: true })).toHaveCount(1);
 });
