@@ -123,7 +123,7 @@ function Review({ t, story }: { t: number; story: Story }) {
       <div className="grid min-h-0 flex-1 grid-cols-1 sm:grid-cols-[minmax(0,12rem)_1fr]">
         <aside className="max-sm:hidden border-r border-line bg-panel py-2">
           <p className="px-4 pb-1 text-caption text-ink-muted">To review · {listed ? 1 : 0}</p>
-          <ul role="presentation" className={`transition-opacity duration-(--motion-duration-base) ${listed ? 'opacity-100' : 'opacity-0'}`}>
+          <ul role="listbox" aria-label="Proposals in this pull request" className={`transition-opacity duration-(--motion-duration-base) ${listed ? 'opacity-100' : 'opacity-0'}`}>
             <ItemRow item={story.item} selected={selected} change="added" errors={0} thumb={<span className="size-10 shrink-0 rounded-control border border-line" style={{ background: story.themes[0]!.css }} />} onSelect={() => {}} />
           </ul>
           {!listed && after(t, 19400) && <p className="dh-enter px-4 py-2 text-caption text-status-approved">All caught up</p>}
@@ -203,7 +203,7 @@ function Flow() {
           const fill = Math.min(1, Math.max(0, (t - c.at) / (end - c.at)));
           return (
             <li key={c.id}>
-              <button type="button" onClick={() => jump(c.at)} aria-current={chapter.id === c.id ? 'step' : undefined} className="group grid w-full gap-2 py-2 text-left">
+              <button type="button" onClick={() => jump(c.at)} aria-label={`${k + 1}. ${c.label}`} aria-current={chapter.id === c.id ? 'step' : undefined} className="group grid w-full gap-2 py-2 text-left">
                 <span className="h-0.5 overflow-hidden rounded-full bg-line"><span className="block h-full bg-ink" style={{ width: `${fill * 100}%` }} /></span>
                 <span className={`text-caption transition-colors duration-(--motion-duration-fast) max-sm:hidden ${chapter.id === c.id ? 'text-ink' : 'text-ink-faint group-hover:text-ink-muted'}`}>{k + 1}. {c.label}</span>
               </button>

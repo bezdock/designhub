@@ -24,5 +24,8 @@ walk('src/views/Landing.tsx');
 const entry = Object.values(manifest).find((c) => c.isEntry)?.file;
 const preload = [...seen].filter((f) => f !== entry).map((f) => `<link rel="modulepreload" crossorigin href="/${f}">`).join('');
 rmSync(resolve(dir, 'dist/.vite'), { recursive: true, force: true });
-writeFileSync(file, page.replace('</head>', `${preload}</head>`).replace(marker, `<div id="root">${html}</div>${guard}`));
+// Inline the stylesheet: one fewer round trip before first paint (it is ~13 KB compressed).
+const cssLink = /<link rel="stylesheet" crossorigin href="\/(assets\/[^"]+\.css)">/.exec(page);
+const styled = cssLink ? page.replace(cssLink[0], () => `<style>${readFileSync(resolve(dir, 'dist', cssLink[1]), 'utf8')}</style>`) : page;
+writeFileSync(file, styled.replace('</head>', `${preload}</head>`).replace(marker, `<div id="root">${html}</div>${guard}`));
 console.log(`prerendered landing: ${(html.length / 1024).toFixed(0)} KB of HTML`);

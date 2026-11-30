@@ -1,0 +1,13 @@
+# DesignHub
+
+> Design systems your coding agents follow. DesignHub keeps tokens, components, icons and flows as files in a repo's `design/` folder. Claude Code reads them through an MCP server before it writes UI, hooks block hardcoded values, and agents propose changes that a person approves in a visual review app. Each decision is a commit on the agent's pull request.
+
+## Install
+
+- `/plugin marketplace add bezdock/designhub`
+- `/plugin install designhub@designhub`
+
+## Pages
+
+- [Landing](https://designhub.bezdock.com/): what DesignHub does, with an animated walkthrough
+- [Demo](https://designhub.bezdock.com/?demo): the review app on sample data
