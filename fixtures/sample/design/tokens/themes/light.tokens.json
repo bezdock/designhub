@@ -1,0 +1,54 @@
+{
+  "$extensions": {
+    "designhub": {
+      "status": "approved",
+      "by": "akhiakl"
+    }
+  },
+  "color": {
+    "$type": "color",
+    "text": {
+      "default": {
+        "$value": "{color.ink.950}",
+        "$description": "Body and headings"
+      },
+      "muted": {
+        "$value": "{color.ink.700}",
+        "$description": "Secondary text, captions"
+      },
+      "on-action": {
+        "$value": "{color.ink.50}"
+      }
+    },
+    "surface": {
+      "default": {
+        "$value": "{color.ink.50}",
+        "$description": "Page background"
+      },
+      "raised": {
+        "$value": "{color.ink.100}",
+        "$description": "Cards, popovers"
+      }
+    },
+    "border": {
+      "default": {
+        "$value": "{color.ink.300}"
+      }
+    },
+    "action": {
+      "primary": {
+        "$value": "{color.moss.600}",
+        "$description": "Primary action fill, one per view"
+      },
+      "primary-hover": {
+        "$value": "{color.moss.700}"
+      }
+    },
+    "focus": {
+      "$value": "{color.clay.600}"
+    },
+    "danger": {
+      "$value": "{color.red.600}"
+    }
+  }
+}

@@ -1,0 +1,193 @@
+{
+  "$extensions": {
+    "designhub": {
+      "status": "approved",
+      "by": "akhiakl",
+      "pairs": [
+        [
+          "color.text.default",
+          "color.surface.default"
+        ],
+        [
+          "color.text.muted",
+          "color.surface.default"
+        ],
+        [
+          "color.text.default",
+          "color.surface.raised"
+        ],
+        [
+          "color.text.on-action",
+          "color.action.primary"
+        ],
+        [
+          "color.danger",
+          "color.surface.default"
+        ],
+        [
+          "color.focus",
+          "color.surface.default",
+          "ui"
+        ]
+      ]
+    }
+  },
+  "color": {
+    "$type": "color",
+    "ink": {
+      "950": {
+        "$value": {
+          "colorSpace": "oklch",
+          "components": [
+            0.18,
+            0.02,
+            250
+          ]
+        }
+      },
+      "900": {
+        "$value": {
+          "colorSpace": "oklch",
+          "components": [
+            0.24,
+            0.02,
+            250
+          ]
+        }
+      },
+      "700": {
+        "$value": {
+          "colorSpace": "oklch",
+          "components": [
+            0.42,
+            0.02,
+            250
+          ]
+        }
+      },
+      "500": {
+        "$value": {
+          "colorSpace": "oklch",
+          "components": [
+            0.56,
+            0.015,
+            250
+          ]
+        }
+      },
+      "300": {
+        "$value": {
+          "colorSpace": "oklch",
+          "components": [
+            0.8,
+            0.01,
+            250
+          ]
+        }
+      },
+      "100": {
+        "$value": {
+          "colorSpace": "oklch",
+          "components": [
+            0.95,
+            0.005,
+            250
+          ]
+        }
+      },
+      "50": {
+        "$value": {
+          "colorSpace": "oklch",
+          "components": [
+            0.985,
+            0.003,
+            90
+          ]
+        }
+      }
+    },
+    "moss": {
+      "700": {
+        "$value": {
+          "colorSpace": "oklch",
+          "components": [
+            0.42,
+            0.09,
+            165
+          ]
+        }
+      },
+      "600": {
+        "$value": {
+          "colorSpace": "oklch",
+          "components": [
+            0.48,
+            0.1,
+            165
+          ]
+        }
+      },
+      "500": {
+        "$value": {
+          "colorSpace": "oklch",
+          "components": [
+            0.6,
+            0.11,
+            165
+          ]
+        }
+      },
+      "300": {
+        "$value": {
+          "colorSpace": "oklch",
+          "components": [
+            0.82,
+            0.08,
+            165
+          ]
+        }
+      }
+    },
+    "clay": {
+      "600": {
+        "$value": {
+          "colorSpace": "oklch",
+          "components": [
+            0.58,
+            0.15,
+            45
+          ]
+        },
+        "$description": "Focus accent. Warm so it never reads as an action.",
+        "$extensions": {
+          "designhub": {
+            "status": "in_review",
+            "by": "agent"
+          }
+        }
+      }
+    },
+    "red": {
+      "600": {
+        "$value": {
+          "colorSpace": "oklch",
+          "components": [
+            0.52,
+            0.19,
+            27
+          ]
+        }
+      },
+      "400": {
+        "$value": {
+          "colorSpace": "oklch",
+          "components": [
+            0.78,
+            0.15,
+            27
+          ]
+        }
+      }
+    }
+  }
+}

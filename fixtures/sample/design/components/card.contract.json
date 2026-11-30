@@ -1,0 +1,30 @@
+{
+  "name": "card",
+  "description": "Groups one ledger entry or summary.",
+  "anatomy": [
+    "root",
+    "title",
+    "body"
+  ],
+  "states": [
+    "default"
+  ],
+  "tokens": {
+    "root.bg": "{color.surface.raised}",
+    "root.radius": "{radius.card}",
+    "root.padding": "{space.inset.card}",
+    "title.type": "{type.heading.md}",
+    "body.type": "{type.body.sm}"
+  },
+  "rules": [
+    "No nested cards"
+  ],
+  "impl": "src/components/Card.tsx",
+  "$extensions": {
+    "designhub": {
+      "status": "draft",
+      "by": "agent",
+      "note": "reviews/2026-11-28-card.md"
+    }
+  }
+}

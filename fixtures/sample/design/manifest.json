@@ -1,0 +1,1 @@
+{"v":1,"name":"Ledgerline","stack":"react-tailwind4","themes":["light","dark"],"tokens":{"color":24,"motion":5,"space":16,"type":8,"hash":"fae7"},"components":{"button":"approved","card":"draft","input":"in_review"},"icons":3,"flows":["onboarding"],"pending":4,"rejected":1,"rev":"3f8d63f"}

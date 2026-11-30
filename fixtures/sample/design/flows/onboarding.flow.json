@@ -1,0 +1,50 @@
+{
+  "name": "onboarding",
+  "description": "First run: welcome, sign up, first ledger.",
+  "nodes": [
+    {
+      "id": "welcome",
+      "label": "Welcome",
+      "screen": "src/app/welcome/page.tsx",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "id": "signup",
+      "label": "Sign up",
+      "screen": "src/app/signup/page.tsx",
+      "states": [
+        "error",
+        "loading"
+      ]
+    },
+    {
+      "id": "ledger",
+      "label": "First ledger",
+      "screen": "src/app/ledger/page.tsx",
+      "states": [
+        "empty",
+        "filled"
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "from": "welcome",
+      "to": "signup",
+      "on": "cta.click"
+    },
+    {
+      "from": "signup",
+      "to": "ledger",
+      "on": "submit.success"
+    }
+  ],
+  "$extensions": {
+    "designhub": {
+      "status": "approved",
+      "by": "akhiakl"
+    }
+  }
+}

@@ -1,0 +1,60 @@
+{
+  "name": "button",
+  "description": "Triggers an action. One primary per view.",
+  "anatomy": [
+    "root",
+    "icon?",
+    "label"
+  ],
+  "props": {
+    "variant": [
+      "primary",
+      "secondary",
+      "ghost"
+    ],
+    "size": [
+      "sm",
+      "md"
+    ]
+  },
+  "states": [
+    "default",
+    "hover",
+    "focus-visible",
+    "active",
+    "disabled",
+    "loading"
+  ],
+  "async": true,
+  "tokens": {
+    "primary.root.bg": "{color.action.primary}",
+    "primary.root.bg@hover": "{color.action.primary-hover}",
+    "primary.label.fg": "{color.text.on-action}",
+    "secondary.root.bg": "{color.surface.raised}",
+    "secondary.root.border": "{color.border.default}",
+    "secondary.label.fg": "{color.text.default}",
+    "ghost.label.fg": "{color.text.default}",
+    "root.radius": "{radius.control}",
+    "root.padding-x": "{space.inset.control}",
+    "md.root.height": "{size.target.min}",
+    "label.type": "{type.label.md}",
+    "root.duration": "{motion.duration.control}"
+  },
+  "a11y": {
+    "role": "button",
+    "minTarget": 24,
+    "focusRing": "{color.focus}"
+  },
+  "rules": [
+    "One primary per view",
+    "Loading keeps width",
+    "Label is a verb phrase naming the outcome"
+  ],
+  "impl": "src/components/Button.tsx",
+  "$extensions": {
+    "designhub": {
+      "status": "approved",
+      "by": "akhiakl"
+    }
+  }
+}

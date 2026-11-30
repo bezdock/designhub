@@ -1,0 +1,111 @@
+{
+  "$extensions": {
+    "designhub": {
+      "status": "approved",
+      "by": "akhiakl"
+    }
+  },
+  "type": {
+    "family": {
+      "$type": "fontFamily",
+      "sans": {
+        "$value": [
+          "IBM Plex Sans",
+          "system-ui",
+          "sans-serif"
+        ]
+      },
+      "mono": {
+        "$value": [
+          "IBM Plex Mono",
+          "ui-monospace",
+          "monospace"
+        ]
+      }
+    },
+    "$type": "typography",
+    "body": {
+      "md": {
+        "$value": {
+          "fontFamily": "{type.family.sans}",
+          "fontSize": {
+            "value": 16,
+            "unit": "px"
+          },
+          "fontWeight": 400,
+          "lineHeight": 1.5
+        }
+      },
+      "sm": {
+        "$value": {
+          "fontFamily": "{type.family.sans}",
+          "fontSize": {
+            "value": 14,
+            "unit": "px"
+          },
+          "fontWeight": 400,
+          "lineHeight": 1.45
+        }
+      }
+    },
+    "label": {
+      "md": {
+        "$value": {
+          "fontFamily": "{type.family.sans}",
+          "fontSize": {
+            "value": 14,
+            "unit": "px"
+          },
+          "fontWeight": 500,
+          "lineHeight": 1.2,
+          "letterSpacing": {
+            "value": 0.1,
+            "unit": "px"
+          }
+        }
+      }
+    },
+    "heading": {
+      "md": {
+        "$value": {
+          "fontFamily": "{type.family.sans}",
+          "fontSize": {
+            "value": 20,
+            "unit": "px"
+          },
+          "fontWeight": 600,
+          "lineHeight": 1.3
+        }
+      },
+      "lg": {
+        "$value": {
+          "fontFamily": "{type.family.sans}",
+          "fontSize": {
+            "value": 25,
+            "unit": "px"
+          },
+          "fontWeight": 600,
+          "lineHeight": 1.2,
+          "letterSpacing": {
+            "value": -0.3,
+            "unit": "px"
+          }
+        }
+      }
+    },
+    "figure": {
+      "md": {
+        "$value": {
+          "fontFamily": "{type.family.mono}",
+          "fontSize": {
+            "value": 14,
+            "unit": "px"
+          },
+          "fontWeight": 450,
+          "lineHeight": 1.4
+        },
+        "$description": "Tabular amounts"
+      }
+    }
+  }
+}

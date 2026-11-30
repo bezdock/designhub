@@ -1,0 +1,203 @@
+import { readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import {
+  buildManifest, checkPaths, checkSvg, contrast, designMd, find, flattenFile, formatValue, generatedDrift, loadDesign,
+  MANIFEST_MAX_BYTES, manifestJson, parseContractKey, resolveToken, tokenSet, validateDesign,
+} from '../src/index.js';
+import { FIXTURE, fixtureCopy, readJson, writeJson } from './helpers.js';
+
+const errors = (vs: { severity: string }[]) => vs.filter((v) => v.severity === 'error');
+
+describe('fixture', () => {
+  const design = loadDesign(FIXTURE);
+  it('validates with no errors or warnings', () => {
+    expect(validateDesign(design)).toEqual([]);
+  });
+  it('has up-to-date generated files', () => {
+    expect(generatedDrift(design)).toEqual([]);
+  });
+  it('manifest is tiny and matches the committed file', () => {
+    const m = buildManifest(design);
+    const json = manifestJson(m);
+    expect(Buffer.byteLength(json)).toBeLessThan(MANIFEST_MAX_BYTES / 2);
+    expect(readFileSync(join(FIXTURE, 'design/manifest.json'), 'utf8').trim()).toBe(json);
+    expect(m).toMatchObject({ themes: ['light', 'dark'], icons: 3, flows: ['onboarding'], rejected: 1 });
+    expect(m.components).toEqual({ button: 'approved', card: 'draft', input: 'in_review' });
+    // motion file + input + search icon + clay.600 override
+    expect(m.pending).toBe(4);
+  });
+});
+
+describe('tokens', () => {
+  const design = loadDesign(FIXTURE);
+  it('inherits group $type and per-token status', () => {
+    const color = design.tokenFiles.find((f) => f.group === 'color')!;
+    const ts = flattenFile(color);
+    const clay = ts.find((t) => t.name === 'color.clay.600')!;
+    expect(clay.type).toBe('color');
+    expect(clay.status).toBe('in_review');
+    expect(ts.find((t) => t.name === 'color.ink.950')!.status).toBe('approved');
+  });
+  it('resolves aliases per theme', () => {
+    const light = resolveToken(tokenSet(design, 'light'), 'color.text.default');
+    const dark = resolveToken(tokenSet(design, 'dark'), 'color.text.default');
+    expect(formatValue('color', light.value)).toBe('oklch(18% 0.02 250)');
+    expect(formatValue('color', dark.value)).toBe('oklch(98.5% 0.003 90)');
+  });
+  it('resolves composite aliases', () => {
+    const r = resolveToken(tokenSet(design), 'type.label.md');
+    expect(formatValue('typography', r.value)).toBe('500 14px/1.2 "IBM Plex Sans", system-ui, sans-serif ls=0.1px');
+  });
+  it('detects cycles and unknown targets', () => {
+    const root = fixtureCopy();
+    const p = 'design/tokens/space.tokens.json';
+    const j = readJson(root, p);
+    j.space.a = { $value: '{space.b}' };
+    j.space.b = { $value: '{space.a}' };
+    j.space.c = { $value: '{space.nope}' };
+    writeJson(root, p, j);
+    const msgs = errors(validateDesign(loadDesign(root), { drift: false })).map((v) => v.msg).join('\n');
+    expect(msgs).toMatch(/alias cycle/);
+    expect(msgs).toMatch(/unknown token \{space\.nope\}/);
+  });
+  it('rejects bad values and unknown types', () => {
+    const root = fixtureCopy();
+    const p = 'design/tokens/space.tokens.json';
+    const j = readJson(root, p);
+    j.space.bad = { $value: { value: 4, unit: 'vh' } };
+    j.space.Upper = { $value: { value: 4, unit: 'px' } };
+    writeJson(root, p, j);
+    const rules = errors(validateDesign(loadDesign(root), { drift: false })).map((v) => v.rule);
+    expect(rules).toContain('token-value');
+    expect(rules).toContain('token-name');
+  });
+  it('requires theme parity', () => {
+    const root = fixtureCopy();
+    const p = 'design/tokens/themes/dark.tokens.json';
+    const j = readJson(root, p);
+    delete j.color.danger;
+    writeJson(root, p, j);
+    const vs = validateDesign(loadDesign(root), { drift: false });
+    expect(vs.some((v) => v.rule === 'theme-parity' && v.msg.includes('color.danger'))).toBe(true);
+  });
+});
+
+describe('contrast', () => {
+  it('computes APCA and WCAG', () => {
+    const c = contrast('#000000', '#ffffff');
+    expect(c.wcag).toBe(21);
+    expect(c.lc).toBeGreaterThan(100);
+  });
+  it('flags failing declared pairs per theme', () => {
+    const root = fixtureCopy();
+    const p = 'design/tokens/themes/dark.tokens.json';
+    const j = readJson(root, p);
+    j.color.text.muted.$value = '{color.ink.700}';
+    writeJson(root, p, j);
+    const vs = validateDesign(loadDesign(root), { drift: false }).filter((v) => v.rule === 'contrast');
+    expect(vs).toHaveLength(1);
+    expect(vs[0]!.msg).toMatch(/color\.text\.muted on color\.surface\.default \[dark\]/);
+  });
+});
+
+describe('contracts', () => {
+  it('parses token keys', () => {
+    expect(parseContractKey('primary.root.bg@hover')).toEqual({ variant: 'primary', part: 'root', prop: 'bg', state: 'hover' });
+    expect(parseContractKey('label.type')).toEqual({ part: 'label', prop: 'type' });
+    expect(parseContractKey('bad')).toBeUndefined();
+  });
+  it('enforces semantic tokens, anatomy, states and types', () => {
+    const root = fixtureCopy();
+    const p = 'design/components/button.contract.json';
+    const j = readJson(root, p);
+    j.tokens['root.bg'] = '{color.moss.600}';
+    j.tokens['halo.bg'] = '{color.focus}';
+    j.tokens['root.radius'] = '{color.focus}';
+    j.states = j.states.filter((s: string) => s !== 'focus-visible');
+    writeJson(root, p, j);
+    const msgs = errors(validateDesign(loadDesign(root), { drift: false })).map((v) => `${v.rule}: ${v.msg}`);
+    expect(msgs).toEqual(expect.arrayContaining([
+      'contract-semantic: root.bg: {color.moss.600} is a primitive',
+      'contract-key: "halo.bg": part "halo" not in anatomy',
+      'contract-type: root.radius: expects dimension, {color.focus} is color',
+      'contract-states: interactive component must define "focus-visible"',
+    ]));
+  });
+  it('rejects agent approval', () => {
+    const root = fixtureCopy();
+    const p = 'design/components/input.contract.json';
+    const j = readJson(root, p);
+    j.$extensions.designhub = { status: 'approved', by: 'agent' };
+    writeJson(root, p, j);
+    expect(validateDesign(loadDesign(root), { drift: false }).map((v) => v.rule)).toContain('status-agent-approved');
+  });
+});
+
+describe('icons', () => {
+  const ok = readFileSync(join(FIXTURE, 'design/icons/check.svg'), 'utf8');
+  it('accepts the fixture icon', () => expect(checkSvg('x.svg', ok)).toEqual([]));
+  it('flags hardcoded color, size attrs, raster, missing metadata', () => {
+    const bad = '<svg xmlns="http://www.w3.org/2000/svg" width="24" viewBox="0 0 16 16"><path fill="#000" d="M0 0"/><image href="data:image/png;base64,AA"/></svg>';
+    expect(checkSvg('x.svg', bad).map((v) => v.rule).sort()).toEqual(['icon-color', 'icon-dimensions', 'icon-grid', 'icon-meta', 'icon-raster']);
+  });
+});
+
+describe('code checks', () => {
+  it('reports hardcoded values with token fixes, unknown and unapproved usage', () => {
+    const vs = checkPaths(FIXTURE, ['src/components/Card.tsx']);
+    const lines = vs.map((v) => `${v.line} ${v.rule} ${v.msg}${v.fix ? ` -> ${v.fix}` : ''}`);
+    expect(lines).toEqual([
+      '5 hardcoded-color #f4f4f5 -> var(--color-surface-raised)',
+      '5 hardcoded-spacing 20px -> var(--space-4)',
+      '5 hardcoded-radius 12px -> var(--radius-md)',
+      '5 hardcoded-duration 300ms -> var(--motion-duration-base)',
+      '6 hardcoded-font-size 18px -> use the type.body.md type token',
+      '6 unknown-token --color-text-subtle -> check design_tokens for the right name',
+      '7 token-unapproved motion.duration.base is in review -> ok behind a prototype flag only',
+      '1 component-unapproved input is in_review',
+    ]);
+  });
+  it('passes token-only code and honors designhub-ignore', () => {
+    expect(checkPaths(FIXTURE, ['src/components/Button.tsx'])).toEqual([]);
+    const root = fixtureCopy();
+    writeFileSync(join(root, 'src/x.css'), '.a { color: #fff; } /* designhub-ignore */\n.b { margin: 0; border: 1px solid var(--color-border-default); }\n');
+    expect(checkPaths(root, ['src/x.css'])).toEqual([]);
+  });
+});
+
+describe('find', () => {
+  const design = loadDesign(FIXTURE);
+  it('ranks name matches first', () => {
+    const hits = find(design, 'button');
+    expect(hits[0]!.line).toBe('component button (approved) Triggers an action. One primary per view.');
+  });
+  it('filters by status and kind', () => {
+    expect(find(design, 'status:in_review kind:component').map((h) => h.name)).toEqual(['input']);
+    expect(find(design, 'settled').map((h) => h.name)).toEqual(['check']);
+  });
+});
+
+describe('DESIGN.md', () => {
+  it('includes only approved items in google design.md shape', () => {
+    const md = designMd(loadDesign(FIXTURE));
+    expect(md.startsWith('---\nversion: alpha\nname: Ledgerline\n')).toBe(true);
+    expect(md).toContain('text-default: "#0b121a"');
+    expect(md).toContain('backgroundColor: "{colors.action-primary}"');
+    expect(md).not.toMatch(/^### card/m);
+    expect(md).not.toMatch(/^### input/m);
+    expect(md).toContain('## Components');
+    expect(md).not.toContain('motion:\n'); // motion file is in review
+  });
+});
+
+describe('manifest collapse', () => {
+  it('collapses components to status counts above 25', () => {
+    const root = fixtureCopy();
+    const base = readJson(root, 'design/components/card.contract.json');
+    for (let i = 0; i < 30; i++) writeJson(root, `design/components/c${i}.contract.json`, { ...base, name: `c${i}` });
+    const m = buildManifest(loadDesign(root));
+    expect(m.components).toEqual({ approved: 1, draft: 31, in_review: 1 });
+    expect(Buffer.byteLength(manifestJson(m))).toBeLessThan(MANIFEST_MAX_BYTES);
+  });
+});

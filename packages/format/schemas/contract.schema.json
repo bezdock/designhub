@@ -1,0 +1,157 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "name": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 140
+    },
+    "anatomy": {
+      "minItems": 1,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z0-9-]+\\??$"
+      }
+    },
+    "props": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string"
+      },
+      "additionalProperties": {
+        "anyOf": [
+          {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+            }
+          },
+          {
+            "type": "string",
+            "enum": [
+              "boolean",
+              "string",
+              "number"
+            ]
+          }
+        ]
+      }
+    },
+    "states": {
+      "minItems": 1,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+      }
+    },
+    "async": {
+      "description": "true when the component waits on async work (requires a loading state)",
+      "type": "boolean"
+    },
+    "tokens": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string"
+      },
+      "additionalProperties": {
+        "type": "string",
+        "pattern": "^\\{([a-z0-9][a-z0-9-]*(?:\\.[a-z0-9][a-z0-9-]*)*)\\}$"
+      }
+    },
+    "a11y": {
+      "type": "object",
+      "properties": {
+        "role": {
+          "type": "string"
+        },
+        "minTarget": {
+          "type": "number"
+        },
+        "focusRing": {
+          "type": "string",
+          "pattern": "^\\{([a-z0-9][a-z0-9-]*(?:\\.[a-z0-9][a-z0-9-]*)*)\\}$"
+        },
+        "label": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": {}
+    },
+    "rules": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "maxLength": 120
+      }
+    },
+    "impl": {
+      "type": "string"
+    },
+    "$extensions": {
+      "type": "object",
+      "properties": {
+        "designhub": {
+          "type": "object",
+          "properties": {
+            "status": {
+              "type": "string",
+              "enum": [
+                "draft",
+                "in_review",
+                "approved",
+                "deprecated"
+              ]
+            },
+            "by": {
+              "type": "string",
+              "minLength": 1,
+              "description": "\"agent\" or the GitHub login of the human who approved"
+            },
+            "note": {
+              "description": "path under design/ to the latest review note",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "replacedBy": {
+              "description": "set when deprecated",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "status",
+            "by"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "designhub"
+      ],
+      "additionalProperties": {}
+    }
+  },
+  "required": [
+    "name",
+    "anatomy",
+    "states",
+    "tokens",
+    "$extensions"
+  ],
+  "additionalProperties": false
+}

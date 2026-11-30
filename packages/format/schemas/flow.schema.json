@@ -1,0 +1,122 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "name": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 140
+    },
+    "nodes": {
+      "minItems": 1,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+          },
+          "label": {
+            "type": "string"
+          },
+          "screen": {
+            "type": "string"
+          },
+          "states": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "edges": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          },
+          "on": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "from",
+          "to"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "$extensions": {
+      "type": "object",
+      "properties": {
+        "designhub": {
+          "type": "object",
+          "properties": {
+            "status": {
+              "type": "string",
+              "enum": [
+                "draft",
+                "in_review",
+                "approved",
+                "deprecated"
+              ]
+            },
+            "by": {
+              "type": "string",
+              "minLength": 1,
+              "description": "\"agent\" or the GitHub login of the human who approved"
+            },
+            "note": {
+              "description": "path under design/ to the latest review note",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "replacedBy": {
+              "description": "set when deprecated",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "status",
+            "by"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "designhub"
+      ],
+      "additionalProperties": {}
+    }
+  },
+  "required": [
+    "name",
+    "nodes",
+    "edges",
+    "$extensions"
+  ],
+  "additionalProperties": false
+}

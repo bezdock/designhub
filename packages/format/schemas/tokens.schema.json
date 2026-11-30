@@ -1,0 +1,107 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "$description": {
+      "type": "string"
+    },
+    "$extensions": {
+      "type": "object",
+      "properties": {
+        "designhub": {
+          "type": "object",
+          "properties": {
+            "status": {
+              "type": "string",
+              "enum": [
+                "draft",
+                "in_review",
+                "approved",
+                "deprecated"
+              ]
+            },
+            "by": {
+              "type": "string",
+              "minLength": 1,
+              "description": "\"agent\" or the GitHub login of the human who approved"
+            },
+            "note": {
+              "description": "path under design/ to the latest review note",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "replacedBy": {
+              "description": "set when deprecated",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "pairs": {
+              "description": "text/surface pairs checked for contrast in every theme",
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "array",
+                    "prefixItems": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "string"
+                      }
+                    ],
+                    "items": false,
+                    "minItems": 2,
+                    "maxItems": 2
+                  },
+                  {
+                    "type": "array",
+                    "prefixItems": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "string",
+                        "enum": [
+                          "body",
+                          "large",
+                          "ui"
+                        ]
+                      }
+                    ],
+                    "items": false,
+                    "minItems": 3,
+                    "maxItems": 3
+                  }
+                ]
+              }
+            }
+          },
+          "required": [
+            "status",
+            "by"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "designhub"
+      ],
+      "additionalProperties": {}
+    }
+  },
+  "required": [
+    "$extensions"
+  ],
+  "additionalProperties": {}
+}

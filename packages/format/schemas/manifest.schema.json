@@ -1,0 +1,87 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "v": {
+      "type": "number",
+      "const": 1
+    },
+    "name": {
+      "type": "string"
+    },
+    "stack": {
+      "type": "string"
+    },
+    "themes": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "tokens": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string"
+      },
+      "additionalProperties": {
+        "type": [
+          "number",
+          "string"
+        ]
+      }
+    },
+    "components": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string"
+      },
+      "additionalProperties": {
+        "anyOf": [
+          {
+            "type": "string",
+            "enum": [
+              "draft",
+              "in_review",
+              "approved",
+              "deprecated"
+            ]
+          },
+          {
+            "type": "number"
+          }
+        ]
+      }
+    },
+    "icons": {
+      "type": "number"
+    },
+    "flows": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "pending": {
+      "type": "number"
+    },
+    "rejected": {
+      "type": "number"
+    },
+    "rev": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "v",
+    "name",
+    "stack",
+    "themes",
+    "tokens",
+    "components",
+    "icons",
+    "flows",
+    "pending",
+    "rev"
+  ],
+  "additionalProperties": false
+}

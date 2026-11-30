@@ -1,0 +1,48 @@
+{
+  "name": "input",
+  "description": "Single-line text entry with label and inline error.",
+  "anatomy": [
+    "root",
+    "label",
+    "field",
+    "hint?",
+    "error?"
+  ],
+  "props": {
+    "size": [
+      "md"
+    ]
+  },
+  "states": [
+    "default",
+    "hover",
+    "focus-visible",
+    "disabled",
+    "invalid"
+  ],
+  "tokens": {
+    "field.bg": "{color.surface.default}",
+    "field.border": "{color.border.default}",
+    "field.border@invalid": "{color.danger}",
+    "error.fg": "{color.danger}",
+    "label.type": "{type.label.md}",
+    "field.type": "{type.body.md}",
+    "field.radius": "{radius.control}",
+    "field.padding-x": "{space.inset.control}"
+  },
+  "a11y": {
+    "role": "textbox",
+    "focusRing": "{color.focus}"
+  },
+  "rules": [
+    "Label always visible, never placeholder-only",
+    "Error text says what to fix"
+  ],
+  "impl": "src/components/Input.tsx",
+  "$extensions": {
+    "designhub": {
+      "status": "in_review",
+      "by": "agent"
+    }
+  }
+}
