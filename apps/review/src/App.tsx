@@ -11,7 +11,6 @@ import { Icon, type IconName, Mark } from './ui/Icon';
 import { Kbd } from './ui/Kbd';
 import { Catalog, type CatalogView } from './views/Catalog';
 import { Detail } from './views/Detail';
-import { Landing } from './views/Landing';
 import { Thumb } from './views/previews';
 import { SignIn } from './views/SignIn';
 
@@ -57,7 +56,7 @@ export function App() {
   const [catalogKey, setCatalogKey] = useState<string>();
   const [rejecting, setRejecting] = useState(false);
   const [open, setOpen] = useState(false);
-  const [signingIn, setSigningIn] = useState(() => new URLSearchParams(location.search).has('signin'));
+  const [signingIn] = useState(() => new URLSearchParams(location.search).has('signin'));
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [log, setLog] = useState<LogLine[]>([]);
@@ -177,7 +176,7 @@ export function App() {
   }, [view, move, approve, approveAll, item, rejecting]);
 
   if (!source) {
-    if (!signingIn && !auth.error) return <Landing onSignIn={() => setSigningIn(true)} />;
+    if (!signingIn && !auth.error) { location.assign('/'); return null; }
     return <SignIn {...(auth.error ? { error: auth.error } : {})} onToken={(t, r) => { saveToken(t, r); setSource(new GitHubSource(t)); }} />;
   }
 

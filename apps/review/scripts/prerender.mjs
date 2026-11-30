@@ -1,0 +1,28 @@
+// Renders the landing to HTML and writes it into dist/index.html. Runs after `vite build`.
+import { readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { build } from 'vite';
+
+const dir = resolve(import.meta.dirname, '..');
+const out = resolve(dir, 'dist-ssr');
+await build({ root: dir, logLevel: 'warn', build: { ssr: 'src/prerender.tsx', outDir: out, emptyOutDir: true, sourcemap: false } });
+const { render } = await import(resolve(out, 'prerender.js'));
+const html = render();
+rmSync(out, { recursive: true, force: true });
+
+const file = resolve(dir, 'dist/index.html');
+const page = readFileSync(file, 'utf8');
+const marker = '<div id="root"></div>';
+if (!page.includes(marker)) throw new Error('prerender: #root not found in dist/index.html');
+// Same rule as src/lib/route.ts: other routes drop the landing markup before first paint.
+const guard = `<script>(function(){var q=new URLSearchParams(location.search),h=new URLSearchParams(location.hash.slice(1)),t=null;try{t=sessionStorage.getItem('dh.token')||localStorage.getItem('dh.token')}catch(e){}if(!(location.pathname==='/'&&!q.has('demo')&&!q.has('signin')&&!h.has('token')&&!h.has('auth_error')&&!t))document.getElementById('root').innerHTML=''})()</script>`;
+// Fetch the landing's chunks in parallel with the entry instead of after it.
+const manifest = JSON.parse(readFileSync(resolve(dir, 'dist/.vite/manifest.json'), 'utf8'));
+const seen = new Set();
+const walk = (key) => { const c = manifest[key]; if (!c || seen.has(c.file)) return; seen.add(c.file); (c.imports ?? []).forEach(walk); };
+walk('src/views/Landing.tsx');
+const entry = Object.values(manifest).find((c) => c.isEntry)?.file;
+const preload = [...seen].filter((f) => f !== entry).map((f) => `<link rel="modulepreload" crossorigin href="/${f}">`).join('');
+rmSync(resolve(dir, 'dist/.vite'), { recursive: true, force: true });
+writeFileSync(file, page.replace('</head>', `${preload}</head>`).replace(marker, `<div id="root">${html}</div>${guard}`));
+console.log(`prerendered landing: ${(html.length / 1024).toFixed(0)} KB of HTML`);

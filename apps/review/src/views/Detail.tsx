@@ -6,7 +6,8 @@ import { Button } from '../ui/Button';
 import { Icon } from '../ui/Icon';
 import { KIND_LABEL } from '../ui/ItemRow';
 import { StatusChip } from '../ui/StatusChip';
-import { ComponentPreview, ContractFacts, ContrastTable, DiffRows, FlowGraph, IconPreview, Section, Thumb, TokenPreview, TokenTable } from './previews';
+import { ComponentPreview, ContractFacts, ContrastTable, DiffRows, IconPreview, Section, Thumb, TokenPreview, TokenTable } from './previews';
+import { FlowGraph } from './FlowGraph';
 
 export interface DetailProps {
   loaded: Loaded;

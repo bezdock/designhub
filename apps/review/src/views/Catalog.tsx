@@ -1,6 +1,7 @@
 import type { Loaded } from '../lib/model';
 import { StatusChip } from '../ui/StatusChip';
-import { ComponentPreview, ContractFacts, ContrastTable, FlowGraph, IconPreview, Section, TokenTable } from './previews';
+import { ComponentPreview, ContractFacts, ContrastTable, IconPreview, Section, TokenTable } from './previews';
+import { FlowGraph } from './FlowGraph';
 
 export type CatalogView = 'tokens' | 'icons' | 'components' | 'flows';
 

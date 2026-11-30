@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -p tsconfig.json --noEmit && vite build",
+    "build": "tsc -p tsconfig.json --noEmit && vite build && node scripts/prerender.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p functions/tsconfig.json && tsc -p api/tsconfig.json",
     "preview": "vite preview --port 4317 --strictPort",
     "e2e": "playwright test"
