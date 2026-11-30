@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Button } from '../ui/Button';
+import { Mark } from '../ui/Icon';
 
 interface Created { slug: string; html_url: string; client_id: string; client_secret: string }
 
@@ -31,20 +32,21 @@ export function Setup() {
   const action = org.trim() ? `https://github.com/organizations/${encodeURIComponent(org.trim())}/settings/apps/new` : 'https://github.com/settings/apps/new';
 
   return (
-    <main className="mx-auto grid max-w-xl gap-6 px-4 py-12">
+    <main className="mx-auto grid max-w-lg gap-6 px-4 py-12">
+      <Mark size={40} />
       <h1 className="text-title text-ink">Set up GitHub sign-in</h1>
       {error && <p role="alert" className="text-body-sm text-status-deprecated">{error}</p>}
       {!created ? (
         <form method="post" action={action} className="grid gap-3">
           <p className="text-body text-ink-muted">Creates a private GitHub App with Contents and Pull requests write access. You review it on GitHub before it is created.</p>
           <label htmlFor="org" className="text-body-sm text-ink">Organization (leave empty for your personal account)</label>
-          <input id="org" value={org} onChange={(e) => setOrg(e.target.value)} className="h-8 rounded-control border border-line bg-panel px-2 text-body text-ink" />
+          <input id="org" value={org} onChange={(e) => setOrg(e.target.value)} className="h-11 rounded-control border border-line-strong bg-panel px-3 text-body text-ink" />
           <input type="hidden" name="manifest" value={JSON.stringify(manifest)} />
-          <Button type="submit" variant="approve">Create GitHub App</Button>
+          <Button type="submit" variant="approve" size="lg" className="mt-2">Create GitHub App</Button>
         </form>
       ) : (
         <ol className="grid list-decimal gap-4 pl-5 text-body text-ink">
-          <li>In Cloudflare Pages, open this project, Settings, Variables and Secrets, and add:
+          <li>In Cloudflare, open this Pages project, Settings, Variables and Secrets, and add:
             <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 font-mono text-code">
               <dt>GITHUB_CLIENT_ID</dt><dd className="break-all select-all">{created.client_id}</dd>
               <dt>GITHUB_CLIENT_SECRET</dt><dd className="break-all select-all">{created.client_secret}</dd>

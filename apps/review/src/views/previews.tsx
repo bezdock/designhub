@@ -1,6 +1,6 @@
 import { contrast, type Flow, flattenFile, THRESHOLDS, utf8Bytes } from '@designhub/format/core';
-import { Background, Controls, type Edge, type Node, ReactFlow } from '@xyflow/react';
-import { type CSSProperties, useState } from 'react';
+import { Background, Controls, type Edge, MarkerType, type Node, Position, ReactFlow } from '@xyflow/react';
+import { type CSSProperties, useEffect, useState } from 'react';
 import type { Row } from '../lib/diff';
 import { type Contract, cssOf, type Design, hex, resolveCss, themeSets, type TokenSet } from '../lib/model';
 import { componentMatrix } from '../lib/preview';
@@ -30,8 +30,8 @@ export function surfaceOf(set: TokenSet, dark: boolean): CSSProperties {
 
 export function Section({ title, children, aside }: { title: string; children: React.ReactNode; aside?: React.ReactNode }) {
   return (
-    <section className="mt-6 first:mt-0">
-      <header className="mb-2 flex items-baseline justify-between gap-4">
+    <section className="mt-8 first:mt-0">
+      <header className="mb-3 flex items-baseline justify-between gap-4">
         <h3 className="text-title-sm text-ink">{title}</h3>
         {aside}
       </header>
@@ -45,18 +45,19 @@ export function Section({ title, children, aside }: { title: string; children: R
 export function DiffRows({ rows }: { rows: Row[] }) {
   if (!rows.length) return null;
   return (
-    <Section title="Changes in this pull request">
-      <table className="w-full text-body-sm">
-        <tbody>
-          {rows.map((r) => (
-            <tr key={r.key} className="border-t border-line align-top">
-              <td className="py-1.5 pr-4 font-mono text-code text-ink-muted">{r.key}</td>
-              <td className="py-1.5 pr-4 text-ink-muted">{r.before === undefined ? <em>added</em> : <del>{r.before}</del>}</td>
-              <td className="py-1.5 text-ink">{r.after === undefined ? <em>removed</em> : r.after}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+    <Section title="What changed">
+      <ul className="divide-y divide-line rounded-panel border border-line bg-panel">
+        {rows.map((r) => (
+          <li key={r.key} className="grid gap-1 px-4 py-3 md:grid-cols-[minmax(10rem,16rem)_1fr] md:gap-4">
+            <span className="font-mono text-code break-all text-ink-muted">{r.key}</span>
+            <span className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-body-sm">
+              {r.before === undefined ? <span className="text-caption text-status-approved">added</span> : <del className="break-all text-ink-muted">{r.before}</del>}
+              {r.before !== undefined && r.after !== undefined && <span aria-hidden className="text-ink-muted">→</span>}
+              {r.after === undefined ? <span className="text-caption text-status-deprecated">removed</span> : <ins className="break-all text-ink no-underline">{r.after}</ins>}
+            </span>
+          </li>
+        ))}
+      </ul>
     </Section>
   );
 }
@@ -119,42 +120,40 @@ export function TokenPreview({ design, name }: { design: Design; name: string })
   );
 }
 
-/** Every token in a file, values per theme. */
+/** Every token in a file, values per theme. Rows on wide screens, cards on phones. */
 export function TokenTable({ design, path }: { design: Design; path: string }) {
   const file = design.tokenFiles.find((f) => f.path === path);
   if (!file) return null;
   const sets = themeSets(design);
   const tokens = flattenFile(file);
+  const fileStatus = file.meta?.status;
+  const cols = { gridTemplateColumns: `minmax(12rem,1.2fr) repeat(${sets.length}, minmax(0,1fr))` };
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full text-body-sm">
-        <thead>
-          <tr className="text-left text-caption text-ink-muted">
-            <th className="py-1.5 pr-4 font-normal">Token</th>
-            {sets.map((s) => <th key={s.theme} className="py-1.5 pr-4 font-normal">{s.theme || 'value'}</th>)}
-            <th className="py-1.5 font-normal">Status</th>
-          </tr>
-        </thead>
-        <tbody>
-          {tokens.map((t) => (
-            <tr key={t.name} className="border-t border-line align-middle">
-              <td className="py-2 pr-4">
-                <div className="font-mono text-code text-ink">{t.name}</div>
-                {t.description && <div className="text-caption text-ink-muted">{t.description}</div>}
-              </td>
-              {sets.map(({ theme, set }) => (
-                <td key={theme} className="py-2 pr-4">
-                  <div className="flex items-center gap-2">
-                    <TokenSample set={set} name={t.name} />
-                    <span className="font-mono text-code text-ink-muted">{resolveCss(set, t.name)?.text}</span>
-                  </div>
-                </td>
-              ))}
-              <td className="py-2"><StatusChip status={t.status} /></td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+    <div className="rounded-panel border border-line bg-panel">
+      <div className="hidden gap-4 border-b border-line px-4 py-2 text-caption text-ink-muted md:grid" style={cols}>
+        <span>Token</span>
+        {sets.map((s) => <span key={s.theme}>{s.theme || 'value'}</span>)}
+      </div>
+      <ul className="divide-y divide-line">
+        {tokens.map((t) => (
+          <li key={t.name} className="grid gap-2 px-4 py-3 md:items-center md:gap-4 md:[grid-template-columns:var(--cols)]" style={{ '--cols': cols.gridTemplateColumns } as CSSProperties}>
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-x-2 font-mono text-code break-all text-ink">
+                {t.name}
+                {t.status !== fileStatus && <StatusChip status={t.status} />}
+              </div>
+              {t.description && <div className="mt-0.5 text-caption text-ink-muted">{t.description}</div>}
+            </div>
+            {sets.map(({ theme, set }) => (
+              <div key={theme} className="flex min-w-0 items-center gap-3">
+                <span className="w-10 shrink-0 text-caption text-ink-muted md:hidden">{theme || 'value'}</span>
+                <TokenSample set={set} name={t.name} />
+                <span className="min-w-0 truncate font-mono text-code text-ink-muted" title={resolveCss(set, t.name)?.text}>{resolveCss(set, t.name)?.text}</span>
+              </div>
+            ))}
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
@@ -168,7 +167,7 @@ export function ContrastTable({ design, path }: { design: Design; path: string }
     <Section title="Contrast pairs" aside={<span className="text-caption text-ink-muted">APCA Lc · WCAG 2</span>}>
       <div className="grid gap-2">
         {pairs.map(([fg, bg, size = 'body']) => (
-          <div key={`${fg}/${bg}`} className="grid grid-cols-[minmax(10rem,1fr)_repeat(auto-fit,minmax(11rem,1fr))] items-center gap-2">
+          <div key={`${fg}/${bg}`} className="grid grid-cols-1 items-center gap-2 sm:grid-cols-[minmax(10rem,1fr)_repeat(auto-fit,minmax(11rem,1fr))]">
             <div className="font-mono text-code text-ink-muted">{fg.replace('color.', '')} / {bg.replace('color.', '')} <span className="opacity-70">({size})</span></div>
             {sets.map(({ theme, set }) => {
               const a = resolveCss(set, fg);
@@ -178,9 +177,9 @@ export function ContrastTable({ design, path }: { design: Design; path: string }
               const min = THRESHOLDS[size];
               const ok = c.lc >= min.lc && c.wcag >= min.wcag;
               return (
-                <div key={theme} className="flex items-center justify-between rounded-sm px-3 py-2" style={{ background: b.css, color: a.css }}>
+                <div key={theme} className="flex items-center justify-between gap-3 rounded-control border border-line px-3 py-2" style={{ background: b.css, color: a.css }}>
                   <span className={size === 'large' ? 'text-title-sm' : 'text-body-sm'}>{theme} sample</span>
-                  <span className="font-mono text-code">{ok ? '' : 'fail '}Lc {c.lc} · {c.wcag}:1</span>
+                  <span className="font-mono text-code">{ok ? '' : '✕ '}Lc {c.lc} · {c.wcag}:1</span>
                 </div>
               );
             })}
@@ -241,7 +240,7 @@ export function ComponentPreview({ design, contract }: { design: Design; contrac
 
 export function ContractFacts({ contract }: { contract: Contract }) {
   return (
-    <dl className="grid grid-cols-[8rem_1fr] gap-x-4 gap-y-1.5 text-body-sm">
+    <dl className="grid grid-cols-1 gap-x-4 gap-y-1 text-body-sm sm:grid-cols-[8rem_1fr] sm:gap-y-2 [&>dd]:mb-2 sm:[&>dd]:mb-0 [&>dd]:break-words">
       {contract.description && (<><dt className="text-ink-muted">Purpose</dt><dd className="text-ink">{contract.description}</dd></>)}
       <dt className="text-ink-muted">Anatomy</dt><dd className="font-mono text-code text-ink">{contract.anatomy.join(' · ')}</dd>
       {contract.props && (<><dt className="text-ink-muted">Props</dt><dd className="font-mono text-code text-ink">{Object.entries(contract.props).map(([k, v]) => `${k}: ${Array.isArray(v) ? v.join(' | ') : v}`).join('; ')}</dd></>)}
@@ -282,24 +281,57 @@ export function IconPreview({ design, svg, name }: { design: Design; svg: string
 /* ---------- flows ---------- */
 
 export function FlowGraph({ flow, onPick }: { flow: Flow; onPick?: (id: string) => void }) {
+  const wide = useWide();
   const depth = new Map<string, number>([[flow.nodes[0]!.id, 0]]);
   for (let i = 0; i < flow.nodes.length; i++) {
     for (const e of flow.edges) if (depth.has(e.from) && !depth.has(e.to)) depth.set(e.to, depth.get(e.from)! + 1);
   }
-  const rows = new Map<number, number>();
+  const lanes = new Map<number, number>();
   const nodes: Node[] = flow.nodes.map((n) => {
     const d = depth.get(n.id) ?? 0;
-    const row = rows.get(d) ?? 0;
-    rows.set(d, row + 1);
-    return { id: n.id, position: { x: d * 220, y: row * 110 }, data: { label: `${n.label ?? n.id}${n.states?.length ? `\n${n.states.join(', ')}` : ''}` } };
+    const lane = lanes.get(d) ?? 0;
+    lanes.set(d, lane + 1);
+    return {
+      id: n.id,
+      position: wide ? { x: d * 330, y: lane * 120 } : { x: lane * 200, y: d * 150 },
+      sourcePosition: wide ? Position.Right : Position.Bottom,
+      targetPosition: wide ? Position.Left : Position.Top,
+      className: 'dh-node',
+      data: {
+        label: (
+          <span className="grid gap-1 text-left">
+            <span className="text-body-sm font-medium">{n.label ?? n.id}</span>
+            {n.states?.length ? <span className="flex flex-wrap gap-1">{n.states.map((s) => <span key={s} className="rounded-sm bg-sunken px-1.5 text-caption text-ink-muted">{s}</span>)}</span> : null}
+          </span>
+        ),
+      },
+    };
   });
-  const edges: Edge[] = flow.edges.map((e, i) => ({ id: `e${i}`, source: e.from, target: e.to, ...(e.on ? { label: e.on } : {}) }));
+  const edges: Edge[] = flow.edges.map((e, i) => ({
+    id: `e${i}`, source: e.from, target: e.to, type: 'smoothstep', markerEnd: { type: MarkerType.ArrowClosed },
+    ...(e.on ? { label: e.on, labelBgPadding: [6, 3] as [number, number], labelBgBorderRadius: 4, labelBgStyle: { fill: 'var(--color-panel)' }, labelStyle: { fill: 'var(--color-ink-muted)', fontFamily: 'var(--type-family-mono)' } } : {}),
+  }));
+  const span = Math.max(...lanes.values(), 1);
+  const height = wide ? `${Math.max(16, span * 8 + 6)}rem` : `${Math.max(20, lanes.size * 9.5 + 2)}rem`;
   return (
-    <div className="h-80 rounded-panel border border-line bg-panel" data-testid="flow-graph">
-      <ReactFlow nodes={nodes} edges={edges} fitView nodesDraggable={false} nodesConnectable={false} onNodeClick={(_, n) => onPick?.(n.id)} proOptions={{ hideAttribution: true }}>
-        <Background />
-        <Controls showInteractive={false} />
+    <div className="dh-flow overflow-hidden rounded-panel border border-line bg-panel" style={{ height }} data-testid="flow-graph">
+      <ReactFlow key={wide ? 'h' : 'v'} nodes={nodes} edges={edges} fitView fitViewOptions={{ padding: 0.15, maxZoom: 1 }} minZoom={0.3} nodesDraggable={false} nodesConnectable={false}
+        panOnScroll={false} zoomOnScroll={false} preventScrolling={false} onNodeClick={(_, n) => onPick?.(n.id)} proOptions={{ hideAttribution: true }}>
+        <Background gap={20} size={1} color="var(--color-line)" />
+        <Controls showInteractive={false} position="bottom-right" />
       </ReactFlow>
     </div>
   );
+}
+
+function useWide() {
+  const q = '(min-width: 48rem)';
+  const [wide, setWide] = useState(() => typeof matchMedia === 'undefined' || matchMedia(q).matches);
+  useEffect(() => {
+    const m = matchMedia(q);
+    const on = () => setWide(m.matches);
+    m.addEventListener('change', on);
+    return () => m.removeEventListener('change', on);
+  }, []);
+  return wide;
 }

@@ -1,0 +1,37 @@
+/** Inline UI icons, 1.5 stroke on a 20 grid, currentColor. */
+const PATHS = {
+  inbox: 'M3 11.5 5.2 4.6A1.5 1.5 0 0 1 6.6 3.5h6.8a1.5 1.5 0 0 1 1.4 1.1L17 11.5M3 11.5V15a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 17 15v-3.5M3 11.5h4l1 2h4l1-2h4',
+  tokens: 'M10 17a7 7 0 1 1 7-7c0 1.7-1.3 2.5-2.6 2.5h-1.6a1.6 1.6 0 0 0-1.1 2.8c.6.6.2 1.7-.7 1.7ZM6.5 9.5h.01M9 6.5h.01M12.5 7h.01',
+  icons: 'M3.5 3.5h5v5h-5zM11.5 6a2.5 2.5 0 1 0 5 0 2.5 2.5 0 0 0-5 0ZM6 11.5l2.9 5H3.1zM11.5 11.5h5v5h-5z',
+  components: 'M3 6.5 10 3l7 3.5-7 3.5zM3 10l7 3.5 7-3.5M3 13.5 10 17l7-3.5',
+  flows: 'M3.5 5.5h4v4h-4zM12.5 10.5h4v4h-4zM7.5 7.5h2.5a2 2 0 0 1 2 2v3',
+  sun: 'M10 13.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7ZM10 2v1.5M10 16.5V18M2 10h1.5M16.5 10H18M4.3 4.3l1.1 1.1M14.6 14.6l1.1 1.1M4.3 15.7l1.1-1.1M14.6 5.4l1.1-1.1',
+  moon: 'M16.5 12.2A7 7 0 0 1 7.8 3.5a7 7 0 1 0 8.7 8.7Z',
+  system: 'M3 4.5h14v9H3zM7 16.5h6M10 13.5v3',
+  back: 'M12.5 4.5 7 10l5.5 5.5',
+  up: 'M5 12.5 10 7.5l5 5',
+  down: 'M5 7.5 10 12.5l5-5',
+  check: 'M4.5 10.5 8 14l7.5-8',
+  x: 'M5.5 5.5l9 9M14.5 5.5l-9 9',
+  out: 'M8 3.5H5A1.5 1.5 0 0 0 3.5 5v10A1.5 1.5 0 0 0 5 16.5h3M12.5 13.5 16 10l-3.5-3.5M16 10H8',
+} as const;
+
+export type IconName = keyof typeof PATHS;
+
+export function Icon({ name, size = 20, className = '' }: { name: IconName; size?: number; className?: string }) {
+  return (
+    <svg aria-hidden width={size} height={size} viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" className={`shrink-0 ${className}`}>
+      <path d={PATHS[name]} />
+    </svg>
+  );
+}
+
+/** DesignHub mark: two stacked tiles, approved over proposed. */
+export function Mark({ size = 24 }: { size?: number }) {
+  return (
+    <svg aria-hidden width={size} height={size} viewBox="0 0 24 24" className="shrink-0">
+      <rect x="3" y="3" width="13" height="13" rx="3" className="fill-ink" />
+      <rect x="8" y="8" width="13" height="13" rx="3" className="fill-approve stroke-canvas" strokeWidth="2" />
+    </svg>
+  );
+}

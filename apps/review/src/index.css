@@ -19,3 +19,22 @@
     *, ::before, ::after { transition-duration: 0s !important; animation-duration: 0s !important; }
   }
 }
+
+/* React Flow, themed with system tokens */
+.dh-flow .react-flow__node.dh-node {
+  width: 11rem;
+  padding: var(--space-3);
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--radius-control);
+  background: var(--color-panel);
+  color: var(--color-ink);
+  font: var(--type-body-sm);
+}
+.dh-flow .react-flow__node.dh-node.selected,
+.dh-flow .react-flow__node.dh-node:focus-visible { border-color: var(--color-ink); }
+.dh-flow .react-flow__handle { opacity: 0; }
+.dh-flow .react-flow__edge-path { stroke: var(--color-line-strong); stroke-width: 1.5; }
+.dh-flow .react-flow__arrowhead polyline { stroke: var(--color-line-strong); fill: var(--color-line-strong); }
+.dh-flow .react-flow__edge-text { font-size: var(--text-code); }
+.dh-flow .react-flow__controls { border: 1px solid var(--color-line); border-radius: var(--radius-control); overflow: hidden; box-shadow: none; }
+.dh-flow .react-flow__controls-button { background: var(--color-panel); color: var(--color-ink-muted); border-color: var(--color-line); fill: currentColor; }

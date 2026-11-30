@@ -79,3 +79,29 @@ test('theme toggle switches the app to dark', async ({ page }) => {
   const bg = await page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor);
   expect(bg).not.toBe('rgba(0, 0, 0, 0)');
 });
+
+test.describe('phone', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
+
+  test('list, then detail with thumb-reach actions, no sideways scroll', async ({ page }) => {
+    const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    expect(await overflow()).toBeLessThanOrEqual(0);
+    await page.getByRole('option', { name: /badge/ }).click();
+    await expect(page.getByRole('heading', { level: 2, name: 'badge', exact: true })).toBeVisible();
+    await expect(page.getByRole('listbox').first()).toBeHidden();
+    expect(await overflow()).toBeLessThanOrEqual(0);
+    const approve = page.getByRole('button', { name: 'Approve', exact: true });
+    await expect(approve).toBeInViewport();
+    await approve.click();
+    await expect(page.getByTestId('log')).toContainText('Approved component badge');
+    // the next item opens in place
+    await expect(page.getByRole('heading', { level: 2 })).not.toHaveText('badge');
+    await page.getByRole('button', { name: 'Inbox' }).first().click();
+    await expect(rows(page)).toHaveCount(7);
+    for (const v of ['Tokens', 'Icons', 'Parts', 'Flows']) {
+      await page.getByRole('navigation', { name: 'Views' }).getByRole('button', { name: v }).click();
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+      expect(await overflow(), v).toBeLessThanOrEqual(0);
+    }
+  });
+});
