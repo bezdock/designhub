@@ -96,9 +96,9 @@
 @keyframes dh-sweep { from { background-position: 100% 0; } to { background-position: -100% 0; } }
 @media (prefers-reduced-motion: reduce) { .dh-shimmer { animation: none; } }
 
-/* loader: the proposed piece lifts out and clicks back into its slot */
+/* loader: the proposed wedge slides home into the open corner */
 .dh-mark-piece { animation: dh-mark-dock calc(var(--motion-duration-slow) * 6) var(--motion-ease-standard) infinite; }
-@keyframes dh-mark-dock { 0%, 100% { transform: translateY(0); } 40%, 60% { transform: translate(2px, -2px); } }
+@keyframes dh-mark-dock { 0%, 15% { transform: translate(2.5px, 2.5px); opacity: 0.35; } 45%, 100% { transform: none; opacity: 1; } }
 .dh-late { animation: dh-late calc(var(--motion-duration-slow) * 4) steps(1, end) both; }
 @keyframes dh-late { from { visibility: hidden; } }
 @media (prefers-reduced-motion: reduce) { .dh-mark-piece { animation: none; } }

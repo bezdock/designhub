@@ -26,9 +26,9 @@ export function Icon({ name, size = 20, className = '' }: { name: IconName; size
   );
 }
 
-/** DesignHub mark, "Slot": the system with one piece lifted out, the change an agent proposes. Always monochrome ink. */
-export const MARK_BASE = 'M8 2h3v11h11v3a6 6 0 0 1-6 6H8a6 6 0 0 1-6-6V8a6 6 0 0 1 6-6Z';
-export const MARK_PIECE = 'M16 2h3a3 3 0 0 1 3 3v3a3 3 0 0 1-3 3h-3a3 3 0 0 1-3-3V5a3 3 0 0 1 3-3Z';
+/** DesignHub mark, "Settling": a system of blocks with one wedge (the change an agent proposes) settling into the open corner. Always monochrome ink. */
+export const MARK_BASE = 'M2 2h20v8H2ZM2 12h9v10H2Z';
+export const MARK_PIECE = 'M14.5 13.5h7.5L14.5 21Z';
 export function Mark({ size = 24 }: { size?: number }) {
   return (
     <svg aria-hidden width={size} height={size} viewBox="0 0 24 24" className="shrink-0 fill-ink">

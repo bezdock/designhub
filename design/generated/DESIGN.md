@@ -36,7 +36,7 @@ Short, literal, verbs first. "Approve", "Reject", "3 to review". No praise, no e
 - A Bezdock tool. Neutrals are Bezdock's charcoal (#0E1014), panel (#15181D), rule (#262A31), slate and paper (#FAFAFA); depth from layered surfaces, a 1px top highlight and soft shadows, never heavy borders.
 - One strong hue: Bezdock signal orange (#FF6A2B dark, #FF4F00 light) for live, focus, the current view, the selection marker and "in review". Never a fill for buttons, badges or text blocks, never on a decision, never in the mark.
 - Approve green and reject rose are kept soft so orange stays the only loud colour. They mean approve and reject only, always with an icon and a label.
-- The mark is Slot: a rounded system with one piece lifted out, the change an agent proposes. Its own outline (endorsed brand, never a copy of the bezdock mark), drawn on the same 24px grid, always one ink colour.
+- The mark is Settling, from the Docked blocks brandkit board: a system of blocks with one diagonal wedge, the change an agent proposes, settling into the open corner. Its own outline (endorsed brand, never a copy of the bezdock mark), on the same 24px grid, always one ink colour. The loader slides the wedge home.
 - Geist for UI, Geist Mono for names and values. Tight tracking on titles.
 - Previews sit on a dotted canvas so the proposed design carries the color.
 
