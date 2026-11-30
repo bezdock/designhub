@@ -7,7 +7,7 @@
     background: var(--color-canvas);
     color: var(--color-ink);
     font: var(--type-body);
-    color-scheme: light dark;
+    color-scheme: dark;
   }
   :root[data-theme="light"] { color-scheme: light; }
   :root[data-theme="dark"] { color-scheme: dark; }

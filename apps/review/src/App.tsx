@@ -61,15 +61,6 @@ export function App() {
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [log, setLog] = useState<LogLine[]>([]);
-  const [theme, setTheme] = useState<string>(() => { try { return localStorage.getItem('dh.theme') ?? 'system'; } catch { return 'system'; } });
-
-  useEffect(() => {
-    const el = document.documentElement;
-    if (theme === 'system') el.removeAttribute('data-theme');
-    else el.setAttribute('data-theme', theme);
-    try { localStorage.setItem('dh.theme', theme); } catch { /* ignore */ }
-  }, [theme]);
-
   const say = useCallback((text: string, err = false) => {
     const id = Date.now() + Math.random();
     setLog((l) => [...l.slice(-2), { id, text, ...(err ? { error: true } : {}) }]);
@@ -192,7 +183,6 @@ export function App() {
 
   const position = flat.findIndex((f) => f.key === sel?.key && f.item.id === sel?.id);
   const detailOpen = view === 'inbox' && open && !!item;
-  const nextTheme = theme === 'system' ? 'light' : theme === 'light' ? 'dark' : 'system';
 
   return (
     <div className="flex min-h-dvh min-w-0 flex-col md:h-dvh">
@@ -208,10 +198,6 @@ export function App() {
           ))}
         </nav>
         <div className="ml-auto flex items-center gap-1 text-body-sm text-ink-muted">
-          <button type="button" onClick={() => setTheme(nextTheme)} aria-label="Change theme" title={`Theme: ${theme}. Switch to ${nextTheme}.`}
-            className="inline-flex size-10 items-center justify-center rounded-control hover:bg-sunken hover:text-ink">
-            <Icon name={theme === 'dark' ? 'moon' : theme === 'light' ? 'sun' : 'system'} />
-          </button>
           {login && (
             <span className="ml-1 flex items-center gap-2" title={`Signed in as @${login}`}>
               <span aria-hidden className="inline-flex size-8 items-center justify-center rounded-full border border-line bg-raised text-caption text-ink uppercase shadow-edge">{login.slice(0, 1)}</span>

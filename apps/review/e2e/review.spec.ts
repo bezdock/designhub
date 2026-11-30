@@ -72,9 +72,8 @@ test('catalog views render tokens, contrast, components, icons and flows', async
   await expect(page.getByTestId('flow-graph').getByText('Sign up')).toBeVisible();
 });
 
-test('theme toggle switches the app to dark', async ({ page }) => {
-  await page.getByRole('button', { name: 'Change theme' }).click();
-  await page.getByRole('button', { name: 'Change theme' }).click();
+test('app is always dark, with no theme switcher', async ({ page }) => {
+  await expect(page.getByRole('button', { name: 'Change theme' })).toHaveCount(0);
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   const bg = await page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor);
   expect(bg).not.toBe('rgba(0, 0, 0, 0)');
