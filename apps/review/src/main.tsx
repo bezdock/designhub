@@ -7,6 +7,11 @@ import { isLandingRoute } from './lib/route';
 const root = createRoot(document.getElementById('root')!);
 const show = (node: React.ReactNode) => root.render(<StrictMode>{node}</StrictMode>);
 
-if (isLandingRoute()) void import('./views/Landing').then(({ Landing }) => show(<Landing onSignIn={() => location.assign('/?signin')} />));
+if (isLandingRoute()) {
+  void import('./views/Landing').then(({ Landing }) => show(<Landing onSignIn={() => location.assign('/?signin')} />));
+  // Once the landing is idle, fetch the app's code so Sign in and the demo open instantly.
+  const later = (f: () => void) => ('requestIdleCallback' in window ? requestIdleCallback(f, { timeout: 4000 }) : setTimeout(f, 2000));
+  addEventListener('load', () => later(() => void import('./App')), { once: true });
+}
 else if (location.pathname === '/setup') void import('./views/Setup').then(({ Setup }) => show(<Setup />));
 else void import('./App').then(({ App }) => show(<App />));
