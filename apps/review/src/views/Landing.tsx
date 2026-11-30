@@ -1,11 +1,10 @@
-import { applyDecision, contrast, decisionChanges, parseDesign, reviewItems } from '@designhub/format/core';
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import type { ReviewItem } from '@designhub/format/core';
 import { fixtureFiles } from '../lib/demo';
-import { hex, resolveCss, themeSets } from '../lib/model';
 import { Button } from '../ui/Button';
 import { Icon, Mark } from '../ui/Icon';
 import { ItemRow } from '../ui/ItemRow';
-import { Thumb, TokenPreview } from './previews';
+import data from './story.json';
 import { Tiles } from './Tiles';
 
 const calm = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -14,26 +13,10 @@ const calm = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-red
 
 const TOKEN = 'color.status.overdue';
 
-/** Ledgerline plus the token the agent proposes, the approval, and what that approval writes. */
-function useStory() {
-  return useMemo(() => {
-    const { files } = fixtureFiles();
-    const colorFile = JSON.parse(files['design/tokens/color.tokens.json']!);
-    colorFile.color.status = { overdue: { $value: '{color.clay.600}', $description: 'Overdue badge text on ledger rows', $extensions: { designhub: { status: 'in_review', by: 'agent' } } } };
-    const head = { ...files, 'design/tokens/color.tokens.json': `${JSON.stringify(colorFile, null, 2)}\n` };
-    const design = parseDesign(head);
-    const item = reviewItems(design).find((i) => i.token === TOKEN)!;
-    const after = applyDecision(head, item, { action: 'approve' }, 'you', '2026-11-30');
-    const written = Object.keys(decisionChanges(head, after)).sort();
-    const checks = themeSets(design).map(({ theme, set }) => {
-      const fg = resolveCss(set, TOKEN);
-      const bg = resolveCss(set, 'color.surface.default');
-      const c = fg?.type === 'color' && bg?.type === 'color' ? contrast(hex(fg.value), hex(bg.value)) : undefined;
-      return { theme, lc: c ? Math.abs(c.lc) : 0, wcag: c?.wcag ?? 0, fg: fg?.css, bg: bg?.css };
-    });
-    return { design, item, written, checks, manifest: files['design/manifest.json']!.trim() };
-  }, []);
-}
+/** Precomputed by story.ts with the real format library (see test/story.test.ts), so none of it ships here. */
+const story = { ...data, item: data.item as ReviewItem };
+type Story = typeof story;
+const useStory = () => story;
 
 /* ---------- timeline ---------- */
 
@@ -74,7 +57,7 @@ function Line({ show, children, className = '' }: { show: boolean; children: Rea
   return <div className={`dh-enter ${className}`}>{children}</div>;
 }
 
-function Terminal({ t, story }: { t: number; story: ReturnType<typeof useStory> }) {
+function Terminal({ t, story }: { t: number; story: Story }) {
   const prompt = 'Add an overdue badge to ledger rows';
   const body = useRef<HTMLDivElement>(null);
   const shown = Math.floor(t / 400);
@@ -124,7 +107,7 @@ function Terminal({ t, story }: { t: number; story: ReturnType<typeof useStory> 
   );
 }
 
-function Review({ t, story }: { t: number; story: ReturnType<typeof useStory> }) {
+function Review({ t, story }: { t: number; story: Story }) {
   const listed = after(t, 14600) && !after(t, 19400);
   const selected = after(t, 15400);
   const pressed = after(t, 18200) && !after(t, 18500);
@@ -141,7 +124,7 @@ function Review({ t, story }: { t: number; story: ReturnType<typeof useStory> })
         <aside className="max-sm:hidden border-r border-line bg-panel py-2">
           <p className="px-4 pb-1 text-caption text-ink-muted">To review · {listed ? 1 : 0}</p>
           <ul role="presentation" className={`transition-opacity duration-(--motion-duration-base) ${listed ? 'opacity-100' : 'opacity-0'}`}>
-            <ItemRow item={story.item} selected={selected} change="added" errors={0} thumb={<Thumb design={story.design} item={story.item} />} onSelect={() => {}} />
+            <ItemRow item={story.item} selected={selected} change="added" errors={0} thumb={<span className="size-10 shrink-0 rounded-control border border-line" style={{ background: story.themes[0]!.css }} />} onSelect={() => {}} />
           </ul>
           {!listed && after(t, 19400) && <p className="dh-enter px-4 py-2 text-caption text-status-approved">All caught up</p>}
         </aside>
@@ -155,10 +138,17 @@ function Review({ t, story }: { t: number; story: ReturnType<typeof useStory> })
                 </div>
                 <Button variant="approve" tabIndex={-1} className={`shrink-0 transition-transform duration-(--motion-duration-fast) ${pressed ? 'scale-95' : ''}`}><Icon name="check" size={16} />Approve</Button>
               </div>
-              <TokenPreview design={story.design} name={TOKEN} />
+              <div className="dh-canvas grid grid-cols-[repeat(auto-fit,minmax(14rem,1fr))] gap-3 rounded-panel border border-line p-3">
+                {story.themes.map((x) => (
+                  <figure key={x.theme} className="rounded-control border border-line p-4 shadow-sm" style={x.surface}>
+                    <span className="inline-block h-7 w-11 rounded-control border border-line shadow-edge" style={{ background: x.css }} />
+                    <figcaption className="mt-3 font-mono text-code opacity-80">{x.theme} · {x.text}</figcaption>
+                  </figure>
+                ))}
+              </div>
               <div className="grid gap-1.5">
-                {story.checks.map((c) => (
-                  <div key={c.theme} className="flex items-center justify-between gap-2 rounded-control border border-line px-3 py-2 text-body-sm" style={{ background: c.bg, color: c.fg }}>
+                {story.themes.map((c) => (
+                  <div key={c.theme} className="flex items-center justify-between gap-2 rounded-control border border-line px-3 py-2 text-body-sm" style={{ background: c.bg, color: c.css }}>
                     <span className="font-medium">Overdue <span className="opacity-70">in {c.theme}</span></span>
                     <span className="shrink-0 font-mono text-code tabular-nums">Lc {c.lc.toFixed(0)} · {c.wcag.toFixed(1)}:1</span>
                   </div>

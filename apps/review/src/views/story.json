@@ -1,0 +1,76 @@
+{
+  "contrast": [
+    {
+      "l": 0.42,
+      "bg": "#803200",
+      "fg": "#fcfcf9",
+      "lc": 91.9,
+      "wcag": 8.61
+    },
+    {
+      "l": 0.55,
+      "bg": "#b2511e",
+      "fg": "#fcfcf9",
+      "lc": 78,
+      "wcag": 5
+    },
+    {
+      "l": 0.66,
+      "bg": "#d77343",
+      "fg": "#fcfcf9",
+      "lc": 62.9,
+      "wcag": 3.18
+    },
+    {
+      "l": 0.5,
+      "bg": "#a14206",
+      "fg": "#fcfcf9",
+      "lc": 83.9,
+      "wcag": 6.2
+    }
+  ],
+  "item": {
+    "id": "design/tokens/color.tokens.json#color.status.overdue",
+    "kind": "token",
+    "name": "color.status.overdue",
+    "path": "design/tokens/color.tokens.json",
+    "status": "in_review",
+    "by": "agent",
+    "token": "color.status.overdue"
+  },
+  "written": [
+    "design/generated/DESIGN.md",
+    "design/generated/tailwind.css",
+    "design/generated/tokens.css",
+    "design/generated/tokens.ts",
+    "design/manifest.json",
+    "design/tokens/color.tokens.json"
+  ],
+  "themes": [
+    {
+      "theme": "light",
+      "css": "oklch(58% 0.15 45)",
+      "text": "oklch(58% 0.15 45)",
+      "surface": {
+        "background": "#fbfaf8",
+        "color": "#0b121a"
+      },
+      "lc": 67.9,
+      "wcag": 4.35,
+      "bg": "oklch(98.5% 0.003 90)"
+    },
+    {
+      "theme": "dark",
+      "css": "oklch(58% 0.15 45)",
+      "text": "oklch(58% 0.15 45)",
+      "surface": {
+        "background": "#0b121a",
+        "color": "#fbfaf8"
+      },
+      "lc": 30.2,
+      "wcag": 4.14,
+      "bg": "oklch(18% 0.02 250)"
+    }
+  ],
+  "manifest": "{\"v\":1,\"name\":\"Ledgerline\",\"stack\":\"react-tailwind4\",\"themes\":[\"light\",\"dark\"],\"tokens\":{\"color\":24,\"motion\":5,\"space\":16,\"type\":8,\"hash\":\"8053\"},\"components\":{\"button\":\"approved\",\"card\":\"draft\",\"input\":\"in_review\"},\"icons\":3,\"flows\":[\"onboarding\"],\"pending\":4,\"rejected\":1,\"rev\":\"83e6442\"}"
+}

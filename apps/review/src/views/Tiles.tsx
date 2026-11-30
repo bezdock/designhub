@@ -1,6 +1,5 @@
-import { contrast } from '@designhub/format/core';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
-import { hex } from '../lib/model';
+import story from './story.json';
 import { Icon } from '../ui/Icon';
 
 const calm = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -28,15 +27,11 @@ function Tile({ title, body, children, className = '' }: { title: string; body: 
   );
 }
 
-/* 1. contrast, measured live with the real checker */
-const STEPS_L = [0.42, 0.55, 0.66, 0.5];
+/* 1. contrast, measured with the real checker (precomputed in story.ts) */
 function ContrastViz() {
-  const i = useStep(STEPS_L.length, 1800);
-  const l = STEPS_L[i]!;
-  const bg = hex({ colorSpace: 'oklch', components: [l, 0.14, 45] });
-  const fg = hex({ colorSpace: 'oklch', components: [0.99, 0.003, 90] });
-  const c = contrast(fg, bg);
-  const lc = Math.abs(c.lc);
+  const i = useStep(story.contrast.length, 1800);
+  const c = story.contrast[i]!;
+  const { l, bg, fg, lc } = c;
   const ok = lc >= 60 && c.wcag >= 4.5;
   return (
     <div className="flex items-center gap-4">
