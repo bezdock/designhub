@@ -46,8 +46,8 @@
   "impl": "apps/review/src/ui/Button.tsx",
   "$extensions": {
     "designhub": {
-      "status": "in_review",
-      "by": "agent"
+      "status": "approved",
+      "by": "akhiakl"
     }
   }
 }

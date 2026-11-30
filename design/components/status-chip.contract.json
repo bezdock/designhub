@@ -31,8 +31,8 @@
   "impl": "apps/review/src/ui/StatusChip.tsx",
   "$extensions": {
     "designhub": {
-      "status": "in_review",
-      "by": "agent"
+      "status": "approved",
+      "by": "akhiakl"
     }
   }
 }

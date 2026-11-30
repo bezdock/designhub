@@ -1,8 +1,8 @@
 {
   "$extensions": {
     "designhub": {
-      "status": "in_review",
-      "by": "agent",
+      "status": "approved",
+      "by": "akhiakl",
       "pairs": [
         [
           "color.ink",
@@ -245,7 +245,6 @@
       }
     },
     "signal": {
-      "$description": "Bezdock signal orange. Live, focus, current only. Never text blocks, buttons, backgrounds, decisions or the mark.",
       "400": {
         "$value": {
           "colorSpace": "oklch",
@@ -267,7 +266,8 @@
           ]
         },
         "$description": "#FF4F00, light themes"
-      }
+      },
+      "$description": "Bezdock signal orange. Live, focus, current only. Never text blocks, buttons, backgrounds, decisions or the mark."
     },
     "go": {
       "300": {
