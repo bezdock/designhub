@@ -205,7 +205,7 @@ The human's only surface. Read and approve, nothing else.
 
 ### 5.4 Stack
 
-Vite + React + TypeScript, Tailwind v4 using DesignHub's own `design/` folder (dogfooding), React Flow for flows, Octokit, deployed on Cloudflare Pages or Vercel. The app itself must pass its own anti-slop checks.
+Vite + React + TypeScript, Tailwind v4 using DesignHub's own `design/` folder (dogfooding), React Flow for flows, Octokit, deployed on Cloudflare Pages. The app itself must pass its own anti-slop checks.
 
 ## 6. Claude Code plugin
 
@@ -275,9 +275,9 @@ Beyond impeccable's detector, rules that need the design system:
 3. `apps/review`: Inbox, Tokens, Icons, Components, Diff, Approve/Reject. Done when a full review of the fixture's PR takes < 2 minutes.
 4. `plugin/`: hooks, skills, CI action, impeccable and brandkit wiring. Done when an end-to-end run on a fresh repo bootstraps, gets rejected once, fixes per note, and is approved with zero hand edits.
 
-## 10. Open questions for Akhil
+## 10. Decisions (2026-11-30)
 
-1. Per-file status (proposed) vs per-token status for tokens?
-2. Review app hosting: Cloudflare Pages or Vercel?
-3. Approve on a PR: commit to the PR branch (proposed), or approve directly on `main` for solo speed?
-4. Which repo is the first real target after the fixture (for example `bezdock/sitering`)?
+1. Token status: per file, with per-token override.
+2. Review app hosting: Cloudflare Pages.
+3. Approve: agents propose `design/` changes on a PR branch; Approve and Reject commit to that branch; Akhil merges on GitHub.
+4. First target: the sample fixture repo inside designhub only. Real repos come later.
