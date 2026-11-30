@@ -28,6 +28,7 @@ export function SignIn({ error, onToken }: { error?: string; onToken: (t: string
             <Button type="submit" size="lg">Continue</Button>
           </form>
         </details>
+        <p className="mt-6 text-body-sm text-ink-muted">Setting up your own install? <a href="/setup" className="text-ink">Set up sign-in</a></p>
       </div>
     </main>
   );

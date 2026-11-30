@@ -26,6 +26,19 @@ export function Icon({ name, size = 20, className = '' }: { name: IconName; size
   );
 }
 
+/** Bezdock lockup per bezdock.com guidelines: Split mark at wordmark height (the 16px drawing below 24px),
+ *  gap of 0.25em, lowercase "bezdock" in Geist 600 with wordmark tracking, ink, no underline. */
+export function BezdockLockup({ className = '' }: { className?: string }) {
+  return (
+    <a href="https://bezdock.com" aria-label="Bezdock" className={`inline-flex items-center gap-[0.25em] font-semibold leading-none tracking-[-0.045em] text-ink no-underline ${className}`}>
+      <svg aria-hidden viewBox="0 0 16 16" className="size-[1.05em] shrink-0 fill-current">
+        <path d="M5 1h6a4 4 0 0 1 4 4v5H1V5a4 4 0 0 1 4-4ZM1 11.5h14v.5a3 3 0 0 1-3 3H4a3 3 0 0 1-3-3Z" />
+      </svg>
+      bezdock
+    </a>
+  );
+}
+
 /** DesignHub mark, "Flipped, settling": the bezdock mark upside down (dock slab on top, block below) with one wedge, the change an agent proposes, settling into the open corner. Always monochrome ink. */
 export const MARK_BASE = 'M6 2h12a4 4 0 0 1 4 4v.5H2V6a4 4 0 0 1 4-4ZM2 8.5h9V22H8a6 6 0 0 1-6-6Z';
 export const MARK_PIECE = 'M14.5 10h7.5L14.5 19.5Z';

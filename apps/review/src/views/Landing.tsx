@@ -2,7 +2,7 @@ import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReviewItem } from '@designhub/format/core';
 import { fixtureFiles } from '../lib/demo';
 import { Button } from '../ui/Button';
-import { Icon, Mark } from '../ui/Icon';
+import { BezdockLockup, Icon, Mark } from '../ui/Icon';
 import { ItemRow } from '../ui/ItemRow';
 import data from './story.json';
 import { Tiles } from './Tiles';
@@ -345,13 +345,11 @@ export function Landing({ onSignIn }: { onSignIn: () => void }) {
         </section>
       </main>
 
-      <footer className="border-t border-line">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-3 px-4 py-6 text-caption text-ink-faint md:px-6">
-          <Mark size={16} /><span>&copy; 2026 Bezdock&trade;. All rights reserved.</span>
-          <span className="ml-auto flex flex-wrap gap-x-4 gap-y-1">
-            <a href="/setup" className="hover:text-ink">Set up sign-in</a>
-            <span>DesignHub is a <a href="https://bezdock.com" className="text-ink-muted hover:text-ink">Bezdock</a> tool</span>
-          </span>
+      {/* Bezdock footer (bezdock.com guidelines): trademark notice left, maker lockup right; .bz-footer type, colour, rule and spacing; stacks on phones */}
+      <footer className="mx-auto max-w-6xl px-4 md:px-6">
+        <div className="flex flex-col items-start gap-x-6 gap-y-3 border-t border-line pt-6 pb-9 text-body text-ink-muted sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+          <span>&copy; 2026 Bezdock&trade;. All rights reserved.</span>
+          <span className="inline-flex items-center gap-[0.35em]">DesignHub is a tool by <BezdockLockup className="text-title-sm" /></span>
         </div>
       </footer>
     </div>
