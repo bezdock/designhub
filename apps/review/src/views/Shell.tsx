@@ -1,4 +1,4 @@
-import { Icon, Mark } from '../ui/Icon';
+import { Icon, Mark, MARK_BASE, MARK_PIECE } from '../ui/Icon';
 
 export interface LoadStep { label: string; detail?: string; done: boolean }
 
@@ -60,8 +60,8 @@ export function AppShell() {
 function MarkMotion() {
   return (
     <svg aria-hidden width="56" height="56" viewBox="0 0 24 24" className="dh-mark overflow-visible">
-      <rect x="2.5" y="2.5" width="13" height="13" rx="3.5" className="dh-mark-back fill-ink-faint" />
-      <rect x="8.5" y="8.5" width="13" height="13" rx="3.5" className="dh-mark-front fill-accent stroke-canvas" strokeWidth="2" />
+      <path d={MARK_BASE} className="fill-ink" />
+      <path d={MARK_PIECE} className="dh-mark-piece fill-ink" />
     </svg>
   );
 }

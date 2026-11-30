@@ -225,7 +225,7 @@ export function App() {
       </header>
       {source.mode === 'demo' && (
         <p className={`flex shrink-0 items-center gap-2 border-b border-line px-4 py-2 text-caption text-ink-muted md:px-5 ${detailOpen ? 'max-md:hidden' : ''}`}>
-          <span className="rounded-full bg-accent px-2 py-px text-caption text-on-accent">Demo</span>
+          <span className="rounded-full bg-ink px-2 py-px text-caption text-canvas">Demo</span>
           Sample repo. Decisions are simulated; nothing is written to GitHub.
         </p>
       )}
@@ -336,7 +336,7 @@ export function App() {
 }
 
 function Count({ n }: { n: number }) {
-  return <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-accent px-1.5 font-mono text-caption text-on-accent">{n}</span>;
+  return <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-ink px-1.5 font-mono text-caption text-canvas">{n}</span>;
 }
 
 function targetLabel(t: Target) {
