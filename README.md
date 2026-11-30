@@ -40,17 +40,13 @@ What the plugin enforces while Claude works:
 - After an edit: impeccable's detector runs if the project has `impeccable` installed.
 - Stop: changed files are checked; Claude cannot finish with violations (3 rounds max).
 
-## Deploy the review app (Cloudflare Pages)
+## Deploy the review app (Vercel)
 
-1. Cloudflare dashboard, Workers & Pages, Create, Pages, Connect to Git, pick `bezdock/designhub`.
-2. Build settings:
-   - Framework preset: None
-   - Root directory: `apps/review`
-   - Build command: `cd ../.. && npx pnpm@10.28.0 install --frozen-lockfile && npx pnpm@10.28.0 build:review`
-   - Build output directory: `dist`
-   - Environment variables: `NODE_VERSION=22`, `SKIP_DEPENDENCY_INSTALL=true`
-3. Open `https://<project>.pages.dev/setup`, press Create GitHub App (pre-filled: private, Contents + Pull requests write). Paste the two values it shows into the Pages project as `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` (encrypted), redeploy, install the app on your repos.
-4. Sign in. `https://<project>.pages.dev/?demo` works without any setup and never writes to GitHub.
+The Vercel project builds from `apps/review` (settings in `apps/review/vercel.json`) and redeploys on every push to main. Sign-in functions live in `apps/review/api/` (Cloudflare Pages wrappers in `functions/` also work).
+
+1. Open `https://<deployment>/setup`, press Create GitHub App (pre-filled: private, Contents + Pull requests write).
+2. Add the two values it shows to the Vercel project as `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET`, then redeploy.
+3. Install the app on the repos that have `design/`, and sign in. `/?demo` works without any setup and never writes to GitHub.
 
 Keys: `j` / `k` move, `a` approve, `r` reject (note inline, `⌘↵` to send), `A` approve all without problems, `1`-`5` switch views.
 

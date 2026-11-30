@@ -205,7 +205,7 @@ The human's only surface. Read and approve, nothing else.
 
 ### 5.4 Stack
 
-Vite + React + TypeScript, Tailwind v4 using DesignHub's own `design/` folder (dogfooding), React Flow for flows, Octokit, deployed on Cloudflare Pages. The app itself must pass its own anti-slop checks.
+Vite + React + TypeScript, Tailwind v4 using DesignHub's own `design/` folder (dogfooding), React Flow for flows, Octokit, deployed on Vercel (Cloudflare Pages also supported). The app itself must pass its own anti-slop checks.
 
 ## 6. Claude Code plugin
 
@@ -278,6 +278,6 @@ Beyond impeccable's detector, rules that need the design system:
 ## 10. Decisions (2026-11-30)
 
 1. Token status: per file, with per-token override.
-2. Review app hosting: Cloudflare Pages.
+2. Review app hosting: Vercel (switched from Cloudflare Pages on 2026-11-30: Vercel is the host Claude can deploy to; Cloudflare wrappers kept).
 3. Approve: agents propose `design/` changes on a PR branch; Approve and Reject commit to that branch; Akhil merges on GitHub.
 4. First target: the sample fixture repo inside designhub only. Real repos come later.
