@@ -1,6 +1,10 @@
 # DesignHub
 
-Claude agents create, update and follow a project's design system. You only view and approve.
+Design systems your coding agents follow. Claude agents create, update and follow a project's design system. You only view and approve.
+
+[Site](https://designhub.bezdock.com) · [Live demo](https://designhub.bezdock.com/?demo) · Apache-2.0 · by [Bezdock](https://bezdock.com)
+
+![DesignHub](apps/review/public/og.png)
 
 Everything lives in each project's own repo under `design/` (tokens, component contracts, icons, flows, status in the files). DesignHub itself is stateless:
 
@@ -68,3 +72,7 @@ node packages/format/dist/cli.js check fixtures/sample
 - `rev` is a content hash of `design/` (minus outputs) instead of a git sha. It changes exactly when the system changes, works before commit, and the review app can compute it in the browser.
 - Token outputs come from a small built-in generator instead of Style Dictionary, so the same code runs in Node, the browser (review app rebuilds outputs in the approval commit) and the bundled plugin.
 - Agents never write `design/` by hand: hooks route every change through `design_propose`, which validates and manages status.
+
+## License
+
+[Apache-2.0](LICENSE). Copyright 2026 Bezdock.
