@@ -85,23 +85,51 @@ export function Spinner({ ms, verb = 'Thinking' }: { ms: number; verb?: string }
   );
 }
 
-/** The input box, with what you are typing. */
-export function Input({ text, caret }: { text: string; caret?: boolean }) {
+/** The input line between two rules, as Claude Code draws it. */
+export function Input({ text, caret, hint }: { text: string; caret?: boolean; hint?: string }) {
   return (
     <div>
-      <div className="flex rounded-panel border border-line-strong px-2 py-1.5"><span className="w-[2ch] shrink-0">&gt;</span><span className={wrap}>{text}{caret && <span className="dh-caret" />}</span></div>
-      <div className="px-2 pt-1 text-ink-faint">? for shortcuts</div>
+      <div className="flex border-y border-line-strong py-1.5">
+        <span className="w-[2ch] shrink-0">&gt;</span>
+        <span className={wrap}>{text ? <>{text}{caret && <span className="dh-caret" />}</> : <>{caret && <span className="dh-caret" />}{hint && <span className="text-ink-faint">{hint}</span>}</>}</span>
+      </div>
+      <div className="flex justify-between gap-4 px-[2ch] pt-1 text-ink-faint"><span>? for shortcuts</span><span className="max-sm:hidden">Thinking off (tab to toggle)</span></div>
     </div>
   );
 }
 
-/** The welcome box at the top of a session. */
-export function Welcome({ cwd }: { cwd: string }) {
+/** Claude's pixel mascot. */
+function Mascot() {
   return (
-    <div className="w-fit max-w-full rounded-panel border border-accent px-3 py-2">
-      <div><span className="text-accent">✻</span> Welcome to Claude Code!</div>
-      <div className="mt-1 pl-[2ch] text-ink-faint max-sm:hidden">/help for help, /status for your current setup</div>
-      <div className="mt-1 pl-[2ch] text-ink-faint">cwd: {cwd}</div>
+    <svg aria-hidden viewBox="0 0 11 6" className="mx-auto h-7 fill-accent" shapeRendering="crispEdges">
+      <path d="M1 0h9v4H1zM0 2h1v1H0zM10 2h1v1h-1zM2 4h1v2H2zM4 4h1v2H4zM6 4h1v2H6zM8 4h1v2H8z" />
+      <path d="M3 1h1v1H3zM7 1h1v1H7z" className="fill-sunken" />
+    </svg>
+  );
+}
+
+/** `~/repo % claude`, then the session's welcome box. */
+export function Welcome({ cwd, version = 'v2.1' }: { cwd: string; version?: string }) {
+  return (
+    <div className="grid gap-3">
+      <div><span className="text-ink-muted">{cwd} %</span> claude</div>
+      <fieldset className="min-w-0 rounded-panel border border-accent px-3 pt-1 pb-3">
+        <legend className="ml-2 px-1 text-accent">Claude Code {version}</legend>
+        <div className="grid gap-3 sm:grid-cols-[1fr_1fr] sm:gap-0">
+          <div className="grid content-center justify-items-center gap-2 text-center sm:border-r sm:border-accent sm:pr-3">
+            <span className="font-semibold">Welcome back!</span>
+            <Mascot />
+            <span className="text-ink-muted">Opus · Claude Max<br />{cwd}</span>
+          </div>
+          <div className="min-w-0 max-sm:hidden sm:pl-3">
+            <div className="font-semibold text-accent">Tips for getting started</div>
+            <div className="truncate">Run /init to create a CLAUDE.md file with instructions for Claude</div>
+            <div className="my-2 h-px bg-line-strong" />
+            <div className="font-semibold text-accent">Recent activity</div>
+            <div className="text-ink-muted">No recent activity</div>
+          </div>
+        </div>
+      </fieldset>
     </div>
   );
 }

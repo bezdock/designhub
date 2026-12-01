@@ -116,7 +116,7 @@ function Terminal({ t }: { t: number }) {
         )}
         {after(t, 25000) && <Say>The token is approved on main's way in, and the page passes the check.</Say>}
         {busy && <Spinner ms={t - busyFrom} />}
-        <Input text={input} caret={!busy} />
+        <Input text={input} caret={!busy} hint={sent1 ? undefined : 'Try "fix typecheck errors"'} />
       </Screen>
     </div>
   );
