@@ -51,16 +51,26 @@ describe('vercel wrapper', () => {
 });
 
 describe('canonical domain', () => {
-  const run = (url: string) => middleware({ request: new Request(url), next: () => new Response('ok') } as unknown as Parameters<typeof middleware>[0]) as Response;
-  it('redirects other domains to designhub.bezdock.com, keeping path and query', () => {
+  const html = () => new Response('ok', { headers: { 'Content-Type': 'text/html; charset=utf-8' } });
+  const run = (url: string, next = html) => middleware({ request: new Request(url), next } as unknown as Parameters<typeof middleware>[0]) as Promise<Response>;
+  it('redirects other domains to designhub.bezdock.com, keeping path and query', async () => {
     for (const host of ['dh.bezdock.com', 'designhub-7j9.pages.dev']) {
-      const res = run(`https://${host}/api/auth/login?x=1`);
+      const res = await run(`https://${host}/api/auth/login?x=1`);
       expect(res.status).toBe(301);
       expect(res.headers.get('Location')).toBe('https://designhub.bezdock.com/api/auth/login?x=1');
     }
   });
   it('serves the canonical domain and preview deploys as is', async () => {
-    expect(await run('https://designhub.bezdock.com/?demo').text()).toBe('ok');
-    expect(await run('https://abc123.designhub-7j9.pages.dev/').text()).toBe('ok');
+    expect(await (await run('https://designhub.bezdock.com/?demo')).text()).toBe('ok');
+    expect(await (await run('https://abc123.designhub-7j9.pages.dev/')).text()).toBe('ok');
+  });
+  it('lets search engines index only the landing on the canonical domain', async () => {
+    const robots = async (url: string, next?: () => Response) => (await run(url, next)).headers.get('X-Robots-Tag');
+    expect(await robots('https://designhub.bezdock.com/')).toBeNull();
+    expect(await robots('https://designhub.bezdock.com/?utm_source=x')).toBeNull();
+    for (const url of ['https://designhub.bezdock.com/?demo', 'https://designhub.bezdock.com/?signin', 'https://designhub.bezdock.com/setup', 'https://abc123.designhub-7j9.pages.dev/']) {
+      expect(await robots(url)).toBe('noindex');
+    }
+    expect(await robots('https://designhub.bezdock.com/og.png?demo', () => new Response('png', { headers: { 'Content-Type': 'image/png' } }))).toBeNull();
   });
 });
