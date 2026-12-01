@@ -264,6 +264,23 @@ export function ComponentPreview({ design, contract }: { design: Design; contrac
   );
 }
 
+/** One line per theme: every variant in its first state, on that theme's surface. Small enough for a tile. */
+export function ComponentStrip({ design, contract }: { design: Design; contract: Contract }) {
+  return (
+    <div className="grid gap-2">
+      {themeSets(design).map(({ theme, set }) => {
+        const m = componentMatrix(contract, set);
+        return (
+          <div key={theme} className="flex items-center gap-3 rounded-control border border-line px-4 py-3 shadow-sm" style={surfaceOf(set, theme === 'dark')}>
+            {(m.variants.length ? m.variants : [undefined]).map((v) => <Cell key={v ?? 'base'} design={design} cell={m.cell(v, m.states[0]!)} />)}
+            <span className="ml-auto pl-4 font-mono text-code opacity-70">{theme}</span>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 type MatrixCell = ReturnType<ReturnType<typeof componentMatrix>['cell']>;
 
 function Cell({ design, cell, testId }: { design: Design; cell: MatrixCell; testId?: string }) {

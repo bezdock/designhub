@@ -4,14 +4,15 @@ import { fixtureFiles } from '../lib/demo';
 import { Button } from '../ui/Button';
 import { BezdockLockup, Icon, Mark } from '../ui/Icon';
 import { ItemRow } from '../ui/ItemRow';
+import { Ask, Diff, Input, Out, Say, Screen, Spinner, Tool, User, Welcome } from './Cli';
 import data from './story.json';
+import { FIXED, PAGE, TOKEN } from './story-consts';
 import { Tiles } from './Tiles';
 
 const calm = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /* ---------- the story, computed from the sample repo (Ledgerline) ---------- */
 
-const TOKEN = 'color.status.overdue';
 
 /** Precomputed by story.ts with the real format library (see test/story.test.ts), so none of it ships here. */
 const story = { ...data, item: data.item as ReviewItem };
@@ -23,11 +24,11 @@ const useStory = () => story;
 const CHAPTERS = [
   { id: 'read', label: 'Reads the system', at: 0 },
   { id: 'blocked', label: 'Gets blocked', at: 4200 },
-  { id: 'propose', label: 'Proposes a token', at: 9200 },
+  { id: 'propose', label: 'Proposes a token', at: 8600 },
   { id: 'review', label: 'You review', at: 14200 },
-  { id: 'commit', label: 'It ships', at: 20600 },
+  { id: 'commit', label: 'It ships', at: 20400 },
 ] as const;
-const END = 26000;
+const END = 26500;
 
 function useTimeline() {
   const [t, setT] = useState(calm() ? END - 1 : 0);
@@ -48,88 +49,113 @@ function useTimeline() {
 }
 
 const after = (t: number, ms: number) => t >= ms;
+const between = (t: number, a: number, b: number) => t >= a && t < b;
 const typed = (t: number, from: number, text: string, cps = 38) => text.slice(0, Math.max(0, Math.floor(((t - from) / 1000) * cps)));
 
 /* ---------- panes ---------- */
 
-function Line({ show, children, className = '' }: { show: boolean; children: ReactNode; className?: string }) {
-  if (!show) return null;
-  return <div className={`dh-enter ${className}`}>{children}</div>;
-}
+/** The commit the review app writes in the story; the same sha shows in its toast and in git log. */
+const SHA = '4e1b9d2';
+const ASK = 'Add an overdue badge to ledger rows';
+const ASK2 = 'Approved. Pull it and check the page.';
 
-function Terminal({ t, story }: { t: number; story: Story }) {
-  const prompt = 'Add an overdue badge to ledger rows';
+/** Claude Code in ~/ledgerline, step by step. Every tool result is DesignHub's real output for the sample repo. */
+function Terminal({ t }: { t: number }) {
   const body = useRef<HTMLDivElement>(null);
-  const shown = Math.floor(t / 400);
+  const shown = Math.floor(t / 250);
   useEffect(() => { body.current?.scrollTo({ top: body.current.scrollHeight }); }, [shown]);
-  const tool = (name: string, arg?: string) => <><span className="text-status-approved">⏺</span> <span className="text-ink">{name}</span>{arg && <span className="text-ink-muted">({arg})</span>}</>;
-  const out = (children: ReactNode) => <div className="pl-4 text-ink-muted"><span className="text-ink-faint">⎿ </span>{children}</div>;
+  const sent1 = after(t, 1500);
+  const sent2 = after(t, 21400);
+  const busy = between(t, 1500, 13000) || between(t, 21400, 25000);
+  const busyFrom = t >= 21400 ? 21400 : 1500;
+  const input = !sent1 ? typed(t, 300, ASK) : after(t, 20600) && !sent2 ? typed(t, 20600, ASK2) : '';
   return (
-    <div ref={body} className="h-full overflow-y-auto p-4 font-mono text-code leading-relaxed text-ink-muted">
-      <div className="text-ink"><span className="text-accent">&gt;</span> {typed(t, 200, prompt)}{t < 1600 && <span className="dh-caret" />}</div>
-      <Line show={after(t, 1900)} className="mt-3">{tool('designhub', 'design_manifest')}</Line>
-      <Line show={after(t, 2500)}>{out(<span className="break-all">{story.manifest}</span>)}</Line>
-
-      <Line show={after(t, 4200)} className="mt-3">{tool('Edit', 'src/LedgerRow.tsx')}</Line>
-      <Line show={after(t, 4700)}>
-        <div className="my-1 ml-4 rounded-control border border-line bg-canvas px-3 py-2">
-          <span className="text-status-approved">+ </span>{'<span style={{ color: '}<span className="rounded-sm bg-reject/15 px-0.5 text-status-deprecated">{'"#c2410c"'}</span>{', padding: '}<span className="rounded-sm bg-reject/15 px-0.5 text-status-deprecated">{'"6px 10px"'}</span>{' }}>'}{/* designhub-ignore: the agent's mistake, shown as text */}
-        </div>
-      </Line>
-      <Line show={after(t, 5700)}>{out(<span className="text-status-deprecated">PreToolUse hook denied the edit</span>)}</Line>
-      <Line show={after(t, 6200)}>
-        <div className="pl-8 text-status-deprecated">
-          <div>{'hardcoded-color: #c2410c -> var(--color-focus)'}</div>{/* designhub-ignore: real hook output, shown as text */}
-          <div>{'hardcoded-spacing: 6px -> var(--space-1)'}</div>{/* designhub-ignore: real hook output, shown as text */}
-        </div>
-      </Line>
-
-      <Line show={after(t, 9200)} className="mt-3"><span className="text-ink">The nearest token is the focus color, which is wrong for an overdue state. I'll propose one.</span></Line>
-      <Line show={after(t, 10200)} className="mt-2">{tool('designhub', 'design_propose')}</Line>
-      <Line show={after(t, 10400)}>
-        <div className="pl-4 text-ink-faint">kind: tokens · name: color<br />{TOKEN} = {'{color.clay.600}'}<br />reason: Overdue state on ledger rows needs a semantic color</div>
-      </Line>
-      <Line show={after(t, 11600)}>{out(<>rev c199f07 · wrote design/tokens/color.tokens.json <span className="text-status-review">in_review</span> (1 token; file stays approved)</>)}</Line>
-      <Line show={after(t, 12600)} className="mt-2">{tool('Edit', 'src/LedgerRow.tsx')}</Line>
-      <Line show={after(t, 13000)}>{out(<span className="text-status-approved">color: var(--color-status-overdue) · padding: var(--space-1) var(--space-2)</span>)}</Line>{/* designhub-ignore: sample-repo token shown as text */}
-
-      <Line show={after(t, 20600)} className="mt-3"><span className="text-accent">$</span> <span className="text-ink">git log -1 --stat</span></Line>
-      <Line show={after(t, 21100)}>
-        <div className="pl-4">
-          <div className="text-ink">design: approve token {TOKEN}</div>
-          <div>Reviewed in DesignHub by @you.</div>
-          <div className="mt-1">{story.written.map((p) => <div key={p}><span className="text-status-review">M</span> {p}</div>)}</div>
-        </div>
-      </Line>
-      <Line show={after(t, 23000)} className="mt-2"><span className="text-accent">$</span> <span className="text-ink">designhub check</span></Line>
-      <Line show={after(t, 23400)}>{out(<span className="text-status-approved">designhub: ok</span>)}</Line>
+    <div ref={body} className="h-full overflow-y-auto p-4">
+      <Screen>
+        <Welcome cwd="~/ledgerline" />
+        {sent1 && <User>{ASK}</User>}
+        {after(t, 1900) && (
+          <Tool name="designhub - design_manifest (MCP)" tone={after(t, 2500) ? 'ok' : 'run'}>
+            {after(t, 2500) && <Out><div className="line-clamp-2 break-all">{story.manifest}</div></Out>}
+          </Tool>
+        )}
+        {after(t, 4200) && (
+          <Tool name="Update" args={PAGE} tone={after(t, 4700) ? 'err' : 'run'}>
+            {after(t, 4700) && (
+              <Out className="text-reject">
+                <div>Error: PreToolUse:Edit hook denied this tool</div>
+                <div>Use design tokens, not raw values:</div>
+                {story.hook.map((l) => <div key={l}>{l}</div>)}
+              </Out>
+            )}
+          </Tool>
+        )}
+        {after(t, 6400) && <Say>The hook blocked two raw values. The nearest color token is focus, which is wrong for an overdue state, so I'll propose a semantic token for review.</Say>}
+        {after(t, 8600) && (
+          <Tool name="designhub - design_propose (MCP)" args={`kind: "tokens", name: "color", content: {"color":{"status":{"overdue":{"$value":"{color.clay.600}"}}}}, reason: "Overdue state on ledger rows needs a semantic color"`} tone={after(t, 11000) ? 'ok' : 'run'}>
+            {after(t, 11000) && <Out><div>rev {story.rev.proposed} · wrote {story.item.path} in_review</div><div>ok</div></Out>}
+          </Tool>
+        )}
+        {between(t, 9200, 11000) && <Ask call="designhub - design_propose(kind: &quot;tokens&quot;, name: &quot;color&quot;, …) (MCP)" detail="Write a design change for human review (never approved)." options={['Yes', "Yes, and don't ask again for designhub - design_propose", 'No, and tell Claude what to do differently (esc)']} />}
+        {after(t, 11600) && (
+          <Tool name="Update" args={PAGE} tone={after(t, 12100) ? 'ok' : 'run'}>
+            {after(t, 12100) && <Out><div>Updated {PAGE} with 1 addition</div><Diff n={4} add>{FIXED}</Diff></Out>}
+          </Tool>
+        )}
+        {after(t, 13000) && <Say>Proposed <span className="font-mono">{TOKEN}</span> on PR #12. It's waiting for your review in DesignHub; the badge already uses it.</Say>}
+        {sent2 && <User>{ASK2}</User>}
+        {after(t, 21800) && (
+          <Tool name="Bash" args="git pull && git log -1 --oneline --name-status" tone={after(t, 22300) ? 'ok' : 'run'}>
+            {after(t, 22300) && <Out more={story.written.length - 2}><div className="text-ink">{SHA} design: approve token {TOKEN}</div>{story.written.slice(0, 2).map((p) => <div key={p}>M {p}</div>)}</Out>}
+          </Tool>
+        )}
+        {after(t, 23000) && (
+          <Tool name="designhub - design_check (MCP)" args={`paths: ["${PAGE}"]`} tone={after(t, 23500) ? 'ok' : 'run'}>
+            {after(t, 23500) && <Out><div>rev {story.rev.approved} · check 1 path</div><div>{story.check.length ? story.check.join('\n') : 'ok'}</div></Out>}
+          </Tool>
+        )}
+        {after(t, 25000) && <Say>The token is approved on main's way in, and the page passes the check.</Say>}
+        {busy && <Spinner ms={t - busyFrom} />}
+        <Input text={input} caret={!busy} hint={sent1 ? undefined : 'Try "fix typecheck errors"'} />
+      </Screen>
     </div>
   );
 }
 
+/** The review app's inbox and detail, as they look for this one proposal. */
 function Review({ t, story }: { t: number; story: Story }) {
-  const listed = after(t, 14600) && !after(t, 19400);
-  const selected = after(t, 15400);
-  const pressed = after(t, 18200) && !after(t, 18500);
-  const toast = after(t, 18500) && !after(t, 21500);
-  // pointer: rests low, glides to the row, then to Approve
-  const at = !after(t, 15000) ? { x: 70, y: 92 } : !after(t, 16600) ? { x: 30, y: 22 } : { x: 86, y: 33 };
+  const listed = after(t, 11000) && !after(t, 19000);
+  const selected = after(t, 15000);
+  const pressed = between(t, 18000, 18300);
+  const toast = between(t, 18300, 21000);
+  const done = after(t, 19000);
   return (
     <div className="relative flex h-full flex-col bg-canvas">
-      <div className="flex h-10 items-center gap-2 border-b border-line px-3">
-        <Mark size={16} /><span className="text-body-sm font-medium text-ink">DesignHub Review</span>
-        <span className="ml-auto font-mono text-code text-ink-faint">ledgerline · PR #12</span>
+      <div className="flex h-12 shrink-0 items-center gap-2 border-b border-line px-4">
+        <Mark size={18} /><span className="text-body-sm font-medium text-ink">DesignHub</span>
+        <span className="ml-auto truncate font-mono text-code text-ink-faint">ledgerline · PR #12</span>
       </div>
-      <div className="grid min-h-0 flex-1 grid-cols-1 sm:grid-cols-[minmax(0,12rem)_1fr]">
-        <aside className="max-sm:hidden border-r border-line bg-panel py-2">
-          <p className="px-4 pb-1 text-caption text-ink-muted">To review · {listed ? 1 : 0}</p>
-          <ul role="listbox" aria-label="Proposals in this pull request" className={`transition-opacity duration-(--motion-duration-base) ${listed ? 'opacity-100' : 'opacity-0'}`}>
-            <ItemRow item={story.item} selected={selected} change="added" errors={0} thumb={<span className="size-10 shrink-0 rounded-control border border-line" style={{ background: story.themes[0]!.css }} />} onSelect={() => {}} />
-          </ul>
-          {!listed && after(t, 19400) && <p className="dh-enter px-4 py-2 text-caption text-status-approved">All caught up</p>}
+      <div className={`grid min-h-0 flex-1 grid-cols-1 ${selected && !done ? 'sm:grid-cols-[minmax(0,11rem)_1fr]' : ''}`}>
+        <aside className={`border-line bg-panel py-2 sm:border-r ${selected && !done ? 'max-sm:hidden' : ''}`} aria-label="Pending review">
+          <div className="flex items-end justify-between px-4 pt-2 pb-1">
+            <span className="text-title-sm text-ink">To review</span>
+            <span className="font-mono text-code text-ink-muted">{listed ? 1 : 0} {listed ? 'item' : 'items'}</span>
+          </div>
+          {listed && (
+            <ul role="listbox" aria-label="Proposals in this pull request" className="dh-enter mt-2">
+              <ItemRow item={story.item} selected={selected} change="added" errors={0} thumb={<span className="size-10 shrink-0 rounded-control border border-line" style={{ background: story.themes[0]!.css }} />} onSelect={() => {}} />
+            </ul>
+          )}
+          {!listed && (
+            <div className="px-4 py-8 text-center">
+              <span className="mx-auto inline-flex size-10 items-center justify-center rounded-full border border-line bg-raised text-status-approved shadow-md shadow-edge"><Icon name="check" size={18} /></span>
+              <p className="mt-3 text-body-sm font-medium text-ink">All caught up</p>
+              <p className="mt-1 text-caption text-ink-muted">When agents propose design changes, they show up here.</p>
+            </div>
+          )}
         </aside>
+        {selected && !done && (
         <div className="min-w-0 overflow-hidden p-4">
-          {selected && !after(t, 19400) ? (
             <div className="dh-enter grid gap-3">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
@@ -138,41 +164,30 @@ function Review({ t, story }: { t: number; story: Story }) {
                 </div>
                 <Button variant="approve" tabIndex={-1} className={`shrink-0 transition-transform duration-(--motion-duration-fast) ${pressed ? 'scale-95' : ''}`}><Icon name="check" size={16} />Approve</Button>
               </div>
-              <div className="dh-canvas grid grid-cols-[repeat(auto-fit,minmax(14rem,1fr))] gap-3 rounded-panel border border-line p-3">
+              <div className="dh-canvas grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-3 rounded-panel border border-line p-3">
                 {story.themes.map((x) => (
-                  <figure key={x.theme} className="rounded-control border border-line p-4 shadow-sm" style={x.surface}>
+                  <figure key={x.theme} className="rounded-control border border-line p-3 shadow-sm" style={x.surface}>
                     <span className="inline-block h-7 w-11 rounded-control border border-line shadow-edge" style={{ background: x.css }} />
-                    <figcaption className="mt-3 font-mono text-code opacity-80">{x.theme} · {x.text}</figcaption>
+                    <figcaption className="mt-2 font-mono text-code opacity-80">{x.theme} · {x.text}</figcaption>
                   </figure>
                 ))}
               </div>
               <div className="grid gap-1.5">
                 {story.themes.map((c) => (
-                  <div key={c.theme} className="flex items-center justify-between gap-2 rounded-control border border-line px-3 py-2 text-body-sm" style={{ background: c.bg, color: c.css }}>
-                    <span className="font-medium">Overdue <span className="opacity-70">in {c.theme}</span></span>
-                    <span className="shrink-0 font-mono text-code tabular-nums">Lc {c.lc.toFixed(0)} · {c.wcag.toFixed(1)}:1</span>
+                  <div key={c.theme} className="flex items-center justify-between gap-2 rounded-control border border-line px-3 py-2" style={{ background: c.bg, color: c.css }}>
+                    <span className="text-body-sm">{c.theme} sample</span>
+                    <span className="shrink-0 font-mono text-code tabular-nums">Lc {c.lc.toFixed(1)} · {c.wcag.toFixed(2)}:1</span>
                   </div>
                 ))}
               </div>
             </div>
-          ) : (
-            <div className="dh-canvas grid h-full min-h-48 place-items-center rounded-panel border border-line">
-              <p className="flex items-center gap-2 rounded-control border border-line bg-panel px-3 py-1.5 font-mono text-code text-ink-muted shadow-sm">
-                <span className="dh-beat size-1.5 rounded-full bg-status-review" />watching design/ for proposals
-              </p>
-            </div>
-          )}
         </div>
+        )}
       </div>
       {toast && (
-        <div className="dh-enter absolute right-3 bottom-3 flex items-center gap-2 rounded-panel border border-line bg-raised px-3 py-2 text-body-sm text-ink shadow-lg shadow-edge">
-          <Icon name="check" size={16} className="text-status-approved" />Approved · committed to PR #12
+        <div className="dh-enter absolute inset-x-3 bottom-3 flex items-start gap-2 rounded-panel border border-line bg-raised px-4 py-3 text-body-sm text-ink shadow-lg shadow-edge sm:left-auto sm:max-w-sm">
+          <Icon name="check" size={16} className="mt-0.5 shrink-0 text-status-approved" />Approved token {TOKEN} · {SHA} on PR #12
         </div>
-      )}
-      {after(t, 14600) && !after(t, 19400) && (
-        <svg aria-hidden width="18" height="18" viewBox="0 0 18 18" className="pointer-events-none absolute transition-[left,top] duration-1000 ease-out" style={{ left: `${at.x}%`, top: `${at.y}%` }}>
-          <path d="M2 1.5v13l3.6-3.4 2.3 5.2 2.2-1-2.2-5h5z" className="fill-ink stroke-canvas" strokeWidth="1.2" strokeLinejoin="round" />
-        </svg>
       )}
     </div>
   );
@@ -187,13 +202,14 @@ function Flow() {
   return (
     <div>
       <div className="overflow-hidden rounded-sheet border border-line bg-panel shadow-lg shadow-edge" onMouseEnter={() => setPlaying(false)} onMouseLeave={() => setPlaying(!calm())}>
-        <div className="flex h-10 items-center gap-1.5 border-b border-line px-4">
-          {[0, 1, 2].map((d) => <span key={d} className="size-2.5 rounded-full bg-line" />)}
-          <span className="ml-3 font-mono text-code text-ink-faint">claude · ~/ledgerline</span>
-          <button type="button" onClick={() => setPlaying(!playing)} aria-label={playing ? 'Pause' : 'Play'} className="ml-auto h-7 rounded-control px-2 font-mono text-code text-ink-faint hover:bg-sunken hover:text-ink">{playing ? 'pause' : 'play'}</button>
+        <div className="flex h-10 items-center border-b border-line pr-2 pl-4">
+          <span className="truncate font-mono text-code text-ink-faint">{showReview ? <><span className="md:hidden">designhub.bezdock.com</span><span className="max-md:hidden">claude · ~/ledgerline</span></> : 'claude · ~/ledgerline'}</span>
+          <button type="button" onClick={() => setPlaying(!playing)} aria-label={playing ? 'Pause' : 'Play'} className="ml-auto inline-flex size-8 items-center justify-center rounded-control text-ink-faint hover:bg-sunken hover:text-ink">
+            <Icon name={playing ? 'pause' : 'play'} size={16} />
+          </button>
         </div>
-        <div className="grid h-[30rem] md:grid-cols-[1fr_1.15fr]">
-          <div className={`min-h-0 bg-sunken md:block md:border-r md:border-line ${showReview ? 'max-md:hidden' : ''}`}><Terminal t={t} story={story} /></div>
+        <div className={`grid h-[27rem] md:h-[34rem] ${showReview ? 'md:grid-cols-[2fr_3fr]' : 'md:grid-cols-[1fr_1fr]'}`}>
+          <div className={`min-h-0 bg-sunken md:block md:border-r md:border-line ${showReview ? 'max-md:hidden' : ''}`}><Terminal t={t} /></div>
           <div className={`min-h-0 ${showReview ? '' : 'max-md:hidden'}`}><Review t={t} story={story} /></div>
         </div>
       </div>
