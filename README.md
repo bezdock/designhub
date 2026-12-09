@@ -47,7 +47,7 @@ What the plugin enforces while Claude works:
 - After an edit: impeccable's detector runs if the project has `impeccable` installed.
 - Stop: changed files are checked; Claude cannot finish with violations (3 rounds max).
 - Shell: commands that write into `design/` (redirects, `sed -i`, `tee`, `cp`, `mv`, scripts) are blocked, and a `design/` change that appears after any Bash call without `design_propose` stops the turn. Git moves (checkout, pull, rebase) re-baseline.
-- Escapes need a reason: `designhub-ignore[raw-color] -- brand partner logo` on the line or the line above. A bare `designhub-ignore` is an error, and CI lists every ignore a PR adds.
+- Escapes need a reason: `designhub-ignore[hardcoded-color]: brand partner logo` on the line or the line above. A bare `designhub-ignore` is an error, and CI lists every ignore a PR adds.
 - `manifest.json` carries `gen`, the generator version. Tools refuse a `design/` written by a newer generator instead of misreading it; update the plugin.
 - Contrast pairs can be `{ "fg", "bg", "size", "over", "exempt" }`: `size: "ui"` checks non-text 3:1, translucent colors are composited over `over`, `exempt` (with a reason) skips decorative pairs, and pairs within 5% of the minimum are warned about.
 
