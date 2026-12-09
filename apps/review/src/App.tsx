@@ -107,7 +107,7 @@ export function App() {
         for (const t of targets) if (t.kind === 'pr' && t.writable) void source.ensureCheck?.(t).catch(() => undefined);
         // deep link from a check run or PR comment: ?repo=owner/name&pr=12
         const q = new URLSearchParams(location.search);
-        const want = loaded.find((x) => repoKey(x.loaded.target.repo) === q.get('repo') && String(x.loaded.target.number) === q.get('pr'));
+        const want = loaded.find((x) => [repoKey(x.loaded.target.repo), `${x.loaded.target.repo.owner}/${x.loaded.target.repo.repo}`].includes(q.get('repo') ?? '') && String(x.loaded.target.number) === q.get('pr'));
         if (want) {
           setCatalogKey(want.key);
           const first = want.loaded.pending[0];

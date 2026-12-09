@@ -6,16 +6,10 @@ import { join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   buildManifest, checkCode, checkComponentUsage, checkPaths, codeContext, designRev, formatViolation, hasErrors, loadDesign, manifestJson,
-  recordedRev, recordRev, reviewItems, UI_FILE_RE, type Violation,
+  loadWorkspace, recordedRev, recordRev, reviewItems, systemFor, UI_FILE_RE, type Violation,
 } from '@designhub/format';
+import { type Agent, fromClaude, type HookInput, merge, toClaude } from './agents.js';
 
-interface HookInput {
-  session_id?: string;
-  cwd?: string;
-  tool_name?: string;
-  tool_input?: { file_path?: string; content?: string; new_string?: string; edits?: { new_string?: string }[]; command?: string };
-  stop_hook_active?: boolean;
-}
 
 export const MAX_STOP_ROUNDS = 3;
 const MAX_LINES = 12;
@@ -26,16 +20,33 @@ const list = (vs: Violation[]) => {
   if (vs.length > MAX_LINES) lines.push(`…and ${vs.length - MAX_LINES} more (design_check for all)`);
   return lines.join('\n');
 };
-const rootOf = (i: HookInput) => resolve(process.env.CLAUDE_PROJECT_DIR ?? i.cwd ?? process.cwd());
+const rootOf = (i: HookInput) => resolve(process.env.CLAUDE_PROJECT_DIR || i.cwd || process.cwd());
 const hasDesign = (root: string) => existsSync(join(root, 'design', 'manifest.json'));
+/** Design systems in the project: folders relative to it ('' = the project root). designhub.json lists them in a monorepo. */
+const systemDirs = (root: string): string[] => { try { return loadWorkspace(root).filter((d) => hasDesign(join(root, d))); } catch { return []; } };
+/** The system root that holds a file (the longest listed folder containing it), or undefined. */
+function systemRoot(root: string, file: string): string | undefined {
+  const rel = relPath(root, file);
+  if (rel.startsWith('..')) return undefined;
+  const d = systemFor(systemDirs(root), rel);
+  return d === undefined ? undefined : join(root, d);
+}
 const relPath = (root: string, p: string) => relative(root, resolve(root, p)).split(sep).join('/');
 const cliPath = () => join(fileURLToPath(new URL('.', import.meta.url)), 'cli.mjs');
 
 export function sessionStart(i: HookInput): unknown {
-  const root = rootOf(i);
-  if (!hasDesign(root)) {
+  const project = rootOf(i);
+  const dirs = systemDirs(project);
+  if (!dirs.length) {
     return { hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext: `DesignHub: no design/ folder here. For UI work, use the designhub-bootstrap skill to propose one. CLI: node "${cliPath()}"` } };
   }
+  const parts = dirs.map((d) => systemContext(join(project, d), d));
+  if (dirs.length > 1) parts.push(`Monorepo: each folder above has its own system. Pass system: "<folder>" to DesignHub tools; UI files follow the system of their folder.`);
+  parts.push('Style UI with design tokens only (CSS var = -- + token name with dots as dashes). Change the system only via design_propose; humans approve.');
+  return { hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext: parts.join('\n') } };
+}
+
+function systemContext(root: string, dir: string): string {
   const design = loadDesign(root);
   const m = buildManifest(design);
   recordRev(root, designRev(design));
@@ -46,12 +57,10 @@ export function sessionStart(i: HookInput): unknown {
       const body = (design.reviews.get(it.note!) ?? '').replace(/^---[\s\S]*?---\s*/, '').trim().split('\n')[0] ?? '';
       return `- ${it.kind} ${it.name}: ${body.length > 120 ? `${body.slice(0, 119)}…` : body}`;
     });
-  const ctx = [
-    `DesignHub manifest (design/): ${manifestJson(m)}`,
-    'Style UI with design tokens only (CSS var = -- + token name with dots as dashes). Change the system only via design_propose; humans approve.',
+  return [
+    `DesignHub manifest (${dir ? `${dir}/` : ''}design/): ${manifestJson(m)}`,
     ...(rejected.length ? ['Rejected, fix per note:', ...rejected] : []),
   ].join('\n');
-  return { hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext: ctx } };
 }
 
 function newText(i: HookInput): string {
@@ -63,11 +72,10 @@ function newText(i: HookInput): string {
 }
 
 export function preEdit(i: HookInput): unknown {
-  const root = rootOf(i);
   const file = i.tool_input?.file_path;
-  if (!file || !hasDesign(root)) return undefined;
-  const rel = relPath(root, file);
-  if (rel.startsWith('..')) return undefined;
+  const root = file && systemRoot(rootOf(i), file);
+  if (!file || !root) return undefined;
+  const rel = relPath(root, resolve(rootOf(i), file));
   if (rel.startsWith('design/')) {
     const reason = rel.startsWith('design/generated/')
       ? 'design/generated/ is build output. It is rebuilt by design_propose and the review app.'
@@ -103,10 +111,10 @@ export function impeccable(root: string, rel: string): string[] {
 }
 
 export function postEdit(i: HookInput): unknown {
-  const root = rootOf(i);
   const file = i.tool_input?.file_path;
-  if (!file || !hasDesign(root)) return undefined;
-  const rel = relPath(root, file);
+  const root = file && systemRoot(rootOf(i), file);
+  if (!file || !root) return undefined;
+  const rel = relPath(root, resolve(rootOf(i), file));
   if (rel.startsWith('..') || rel.startsWith('design/') || !UI_FILE_RE.test(rel)) return undefined;
   const findings = impeccable(root, rel);
   if (!findings.length) return undefined;
@@ -116,7 +124,7 @@ export function postEdit(i: HookInput): unknown {
 function changedFiles(root: string): string[] | undefined {
   try {
     const git = (...a: string[]) => execFileSync('git', a, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
-    const tracked = git('diff', '--name-only', 'HEAD');
+    const tracked = git('diff', '--name-only', '--relative', 'HEAD');
     const untracked = git('ls-files', '--others', '--exclude-standard');
     return [...new Set(`${tracked}\n${untracked}`.split('\n').filter(Boolean))].filter((p) => existsSync(join(root, p)));
   } catch {
@@ -124,14 +132,24 @@ function changedFiles(root: string): string[] | undefined {
   }
 }
 
-export function stop(i: HookInput): unknown {
-  const root = rootOf(i);
-  if (!hasDesign(root)) return undefined;
-  const changed = changedFiles(root);
-  if (!changed?.length) return undefined;
+/** Violations in what changed under one system root; paths are shown relative to the project. */
+function changedViolations(project: string, dir: string, others: string[]): Violation[] {
+  const root = join(project, dir);
+  // a nested system owns its own files
+  const nested = others.filter((o) => o !== dir && (dir === '' || o.startsWith(`${dir}/`))).map((o) => `${dir ? o.slice(dir.length + 1) : o}/`);
+  const changed = (changedFiles(root) ?? []).filter((p) => !nested.some((n) => p.startsWith(n)));
+  if (!changed.length) return [];
   const ui = changed.filter((p) => !p.startsWith('design/') && UI_FILE_RE.test(p));
   const designTouched = changed.some((p) => p.startsWith('design/'));
   const vs = [...(ui.length ? checkPaths(root, ui) : []), ...(designTouched ? checkPaths(root, undefined, { drift: true }) : [])];
+  return dir ? vs.map((v) => ({ ...v, path: `${dir}/${v.path}` })) : vs;
+}
+
+export function stop(i: HookInput): unknown {
+  const project = rootOf(i);
+  const dirs = systemDirs(project);
+  if (!dirs.length) return undefined;
+  const vs = dirs.flatMap((d) => changedViolations(project, d, dirs));
   const errors = vs.filter((v) => v.severity === 'error');
   const counter = join(tmpdir(), `designhub-stop-${(i.session_id ?? 'x').replace(/[^\w-]/g, '')}`);
   if (!errors.length) {
@@ -187,16 +205,21 @@ export function preBash(i: HookInput): unknown {
 
 /** After any shell command: if design/ changed and DesignHub did not make the change, stop and say so. */
 export function postBash(i: HookInput): unknown {
-  const root = rootOf(i);
+  const project = rootOf(i);
   const cmd = i.tool_input?.command ?? '';
-  if (!hasDesign(root)) return undefined;
-  const rev = designRev(loadDesign(root));
-  const known = recordedRev(root);
   const moved = segments(cmd).some((seg) => { const [b = '', sub = ''] = seg.split(/\s+/); return b.split('/').pop() === 'git' && GIT_MOVES.has(sub); });
-  if (!known || moved) { recordRev(root, rev); return undefined; }
-  if (rev === known) return undefined;
-  recordRev(root, rev);
-  return { decision: 'block', reason: 'design/ changed outside design_propose (by this shell command). Undo it with `git checkout -- design/` and make the change with design_propose, so it is validated and goes to review.' };
+  const hit: string[] = [];
+  for (const d of systemDirs(project)) {
+    const root = join(project, d);
+    const rev = designRev(loadDesign(root));
+    const known = recordedRev(root);
+    if (!known || moved) { recordRev(root, rev); continue; }
+    if (rev === known) continue;
+    recordRev(root, rev);
+    hit.push(`${d ? `${d}/` : ''}design/`);
+  }
+  if (!hit.length) return undefined;
+  return { decision: 'block', reason: `${hit.join(', ')} changed outside design_propose (by this shell command). Undo it with \`git checkout -- ${hit.join(' ')}\` and make the change with design_propose, so it is validated and goes to review.` };
 }
 
 const HANDLERS: Record<string, (i: HookInput) => unknown> = { 'session-start': sessionStart, 'pre-edit': preEdit, 'post-edit': postEdit, 'pre-bash': preBash, 'post-bash': postBash, stop };
@@ -211,8 +234,10 @@ export async function main(argv = process.argv.slice(2)) {
   for await (const chunk of process.stdin) raw += chunk;
   let input: HookInput = {};
   try { input = raw ? (JSON.parse(raw) as HookInput) : {}; } catch { /* empty input */ }
+  // --agent=codex|gemini: translate the other agent's input and output (see agents.ts)
+  const agent = (argv.find((a) => a.startsWith('--agent='))?.slice(8) ?? 'claude') as Agent;
   try {
-    const res = handler(input);
+    const res = fromClaude(agent, merge(toClaude(agent, input).map(handler)));
     if (res) out(res);
   } catch (e) {
     // a broken hook must never block the user's session

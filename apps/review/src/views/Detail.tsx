@@ -1,4 +1,4 @@
-import { formatViolation, type ReviewItem } from '@designhub/format/core';
+import { blastRadius, formatViolation, previewUrl, type ReviewItem } from '@designhub/format/core';
 import { type CSSProperties, type PointerEvent, useEffect, useRef, useState } from 'react';
 import { jsonDiff, type Row, tokenFileDiff } from '../lib/diff';
 import { blocking, changeOf, itemViolations, type Loaded } from '../lib/model';
@@ -150,7 +150,7 @@ export function Detail(p: DetailProps) {
           </Section>
         )}
 
-        <div><Body {...p} /></div>
+        <div><Body {...p} /><Reach loaded={l} item={item} /></div>
       </div>
 
       {/* phone: decisions within thumb reach */}
@@ -161,6 +161,47 @@ export function Detail(p: DetailProps) {
         </div>
       )}
     </article>
+  );
+}
+
+/** What else this change reaches inside the system: aliases (in any theme) and component bindings. */
+function Reach({ loaded: l, item }: { loaded: Loaded; item: ReviewItem }) {
+  if (item.kind !== 'token' && item.kind !== 'tokens') return null;
+  const b = blastRadius(l.design, item);
+  if (!b.dependents.length && !b.components.length) return null;
+  const chips = (xs: string[]) => (
+    <ul className="mt-2 flex flex-wrap gap-1.5">
+      {xs.slice(0, 40).map((x) => <li key={x} className="rounded-control border border-line bg-sunken px-2 py-0.5 font-mono text-code text-ink-muted">{x}</li>)}
+      {xs.length > 40 && <li className="px-1 text-caption text-ink-faint">and {xs.length - 40} more</li>}
+    </ul>
+  );
+  return (
+    <Section title="Blast radius" aside={<span className="text-caption text-ink-muted">{b.dependents.length} token{b.dependents.length === 1 ? '' : 's'}, {b.components.length} component{b.components.length === 1 ? '' : 's'}</span>}>
+      <p className="text-body-sm text-ink-muted">Approving this also changes everything below. Files in code that use them are listed in the PR comment.</p>
+      {b.dependents.length > 0 && <div className="mt-3"><h4 className="text-caption text-ink-faint">Tokens that alias it</h4>{chips(b.dependents)}</div>}
+      {b.components.length > 0 && <div className="mt-3"><h4 className="text-caption text-ink-faint">Components that use it</h4>{chips(b.components)}</div>}
+    </Section>
+  );
+}
+
+/** The component rendered by the PR's preview deployment, when manifest.preview and the contract's preview path are set. */
+function LivePreview({ loaded: l, path }: { loaded: Loaded; path?: string }) {
+  const t = l.target;
+  const template = typeof l.design.manifestRaw?.preview === 'string' ? l.design.manifestRaw.preview : undefined;
+  const url = path ? previewUrl(template, { ...(t.number ? { pr: t.number } : {}), branch: t.ref, ...(l.head.sha ? { sha: l.head.sha } : {}) }, path) : undefined;
+  if (!url) return null;
+  return (
+    <Section title="Live preview" aside={<a href={url} target="_blank" rel="noreferrer noopener" className="text-caption text-ink-muted underline underline-offset-2">Open</a>}>
+      <iframe
+        title="Preview deployment"
+        src={url}
+        loading="lazy"
+        referrerPolicy="no-referrer"
+        sandbox="allow-scripts allow-same-origin allow-forms"
+        className="h-96 w-full rounded-panel border border-line bg-raised"
+      />
+      <p className="mt-1 text-caption text-ink-faint">From the PR's preview deployment. It shows the code at its last deploy, which can lag the latest commit.</p>
+    </Section>
   );
 }
 
@@ -196,6 +237,7 @@ function Body({ loaded: l, item }: DetailProps) {
       return (
         <>
           <Section title="States"><ComponentPreview design={l.design} contract={c} /></Section>
+          <LivePreview loaded={l} path={c.preview} />
           {old && before !== after && <Section title="Before"><ComponentPreview design={l.baseDesign!} contract={old} /></Section>}
           <Section title="Contract"><ContractFacts contract={c} /></Section>
           {diff(jsonDiff(before, after))}

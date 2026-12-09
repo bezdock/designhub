@@ -129,3 +129,10 @@ test('landing explains the product and its demos respond', async ({ page }) => {
   await page.getByRole('link', { name: 'Open the demo' }).first().click();
   await expect(page.getByRole('option', { selected: true })).toHaveCount(1);
 });
+
+test('a token change shows its blast radius', async ({ page }) => {
+  await page.getByRole('option', { name: /moss\.600/ }).click();
+  const reach = page.getByRole('region', { name: 'Blast radius' }).or(page.locator('section', { has: page.getByRole('heading', { name: 'Blast radius' }) }));
+  await expect(reach.first()).toBeVisible();
+  await expect(reach.first()).toContainText('color.action.primary');
+});

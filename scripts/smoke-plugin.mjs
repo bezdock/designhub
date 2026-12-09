@@ -15,7 +15,7 @@ const git = (cwd, ...a) => execFileSync('git', a, { cwd, encoding: 'utf8', stdio
 const install = mkdtempSync(join(tmpdir(), 'designhub-install-'));
 execFileSync('sh', ['-c', `git archive ${JSON.stringify(ref)} plugin check | tar -x -C ${JSON.stringify(install)}`], { cwd: repo });
 const plugin = join(install, 'plugin');
-for (const f of [...JSON.stringify(JSON.parse(readFileSync(join(plugin, 'hooks/hooks.json'), 'utf8'))).matchAll(/dist\/[\w-]+\.mjs/g)].map((m) => m[0]).concat('dist/mcp.mjs', 'dist/ci.mjs')) {
+for (const f of [...JSON.stringify(JSON.parse(readFileSync(join(plugin, 'hooks/hooks.json'), 'utf8'))).matchAll(/dist\/[\w-]+\.mjs/g)].map((m) => m[0]).concat('dist/mcp.mjs', 'dist/ci.mjs', 'dist/setup.mjs')) {
   if (!existsSync(join(plugin, f))) fail(`${f} is missing at ${ref}: plugin/dist was not committed`);
 }
 

@@ -98,6 +98,12 @@
     "impl": {
       "type": "string"
     },
+    "preview": {
+      "description": "path on the preview deployment that renders this component, e.g. /design/button",
+      "type": "string",
+      "maxLength": 200,
+      "pattern": "^\\/[^\\s\"<>]*$"
+    },
     "$extensions": {
       "type": "object",
       "properties": {

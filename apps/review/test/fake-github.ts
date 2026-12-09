@@ -61,6 +61,12 @@ export class FakeGitHub {
       const files = this.filesAt(m[1]!);
       return ok({ truncated: false, tree: Object.entries(files).map(([path, c]) => { const s = sha1(c); this.blobs.set(s, c); return { path, type: 'blob', sha: s }; }) });
     }
+    if (method === 'GET' && (m = /^\/contents\/(.+)$/.exec(p))) {
+      const ref = url.searchParams.get('ref') ?? 'main';
+      const sha = this.branches[ref] ?? ref;
+      const c = this.commits.has(sha) ? this.filesAt(sha)[decodeURIComponent(m[1]!)] : undefined;
+      return c === undefined ? no(404, 'Not Found') : ok({ encoding: 'base64', content: Buffer.from(c).toString('base64') });
+    }
     if (method === 'GET' && (m = /^\/git\/blobs\/(\w+)$/.exec(p))) return ok({ encoding: 'base64', content: Buffer.from(this.blobs.get(m[1]!)!).toString('base64') });
     if (method === 'GET' && (m = /^\/git\/commits\/(\w+)$/.exec(p))) return ok({ tree: { sha: this.commits.get(m[1]!)!.tree } });
     if (method === 'POST' && p === '/git/trees') {

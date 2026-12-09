@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { buildDesign } from './build.js';
-import { GENERATOR_VERSION } from './manifest.js';
+import { GENERATOR_VERSION, PREVIEW_RE } from './manifest.js';
 import { loadDesign, recordRev } from './fs.js';
 import { parseIconMeta } from './load.js';
 import { KEBAB_RE, type Meta } from './schema.js';
@@ -157,7 +157,10 @@ export function propose(root: string, input: ProposeInput): ProposeResult {
       const name = typeof c.name === 'string' && c.name.trim() ? c.name.trim() : old.name;
       const stack = typeof c.stack === 'string' && c.stack.trim() ? c.stack.trim() : old.stack;
       if (typeof name !== 'string' || typeof stack !== 'string') return fail('manifest content needs {"name": "...", "stack": "..."}');
-      next = `${JSON.stringify({ ...old, v: 1, gen: GENERATOR_VERSION, name, stack })}\n`;
+      const { preview: oldPreview, ...rest } = old;
+      const preview = c.preview === null ? undefined : typeof c.preview === 'string' ? c.preview.trim() : oldPreview;
+      if (preview !== undefined && (typeof preview !== 'string' || !PREVIEW_RE.test(preview))) return fail('preview must be an https URL template using only {pr} {branch} {sha} {path}, e.g. https://pr-{pr}.example.pages.dev/{path}');
+      next = `${JSON.stringify({ ...rest, v: 1, gen: GENERATOR_VERSION, name, stack, ...(preview ? { preview } : {}) })}\n`;
       statusOut = 'n/a';
     } else if (input.kind === 'brand') {
       if (typeof input.content !== 'string') return fail('brand content must be markdown');

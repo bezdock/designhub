@@ -76,6 +76,7 @@ export function buildManifest(design: Design, rev = designRev(design)): Manifest
     gen: GENERATOR_VERSION,
     name: typeof raw.name === 'string' ? raw.name : design.root.split(/[\\/]/).filter(Boolean).pop() ?? 'design',
     stack: typeof raw.stack === 'string' ? raw.stack : 'unknown',
+    ...(typeof raw.preview === 'string' && PREVIEW_RE.test(raw.preview) ? { preview: raw.preview } : {}),
     themes: design.themes,
     tokens,
     components,
@@ -90,4 +91,22 @@ export function buildManifest(design: Design, rev = designRev(design)): Manifest
 
 /** Stable compact serialization (key order fixed by buildManifest). */
 export const manifestJson = (m: Manifest) =>
-  JSON.stringify({ v: m.v, ...(m.gen !== undefined ? { gen: m.gen } : {}), name: m.name, stack: m.stack, themes: m.themes, tokens: m.tokens, components: m.components, icons: m.icons, flows: m.flows, pending: m.pending, ...(m.rejected ? { rejected: m.rejected } : {}), rev: m.rev });
+  JSON.stringify({ v: m.v, ...(m.gen !== undefined ? { gen: m.gen } : {}), name: m.name, stack: m.stack, ...(m.preview ? { preview: m.preview } : {}), themes: m.themes, tokens: m.tokens, components: m.components, icons: m.icons, flows: m.flows, pending: m.pending, ...(m.rejected ? { rejected: m.rejected } : {}), rev: m.rev });
+
+/** A preview deployment URL template: https, placeholders {pr} {branch} {sha} {path} only. */
+export const PREVIEW_RE = /^https:\/\/[^\s"'<>{}]*(?:\{(?:pr|branch|sha|path)\}[^\s"'<>{}]*)*$/;
+
+/**
+ * Fill a preview template for a PR or branch. Undefined when the template needs something the target lacks
+ * (a {pr} on a branch) or the result is not https.
+ */
+export function previewUrl(template: string | undefined, t: { pr?: number; branch?: string; sha?: string }, path = '/'): string | undefined {
+  if (!template || !PREVIEW_RE.test(template)) return undefined;
+  const slug = (t.branch ?? '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  const vals: Record<string, string | undefined> = { pr: t.pr ? String(t.pr) : undefined, branch: slug || undefined, sha: t.sha, path: path.replace(/^\//, '') };
+  let missing = false;
+  const url = template.replace(/\{(pr|branch|sha|path)\}/g, (_, k: string) => { const v = vals[k]; if (v === undefined) missing = true; return v ?? ''; });
+  if (missing) return undefined;
+  const full = template.includes('{path}') ? url : `${url.replace(/\/$/, '')}/${vals.path}`;
+  try { return new URL(full).protocol === 'https:' ? full : undefined; } catch { return undefined; }
+}

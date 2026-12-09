@@ -49,6 +49,8 @@ The manifest's `rejected` count and the session note list rejected items. `desig
 
 Run `design_check paths=[...changed UI files]`. The Stop hook does this too and blocks finishing on errors (3 rounds max).
 
+Using something deprecated? `design_migrate` (dry run, then `write: true`) rewrites it to its `replacedBy`. In a monorepo (designhub.json), pass `system: "<folder>"` to every tool.
+
 ## Taste
 
 - Anti-slop: no purple-to-blue gradients, gradient text, glassmorphism, nested cards, icon tiles above every heading, gray text on colored fills, one radius everywhere. If impeccable is installed its detector runs after each edit; fix what it reports with tokens.

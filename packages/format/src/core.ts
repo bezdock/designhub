@@ -12,3 +12,6 @@ export * from './code-check.js';
 export * from './find.js';
 export * from './review.js';
 export * from './attest.js';
+export * from './workspace.js';
+export * from './migrate.js';
+export * from './usage.js';

@@ -1,4 +1,5 @@
-import { readFileSync } from 'node:fs';
+import { cpSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { connect, FIXTURE, fixtureCopy } from './helpers.js';
@@ -10,9 +11,9 @@ beforeAll(async () => ({ call, client } = await connect(FIXTURE)));
 const rev = () => JSON.parse(readFileSync(join(FIXTURE, 'design/manifest.json'), 'utf8')).rev as string;
 
 describe('mcp tools', () => {
-  it('lists exactly the 8 spec tools', async () => {
+  it('lists the 8 spec tools plus design_migrate', async () => {
     const { tools } = await client.listTools();
-    expect(tools.map((t) => t.name).sort()).toEqual(['design_check', 'design_component', 'design_find', 'design_flow', 'design_icon', 'design_manifest', 'design_propose', 'design_tokens']);
+    expect(tools.map((t) => t.name).sort()).toEqual(['design_check', 'design_component', 'design_find', 'design_flow', 'design_icon', 'design_manifest', 'design_migrate', 'design_propose', 'design_tokens']);
   });
 
   it('design_manifest returns the compact manifest', async () => {
@@ -102,5 +103,37 @@ describe('design_propose', () => {
     expect(r.isError).toBe(true);
     expect(r.text).toContain('rejected design/components/badge.contract.json, nothing written');
     expect(r.text).toContain('contract-semantic');
+  });
+});
+
+describe('design_migrate and monorepos', () => {
+  it('rewrites deprecated tokens after a dry run', async () => {
+    const root = fixtureCopy();
+    const f = join(root, 'design/tokens/color.tokens.json');
+    const color = JSON.parse(readFileSync(f, 'utf8'));
+    color.color.ink['700'].$extensions = { designhub: { status: 'deprecated', by: 'akhiakl', replacedBy: 'color.ink.900' } };
+    writeFileSync(f, JSON.stringify(color));
+    writeFileSync(join(root, 'src/old.css'), '.a { color: var(--color-ink-700); }\n');
+    const { call } = await connect(root);
+    const dry = await call('design_migrate', {});
+    expect(dry.text).toContain('src/old.css:1 --color-ink-700 -> --color-ink-900');
+    expect(dry.text).toMatch(/dry run: \d+ edits/);
+    await call('design_migrate', { paths: ['src/old.css'], write: true });
+    expect(readFileSync(join(root, 'src/old.css'), 'utf8')).toContain('--color-ink-900');
+  });
+
+  it('serves every system listed in designhub.json', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'designhub-mono-'));
+    cpSync(FIXTURE, join(root, 'apps/web'), { recursive: true });
+    cpSync(FIXTURE, join(root, 'apps/admin'), { recursive: true });
+    writeFileSync(join(root, 'designhub.json'), JSON.stringify({ systems: ['apps/web', 'apps/admin'] }));
+    const { call, client } = await connect(root);
+    const { tools } = await client.listTools();
+    expect(Object.keys(tools.find((t) => t.name === 'design_tokens')!.inputSchema.properties ?? {})).toContain('system');
+    const m = await call('design_manifest');
+    expect(m.text.split('\n').map((l) => l.split(' ')[0])).toEqual(['[apps/web]', '[apps/admin]']);
+    expect((await call('design_tokens', { system: 'apps/admin', group: 'color', path: 'color.text.default' })).text).toContain('color.text.default');
+    const chk = await call('design_check', { paths: ['apps/admin/src/components/Card.tsx'] });
+    expect(chk.text.startsWith('[apps/admin] rev')).toBe(true);
   });
 });

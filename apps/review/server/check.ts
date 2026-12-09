@@ -1,6 +1,6 @@
 // The "DesignHub review" check run: computed from the PR's design/ files and the attestations in earlier
 // DesignHub check runs, posted under the GitHub App's identity. Make it a required check on main.
-import { type Attestations, CHECK_NAME, checkOutput, evaluateApproval, parseAttestations } from '@designhub/format/core';
+import { type Attestations, CHECK_NAME, checkOutput, evaluateSystems, fromSystem, parseAttestations } from '@designhub/format/core';
 import { API, GitHubSource } from '../src/lib/github';
 import type { RepoRef } from '../src/lib/source';
 import { type AppEnv, appConfigured, installationToken } from './app';
@@ -37,12 +37,19 @@ export async function postReviewCheck(env: AppEnv, repo: RepoRef, number: number
   const gh = new GitHubSource({ token, base: API, ...(opts.fetch ? { fetch: opts.fetch } : {}) });
   const pr = await gh.req<PR>(`/repos/${repo.owner}/${repo.repo}/pulls/${number}`);
   const sha = opts.sha ?? pr.head.sha;
-  const [head, base, attest] = await Promise.all([
-    gh.snapshot(repo, sha),
-    gh.snapshot(repo, pr.base.sha),
-    collect(gh, repo, number, env.GITHUB_APP_ID!),
-  ]);
-  const result = await evaluateApproval(base.files, head.files, { ...attest, ...opts.fresh });
+  // every design system in the repo (designhub.json at head), read with repo-relative paths
+  const root = { owner: repo.owner, repo: repo.repo, defaultBranch: repo.defaultBranch };
+  const dirs = await gh.systems(root, sha);
+  const read = async (ref: string) => {
+    const files: Record<string, string> = {};
+    for (const dir of dirs) {
+      const snap = await gh.snapshot({ ...root, ...(dir ? { dir } : {}) }, ref);
+      for (const [p, v] of Object.entries(snap.files)) files[fromSystem(dir, p)] = v;
+    }
+    return files;
+  };
+  const [head, base, attest] = await Promise.all([read(sha), read(pr.base.sha), collect(gh, repo, number, env.GITHUB_APP_ID!)]);
+  const result = await evaluateSystems(dirs, base, head, { ...attest, ...opts.fresh });
   await gh.req(`/repos/${repo.owner}/${repo.repo}/check-runs`, {
     method: 'POST',
     body: JSON.stringify({

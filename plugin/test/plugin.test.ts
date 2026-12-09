@@ -6,8 +6,10 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { describe, expect, it } from 'vitest';
 import { readDesignFiles } from '@designhub/format';
-import { addedIgnores, APPROVAL_TRAILER, changedUiFiles, COMMENT_MARK, commentBody, pendingChanges, runCi, statusGuard, upsertComment } from '../src/ci';
+import { addedIgnores, APPROVAL_TRAILER, changedUiFiles, COMMENT_MARK, commentBody, pendingChanges, runCi, statusGuard, upsertComment, withUsage } from '../src/ci';
 import { shellWritesDesign } from '../src/hook';
+import { parsePatch } from '../src/agents';
+import { setup } from '../src/setup';
 
 const PLUGIN = resolve(import.meta.dirname, '..');
 const REPO = resolve(PLUGIN, '..');
@@ -107,6 +109,41 @@ describe('hooks (bundled)', () => {
   });
 });
 
+describe('hooks in a monorepo', () => {
+  function mono(): string {
+    const dir = mkdtempSync(join(tmpdir(), 'designhub-mono-'));
+    cpSync(FIXTURE, join(dir, 'apps/web'), { recursive: true });
+    cpSync(FIXTURE, join(dir, 'apps/admin'), { recursive: true });
+    writeFileSync(join(dir, 'designhub.json'), JSON.stringify({ systems: ['apps/web', 'apps/admin'] }));
+    const g = (...a: string[]) => execFileSync('git', a, { cwd: dir, stdio: 'ignore' });
+    g('init', '-q', '-b', 'main');
+    g('-c', 'user.name=t', '-c', 'user.email=t@t', 'add', '-A');
+    g('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'init');
+    return dir;
+  }
+
+  it('injects every system and checks files against their own system', () => {
+    const root = mono();
+    const ctx = hook('session-start', {}, root).hookSpecificOutput.additionalContext as string;
+    expect(ctx).toContain('DesignHub manifest (apps/web/design/)');
+    expect(ctx).toContain('DesignHub manifest (apps/admin/design/)');
+    expect(ctx).toContain('system: "<folder>"');
+    expect(hook('pre-edit', { tool_input: { file_path: 'apps/admin/design/brand.md', content: 'x' } }, root).hookSpecificOutput.permissionDecision).toBe('deny');
+    const hard = hook('pre-edit', { tool_input: { file_path: 'apps/web/src/x.tsx', content: 'const s = { color: "#0b121a" };' } }, root).hookSpecificOutput;
+    expect(hard.permissionDecisionReason).toContain('src/x.tsx (new text):1 hardcoded-color');
+    expect(hook('pre-edit', { tool_input: { file_path: 'tools/x.tsx', content: 'const s = { color: "#0b121a" };' } }, root)).toBeUndefined();
+  });
+
+  it('stop and the shell guard cover every system', () => {
+    const root = mono();
+    hook('session-start', {}, root);
+    writeFileSync(join(root, 'apps/admin/src/New.tsx'), 'export const N = () => <p style={{ color: "#123456" }} />;\n');
+    expect(hook('stop', { session_id: `m${Date.now()}` }, root).reason).toContain('apps/admin/src/New.tsx:1 hardcoded-color');
+    writeFileSync(join(root, 'apps/web/design/brand.md'), 'changed\n');
+    expect(hook('post-bash', { tool_input: { command: 'node script.js' } }, root).reason).toContain('apps/web/design/ changed outside design_propose');
+  });
+});
+
 describe('ci status guard', () => {
   const base = readDesignFiles(FIXTURE);
   const edit = (path: string, f: (o: Record<string, any>) => void) => {
@@ -143,11 +180,11 @@ describe('ci status guard', () => {
 });
 
 describe('bundled MCP server', () => {
-  it('starts over stdio and serves the 8 tools', async () => {
+  it('starts over stdio and serves the 9 tools', async () => {
     const client = new Client({ name: 't', version: '0' });
     await client.connect(new StdioClientTransport({ command: process.execPath, args: [join(PLUGIN, 'dist/mcp.mjs')], env: { ...process.env, DESIGNHUB_ROOT: FIXTURE } as Record<string, string> }));
     const { tools } = await client.listTools();
-    expect(tools).toHaveLength(8);
+    expect(tools).toHaveLength(9);
     const r = await client.callTool({ name: 'design_manifest', arguments: {} });
     expect((r.content as { text: string }[])[0]!.text).toContain('"name":"Ledgerline"');
     await client.close();
@@ -194,12 +231,14 @@ describe('ci on pull requests', () => {
     const o = JSON.parse(base['design/components/button.contract.json']!);
     o.rules.push('new'); o.$extensions.designhub = { status: 'in_review', by: 'agent' };
     const head = { ...base, 'design/components/button.contract.json': JSON.stringify(o) };
-    const pending = pendingChanges(base, head);
+    const pending = withUsage(FIXTURE, pendingChanges(base, head));
     expect(pending.map((i) => i.name)).toEqual(['button']);
+    expect(pending[0]!.usedIn).toBeGreaterThan(0);
     const body = commentBody({ repo: 'o/r', pr: 3, reviewUrl: 'https://designhub.bezdock.com', pending, vs: [], ignores: [{ path: 'a.css', line: 2, reason: 'why', text: '' }] });
     expect(body.startsWith(COMMENT_MARK)).toBe(true);
     expect(body).toContain('https://designhub.bezdock.com/?repo=o%2Fr&pr=3');
     expect(body).toContain('`a.css:2` why');
+    expect(body).toMatch(/\| component \| `button` \| to review \| \d+ files? \|/);
     const calls: string[] = [];
     const f = (async (url: string, init: RequestInit = {}) => {
       calls.push(`${init.method ?? 'GET'} ${url}`);
@@ -207,5 +246,47 @@ describe('ci on pull requests', () => {
     }) as typeof fetch;
     expect(await upsertComment('o/r', 3, body, 't', f)).toBe('updated');
     expect(calls.at(-1)).toBe('PATCH https://api.github.com/repos/o/r/issues/comments/9');
+  });
+});
+
+describe('other agents', () => {
+  const run = (event: string, agent: string, input: object, root: string) => {
+    const r = spawnSync(process.execPath, [HOOK, event, `--agent=${agent}`], { input: JSON.stringify(input), encoding: 'utf8', env: { ...process.env, CLAUDE_PROJECT_DIR: '' } });
+    expect(r.stderr).toBe('');
+    return r.stdout ? JSON.parse(r.stdout) : undefined;
+  };
+
+  it('reads Codex apply_patch edits file by file', () => {
+    const root = repoCopy();
+    const patch = ['*** Begin Patch', '*** Add File: src/a.css', '+.a { color: #123456; }', '*** Update File: design/brand.md', '@@', '+x', '*** End Patch'].join('\n');
+    expect(parsePatch(patch).map((f) => f.path)).toEqual(['src/a.css', 'design/brand.md']);
+    const r = run('pre-edit', 'codex', { cwd: root, tool_name: 'apply_patch', tool_input: { command: patch } }, root);
+    expect(r.hookSpecificOutput.permissionDecision).toBe('deny');
+    expect(r.hookSpecificOutput.permissionDecisionReason).toContain('design_propose');
+    expect(r.hookSpecificOutput.permissionDecisionReason).toContain('hardcoded-color');
+  });
+
+  it('speaks Gemini CLI tool names and decisions', () => {
+    const root = repoCopy();
+    expect(run('pre-edit', 'gemini', { cwd: root, tool_name: 'write_file', tool_input: { file_path: 'src/a.css', content: '.a { color: #123456; }' } }, root)).toMatchObject({ decision: 'deny' });
+    expect(run('pre-bash', 'gemini', { cwd: root, tool_name: 'run_shell_command', tool_input: { command: 'echo x > design/brand.md' } }, root)).toMatchObject({ decision: 'deny' });
+    expect(run('pre-edit', 'gemini', { cwd: root, tool_name: 'replace', tool_input: { file_path: 'src/a.css', new_string: '.a { color: var(--color-text-default); }' } }, root)).toBeUndefined();
+    expect(run('session-start', 'gemini', { cwd: root }, root).hookSpecificOutput.additionalContext).toContain('DesignHub manifest');
+  });
+
+  it('writes MCP, rules and hook config for Cursor, Codex and Gemini', () => {
+    const p = mkdtempSync(join(tmpdir(), 'designhub-agents-'));
+    writeFileSync(join(p, 'AGENTS.md'), '# Agents\n');
+    const dist = join(PLUGIN, 'dist');
+    expect(setup('cursor', p, dist)).toHaveLength(2);
+    expect(JSON.parse(readFileSync(join(p, '.cursor/mcp.json'), 'utf8')).mcpServers.designhub.args[0]).toBe(join(dist, 'mcp.mjs'));
+    setup('codex', p, dist);
+    expect(readFileSync(join(p, '.codex/config.toml'), 'utf8')).toContain('[mcp_servers.designhub]');
+    expect(readFileSync(join(p, 'AGENTS.md'), 'utf8')).toMatch(/^# Agents\n\n<!-- designhub -->/);
+    expect(JSON.parse(readFileSync(join(p, '.codex/hooks.json'), 'utf8')).hooks.PreToolUse[0].hooks[0].command).toContain('pre-edit --agent=codex');
+    expect(setup('codex', p, dist)).toEqual([join(p, '.codex/hooks.json')]);
+    setup('gemini', p, dist);
+    const g = JSON.parse(readFileSync(join(p, '.gemini/settings.json'), 'utf8'));
+    expect(g.hooks.BeforeTool.map((h: { matcher: string }) => h.matcher)).toEqual(['^(write_file|replace)$', '^run_shell_command$']);
   });
 });

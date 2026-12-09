@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { hashString } from './manifest.js';
 import { type Design, DESIGN_DIR, parseDesign } from './load.js';
+import { parseWorkspace, WORKSPACE_FILE } from './workspace.js';
 
 /** Read every file under design/ into a repo-relative map. */
 export function readDesignFiles(root: string): Record<string, string> {
@@ -34,4 +35,14 @@ export function recordRev(root: string, rev: string): void {
 }
 export function recordedRev(root: string): string | undefined {
   try { return readFileSync(revStatePath(root), 'utf8').trim() || undefined; } catch { return undefined; }
+}
+
+/**
+ * Design systems under a repo root, as folders relative to it ('' = the root itself). designhub.json lists them in a
+ * monorepo; otherwise a root with design/ is the one system. Folders without design/manifest.json are skipped.
+ */
+export function loadWorkspace(root: string): string[] {
+  const f = join(root, WORKSPACE_FILE);
+  if (existsSync(f)) return parseWorkspace(readFileSync(f, 'utf8')).filter((d) => existsSync(join(root, d, DESIGN_DIR, 'manifest.json')));
+  return existsSync(join(root, DESIGN_DIR)) ? [''] : [];
 }

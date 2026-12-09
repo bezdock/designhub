@@ -2,7 +2,7 @@
 import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { z } from 'zod';
-import { buildDesign, checkPaths } from './build.js';
+import { buildDesign, checkPaths, migrateCode } from './build.js';
 import { extractValues, UI_FILE_RE } from './code-check.js';
 import { SCHEMAS } from './schema.js';
 import { formatViolation, hasErrors } from './violation.js';
@@ -11,6 +11,8 @@ const [cmd, ...args] = process.argv.slice(2);
 const USAGE = `designhub-format <command>
   build [root]             regenerate design/manifest.json and design/generated/
   check [root] [paths...]  validate design/ (and UI files when paths are given)
+  migrate [root] [--write] [paths...]
+                           rewrite deprecated tokens/components to their replacedBy (dry run without --write)
   extract [dirs...]        count hardcoded colors/sizes in UI code (bootstrap input)
   schemas <dir>            write JSON Schemas for editors`;
 
@@ -27,6 +29,15 @@ switch (cmd) {
     for (const v of vs) console.log(formatViolation(v));
     console.log(vs.length ? `${vs.filter((v) => v.severity === 'error').length} errors, ${vs.filter((v) => v.severity === 'warn').length} warnings` : 'ok');
     process.exitCode = hasErrors(vs) ? 1 : 0;
+    break;
+  }
+  case 'migrate': {
+    const write = args.includes('--write');
+    const rest = args.filter((a) => a !== '--write');
+    const r = migrateCode(resolve(rest[0] ?? '.'), rest.slice(1), write);
+    if (!r.migrations.length) { console.log('nothing deprecated with a replacement'); break; }
+    for (const e of r.edits) console.log(`${e.path}:${e.line} ${e.from} -> ${e.to}`);
+    console.log(`${r.edits.length} edits in ${r.files.length} files${write ? '' : ' (dry run, add --write)'}`);
     break;
   }
   case 'extract': {

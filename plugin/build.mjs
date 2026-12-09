@@ -8,6 +8,7 @@ const entries = {
   cli: '../packages/format/dist/cli.js',
   hook: 'src/hook.ts',
   ci: 'src/ci.ts',
+  setup: 'src/setup.ts',
 };
 await build({
   entryPoints: entries,

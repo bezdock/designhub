@@ -1,8 +1,9 @@
 // CI gate for a repo's design/ folder and the UI code a PR changes (spec 6.4).
 // Usage: node ci.mjs [--base <git ref>] [--root <dir>] [--comment]
 import { execFileSync } from 'node:child_process';
-import { resolve } from 'node:path';
-import { checkPaths, contrastMargins, findIgnores, generatedDrift, itemContent, loadDesign, parseDesign, readDesignFiles, type ReviewItem, reviewItems, UI_FILE_RE, type Violation } from '@designhub/format';
+import { readFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { blastRadius, checkPaths, contrastMargins, listUiFiles, loadWorkspace, usesRef, findIgnores, generatedDrift, itemContent, loadDesign, parseDesign, readDesignFiles, type ReviewItem, reviewItems, UI_FILE_RE, type Violation } from '@designhub/format';
 
 export const APPROVAL_TRAILER = (login: string) => `Reviewed in DesignHub by @${login}`;
 
@@ -105,20 +106,35 @@ export function pendingChanges(base: Record<string, string>, head: Record<string
   });
 }
 
+export type PendingItem = ReviewItem & { usedIn?: number; reaches?: number };
+
+/** Blast radius per pending item: UI files that use it (directly or through aliases) and tokens/components it reaches. */
+export function withUsage(root: string, items: ReviewItem[]): PendingItem[] {
+  if (!items.length) return [];
+  const design = loadDesign(root);
+  const texts = listUiFiles(root).map((p) => { try { return readFileSync(join(root, p), 'utf8'); } catch { return ''; } });
+  return items.map((it) => {
+    const b = blastRadius(design, it);
+    if (!b.codeRefs.length) return it;
+    return { ...it, usedIn: texts.filter((t) => usesRef(t, b.codeRefs)).length, reaches: b.dependents.length + b.components.length };
+  });
+}
+
 export const COMMENT_MARK = '<!-- designhub-pr-comment -->';
 
-export function commentBody(o: { repo: string; pr: number; reviewUrl: string; pending: ReviewItem[]; vs: Violation[]; ignores: AddedIgnore[] }): string {
+export function commentBody(o: { repo: string; pr: number; reviewUrl: string; pending: PendingItem[]; vs: Violation[]; ignores: AddedIgnore[] }): string {
   const link = `${o.reviewUrl.replace(/\/$/, '')}/?repo=${encodeURIComponent(o.repo)}&pr=${o.pr}`;
   const errors = o.vs.filter((v) => v.severity === 'error');
   const margins = o.vs.filter((v) => v.rule === 'contrast-margin');
-  const row = (i: ReviewItem) => `| ${i.kind} | \`${i.token ?? i.name}\` | ${i.status === 'draft' ? 'rejected, waiting for the agent' : 'to review'} |`;
+  const reach = (i: PendingItem) => (i.usedIn === undefined ? '' : `${i.usedIn} file${i.usedIn === 1 ? '' : 's'}${i.reaches ? `, ${i.reaches} linked token${i.reaches === 1 ? '' : 's'}/components` : ''}`);
+  const row = (i: PendingItem) => `| ${i.kind} | \`${i.token ?? i.name}\` | ${i.status === 'draft' ? 'rejected, waiting for the agent' : 'to review'} | ${reach(i)} |`;
   const lines = [
     COMMENT_MARK,
     '### DesignHub',
     o.pending.length ? `**${o.pending.length} design change${o.pending.length === 1 ? '' : 's'} waiting for review.** [Review in DesignHub](${link})` : `Nothing waiting for review. [Open in DesignHub](${link})`,
     '',
   ];
-  if (o.pending.length) lines.push('| Kind | Item | State |', '| --- | --- | --- |', ...o.pending.slice(0, 30).map(row), ...(o.pending.length > 30 ? [`| | and ${o.pending.length - 30} more | |`] : []), '');
+  if (o.pending.length) lines.push('| Kind | Item | State | Used in |', '| --- | --- | --- | --- |', ...o.pending.slice(0, 30).map(row), ...(o.pending.length > 30 ? [`| | and ${o.pending.length - 30} more | | |`] : []), '');
   if (errors.length) lines.push(`**${errors.length} blocking problem${errors.length === 1 ? '' : 's'}** (see the check's annotations).`, '');
   if (o.ignores.length) lines.push(`**Raw-value overrides added (${o.ignores.length})**`, ...o.ignores.slice(0, 20).map((i) => `- \`${i.path}:${i.line}\` ${i.reason ?? '(no reason)'}`), '');
   if (margins.length) lines.push('**Contrast close to the limit**', ...margins.slice(0, 10).map((v) => `- ${v.msg}`), '');
@@ -147,21 +163,33 @@ function annotate(v: Violation) {
 const argv = process.argv.slice(2);
 const arg = (n: string) => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : undefined; };
 if (process.argv[1] && /ci\.(mjs|ts|js)$/.test(process.argv[1])) {
-  const root = resolve(arg('--root') ?? '.');
-  const vs = runCi(root, arg('--base'));
+  const project = resolve(arg('--root') ?? '.');
+  const base = arg('--base');
+  let dirs: string[] = [''];
+  let bad: Violation | undefined;
+  try { dirs = loadWorkspace(project); } catch (e) { bad = { path: 'designhub.json', rule: 'workspace', severity: 'error', msg: (e as Error).message.split('\n')[0]! }; }
+  if (!dirs.length) dirs = [''];
+  // monorepo: every system in designhub.json is checked; paths are shown from the repo root
+  const at = (d: string, p: string) => (d ? `${d}/${p}` : p);
+  const vs: Violation[] = [...(bad ? [bad] : []), ...dirs.flatMap((d) => runCi(join(project, d), base).map((v) => ({ ...v, path: at(d, v.path) })))];
   const gh = !!process.env.GITHUB_ACTIONS;
   for (const v of vs) console.log(gh ? annotate(v) : `${v.path}${v.line ? `:${v.line}` : ''} ${v.rule}: ${v.msg}`);
   const errors = vs.filter((v) => v.severity === 'error').length;
   console.log(errors ? `designhub: ${errors} errors` : 'designhub: ok');
   process.exitCode = errors ? 1 : 0;
-  const base = arg('--base');
   const pr = Number(process.env.DESIGNHUB_PR);
   const repo = process.env.GITHUB_REPOSITORY;
   if (argv.includes('--comment') && base && pr && repo && process.env.GITHUB_TOKEN) {
-    const body = commentBody({
-      repo, pr, reviewUrl: process.env.DESIGNHUB_REVIEW_URL || 'https://designhub.bezdock.com',
-      pending: pendingChanges(filesAt(root, base), readDesignFiles(root)), vs: [...vs, ...contrastMargins(loadDesign(root))], ignores: addedIgnores(root, base),
-    });
+    const pending: PendingItem[] = [];
+    const extra: Violation[] = [];
+    for (const d of dirs) {
+      const root = join(project, d);
+      const items = withUsage(root, pendingChanges(filesAt(root, base), readDesignFiles(root)));
+      pending.push(...items.map((it) => (d ? { ...it, name: `${d}: ${it.name}`, ...(it.token ? { token: `${d}: ${it.token}` } : {}) } : it)));
+      try { extra.push(...contrastMargins(loadDesign(root))); } catch { /* reported above */ }
+    }
+    const ignores = dirs.flatMap((d) => addedIgnores(join(project, d), base).map((ig) => ({ ...ig, path: at(d, ig.path) })));
+    const body = commentBody({ repo, pr, reviewUrl: process.env.DESIGNHUB_REVIEW_URL || 'https://designhub.bezdock.com', pending, vs: [...vs, ...extra], ignores });
     try { console.log(`designhub: PR comment ${await upsertComment(repo, pr, body, process.env.GITHUB_TOKEN)}`); } catch (e) { console.log(`designhub: PR comment skipped (${(e as Error).message})`); }
   }
 }
