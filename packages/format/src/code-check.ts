@@ -7,6 +7,22 @@ import type { Violation } from './violation.js';
 
 export const UI_FILE_RE = /\.(css|scss|sass|less|tsx|jsx|vue|svelte|astro|html)$/;
 const IGNORE = 'designhub-ignore';
+/** `designhub-ignore[rule,rule]: reason` or `designhub-ignore-next-line: reason`. A reason is required. */
+const IGNORE_RE = /designhub-ignore(-next-line)?(?:\[([\w,-]+)\])?(?::\s*(\S[^*]*?))?\s*(?:\*\/\s*\}?|-->)?\s*$/;
+
+export interface Ignore { line: number; nextLine: boolean; rules?: string[]; reason?: string; text: string }
+
+/** Every designhub-ignore comment in a file, with its rules and reason. */
+export function findIgnores(text: string): Ignore[] {
+  const out: Ignore[] = [];
+  text.split('\n').forEach((l, i) => {
+    if (!l.includes(IGNORE)) return;
+    const m = IGNORE_RE.exec(l.slice(l.indexOf(IGNORE)));
+    const reason = m?.[3]?.trim();
+    out.push({ line: i + 1, nextLine: !!m?.[1], ...(m?.[2] ? { rules: m[2].split(',') } : {}), ...(reason && reason.length >= 3 ? { reason } : {}), text: l.trim() });
+  });
+  return out;
+}
 
 interface Scale { name: string; px: number }
 export interface CodeContext {
@@ -73,11 +89,21 @@ export function checkCode(path: string, text: string, ctx: CodeContext): Violati
   const out: Violation[] = [];
   const knownPrefixes = new Set([...ctx.byVar.keys()].map((v) => v.split('-').slice(0, 3).join('-')));
   const lines = text.split('\n');
+  const ignores = new Map<number, Ignore>();
+  for (const ig of findIgnores(text)) {
+    if (!ig.reason) {
+      out.push({ path, line: ig.line, rule: 'ignore-reason', severity: 'error', msg: 'designhub-ignore needs a reason', fix: 'designhub-ignore[rule]: why a raw value is needed here' });
+      continue;
+    }
+    ignores.set(ig.nextLine ? ig.line + 1 : ig.line, ig);
+  }
   lines.forEach((line, i) => {
-    if (line.includes(IGNORE) || (i > 0 && lines[i - 1]!.includes(`${IGNORE}-next-line`))) return;
     const at = { path, line: i + 1 };
-    const push = (rule: string, msg: string, fix?: string, severity: Violation['severity'] = 'error') =>
+    const ig = ignores.get(i + 1);
+    const push = (rule: string, msg: string, fix?: string, severity: Violation['severity'] = 'error') => {
+      if (ig && (!ig.rules || ig.rules.includes(rule))) return;
       out.push({ ...at, rule, severity, msg, ...(fix ? { fix } : {}) });
+    };
     // custom property definitions are the token build's job, not app code
     if (/^\s*--[a-z0-9-]+\s*:/.test(line)) return;
 

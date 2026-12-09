@@ -16,10 +16,19 @@ export const Meta = z
   .strict();
 export type Meta = z.infer<typeof Meta>;
 
-/** Contrast pair: [foreground token, background token, size?]. */
+/**
+ * Contrast pair: [foreground token, background token, size?], or an object that can name the opaque surface under a
+ * translucent background (`over`) or exempt the pair with a reason (WCAG exempts disabled controls, for example).
+ * Size `ui` is WCAG 1.4.11 non-text contrast (3:1) for borders, focus rings and icons.
+ */
 export const Pair = z.union([
   z.tuple([z.string(), z.string()]),
   z.tuple([z.string(), z.string(), z.enum(['body', 'large', 'ui'])]),
+  z.object({
+    fg: z.string(), bg: z.string(), size: z.enum(['body', 'large', 'ui']).optional(),
+    over: z.string().optional().describe('opaque surface under a translucent bg'),
+    exempt: z.string().min(3).optional().describe('why this pair is exempt, e.g. "disabled state"'),
+  }).strict(),
 ]);
 export type Pair = z.infer<typeof Pair>;
 
@@ -173,6 +182,8 @@ export const MANIFEST_MAX_BYTES = 1200;
 export const Manifest = z
   .object({
     v: z.literal(1),
+    /** generator version that wrote manifest.json and generated/ (see GENERATOR_VERSION) */
+    gen: z.number().int().optional(),
     name: z.string(),
     stack: z.string(),
     themes: z.array(z.string()),

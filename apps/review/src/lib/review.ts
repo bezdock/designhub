@@ -1,5 +1,5 @@
 // Turning a reviewer's queued decisions into one commit. Shared by the server (real repos) and demo mode.
-import { applyDecision, decisionChanges, parseDesign, type ReviewItem, reviewItems, validateDesign } from '@designhub/format/core';
+import { applyDecision, decisionChanges, GENERATOR_VERSION, parseDesign, type ReviewItem, reviewItems, validateDesign } from '@designhub/format/core';
 import type { Snapshot, Target } from './source';
 
 export interface DecisionInput { id: string; action: 'approve' | 'reject'; note?: string }
@@ -32,6 +32,11 @@ export function prepareReview(head: Snapshot, decisions: DecisionInput[], login:
   if (!Array.isArray(decisions) || !decisions.length) throw new ReviewError(400, 'no decisions to submit');
   if (decisions.length > MAX_DECISIONS) throw new ReviewError(400, `at most ${MAX_DECISIONS} decisions per review`);
   const design = parseDesign(head.files, { exists: (p) => head.paths.has(p) });
+  // the outputs we would write must match what this repo's pinned CI action expects
+  const gen = (design.manifestRaw as { gen?: unknown } | undefined)?.gen;
+  if (gen !== GENERATOR_VERSION) {
+    throw new ReviewError(409, `this repo's design/ was built by DesignHub generator ${gen === undefined ? '0' : `v${String(gen)}`}, the review app is v${GENERATOR_VERSION}. Update the plugin and check action to the current release and rebuild before reviewing`);
+  }
   const items = new Map(reviewItems(design).map((i) => [i.id, i]));
   const violations = validateDesign(design, { drift: false }).filter((v) => v.severity === 'error');
   const seen = new Set<string>();

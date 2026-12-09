@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+import { buildOutputs, contrastMargins, GENERATOR_VERSION, pairContrast, parseDesign, readDesignFiles } from '../src/index.js';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -5,6 +7,7 @@ import {
   buildManifest, checkPaths, checkSvg, contrast, designMd, find, flattenFile, formatValue, generatedDrift, loadDesign,
   MANIFEST_MAX_BYTES, manifestJson, parseContractKey, resolveToken, tokenSet, validateDesign,
 } from '../src/index.js';
+import { findIgnores } from '../src/index.js';
 import { FIXTURE, fixtureCopy, readJson, writeJson } from './helpers.js';
 
 const errors = (vs: { severity: string }[]) => vs.filter((v) => v.severity === 'error');
@@ -161,8 +164,20 @@ describe('code checks', () => {
   it('passes token-only code and honors designhub-ignore', () => {
     expect(checkPaths(FIXTURE, ['src/components/Button.tsx'])).toEqual([]);
     const root = fixtureCopy();
-    writeFileSync(join(root, 'src/x.css'), '.a { color: #fff; } /* designhub-ignore */\n.b { margin: 0; border: 1px solid var(--color-border-default); }\n');
+    writeFileSync(join(root, 'src/x.css'), '.a { color: #fff; } /* designhub-ignore: canvas API needs hex */\n.b { margin: 0; border: 1px solid var(--color-border-default); }\n');
     expect(checkPaths(root, ['src/x.css'])).toEqual([]);
+  });
+  it('designhub-ignore needs a reason, and [rules] narrow what it skips', () => {
+    const root = fixtureCopy();
+    writeFileSync(join(root, 'src/x.css'), [
+      '.a { color: #fff; } /* designhub-ignore */',
+      '.b { color: #fff; padding: 13px; } /* designhub-ignore[hardcoded-color]: chart lib wants hex */',
+      '/* designhub-ignore-next-line: third-party embed */',
+      '.c { color: #000; }',
+    ].join('\n'));
+    expect(checkPaths(root, ['src/x.css']).map((v) => `${v.line} ${v.rule}`)).toEqual(['1 ignore-reason', '1 hardcoded-color', '2 hardcoded-spacing']);
+    expect(findIgnores('x // designhub-ignore[a,b]: because reasons').at(0)).toMatchObject({ rules: ['a', 'b'], reason: 'because reasons' });
+    expect(findIgnores('{/* designhub-ignore: fixed viewport */}').at(0)?.reason).toBe('fixed viewport');
   });
 });
 
@@ -199,5 +214,45 @@ describe('manifest collapse', () => {
     const m = buildManifest(loadDesign(root));
     expect(m.components).toEqual({ approved: 1, draft: 31, in_review: 1 });
     expect(Buffer.byteLength(manifestJson(m))).toBeLessThan(MANIFEST_MAX_BYTES);
+  });
+});
+
+describe('generator version', () => {
+  it('outputs are pinned to GENERATOR_VERSION: bump it when this hash changes', () => {
+    const { files } = buildOutputs(parseDesign(readDesignFiles(FIXTURE)));
+    const h = createHash('sha256').update(JSON.stringify(Object.entries(files).sort())).digest('hex').slice(0, 16);
+    expect({ gen: GENERATOR_VERSION, h }).toEqual({ gen: 1, h: '3d18759847c5abef' });
+  });
+  it('a manifest from another generator version is an error with a fix', () => {
+    const files = readDesignFiles(FIXTURE);
+    const m = JSON.parse(files['design/manifest.json']!);
+    const vs = validateDesign(parseDesign({ ...files, 'design/manifest.json': JSON.stringify({ ...m, gen: 0 }) }, { exists: () => true }));
+    expect(vs.find((v) => v.rule === 'generator-version')?.msg).toContain('this DesignHub is v1');
+  });
+});
+
+describe('contrast pairs', () => {
+  const c = (l: number, alpha?: number) => ({ $type: 'color', $value: { colorSpace: 'oklch', components: [l, 0, 0], ...(alpha !== undefined ? { alpha } : {}) } });
+  const set = tokenSet(parseDesign({ 'design/tokens/color.tokens.json': JSON.stringify({ color: {
+    ink: c(0.2), paper: c(0.99), ghost: c(0.2, 0.3), scrim: c(0.2, 0.5), line: c(0.75),
+  } }) }, { exists: () => true }));
+  it('composites a translucent foreground over its surface before measuring', () => {
+    const solid = pairContrast(set, ['color.ink', 'color.paper'])!;
+    const ghost = pairContrast(set, ['color.ghost', 'color.paper'])!;
+    expect(solid.ok).toBe(true);
+    expect(ghost.lc).toBeLessThan(solid.lc / 2);
+    expect(ghost.ok).toBe(false);
+  });
+  it('needs the opaque surface under a translucent background', () => {
+    expect(() => pairContrast(set, ['color.paper', 'color.scrim'])).toThrow(/over/);
+    expect(pairContrast(set, { fg: 'color.paper', bg: 'color.scrim', over: 'color.paper' })!.bgHex).not.toBe(pairContrast(set, ['color.paper', 'color.ink'])!.bgHex);
+  });
+  it('exempts a pair with a reason, and checks non-text contrast at 3:1', () => {
+    expect(pairContrast(set, { fg: 'color.ghost', bg: 'color.paper', exempt: 'disabled state' })).toBeUndefined();
+    const border = pairContrast(set, ['color.line', 'color.paper', 'ui'])!;
+    expect(border.min).toEqual({ lc: 30, wcag: 3 });
+  });
+  it('lists passing pairs close to the minimum separately from errors', () => {
+    expect(contrastMargins(loadDesign(FIXTURE)).map((v) => v.msg)).toContain('color.focus on color.surface.default [dark]: Lc 30.2, within 5 of the 30 minimum');
   });
 });

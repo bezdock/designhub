@@ -5,15 +5,15 @@ import { tmpdir } from 'node:os';
 import { join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  buildManifest, checkCode, checkComponentUsage, checkPaths, codeContext, formatViolation, hasErrors, loadDesign, manifestJson,
-  reviewItems, UI_FILE_RE, type Violation,
+  buildManifest, checkCode, checkComponentUsage, checkPaths, codeContext, designRev, formatViolation, hasErrors, loadDesign, manifestJson,
+  recordedRev, recordRev, reviewItems, UI_FILE_RE, type Violation,
 } from '@designhub/format';
 
 interface HookInput {
   session_id?: string;
   cwd?: string;
   tool_name?: string;
-  tool_input?: { file_path?: string; content?: string; new_string?: string; edits?: { new_string?: string }[] };
+  tool_input?: { file_path?: string; content?: string; new_string?: string; edits?: { new_string?: string }[]; command?: string };
   stop_hook_active?: boolean;
 }
 
@@ -38,6 +38,7 @@ export function sessionStart(i: HookInput): unknown {
   }
   const design = loadDesign(root);
   const m = buildManifest(design);
+  recordRev(root, designRev(design));
   const rejected = reviewItems(design)
     .filter((it) => it.status === 'draft' && it.note)
     .slice(0, 5)
@@ -147,7 +148,58 @@ export function stop(i: HookInput): unknown {
   return { decision: 'block', reason: `Fix these design violations before finishing (round ${rounds + 1}/${MAX_STOP_ROUNDS}):\n${list(errors)}` };
 }
 
-const HANDLERS: Record<string, (i: HookInput) => unknown> = { 'session-start': sessionStart, 'pre-edit': preEdit, 'post-edit': postEdit, stop };
+/* ---------- shell commands ---------- */
+
+const DESIGN_PATH = /(?:^|[\s'"=:(/])(?:\.\/)?design\//;
+/** Commands that only read. A shell command touching design/ must be made of these (git: only these subcommands). */
+const READ_ONLY = new Set(['cat', 'head', 'tail', 'less', 'more', 'ls', 'tree', 'grep', 'egrep', 'rg', 'wc', 'diff', 'jq', 'stat', 'file', 'du', 'echo', 'printf', 'sort', 'uniq', 'cut', 'awk', 'true', 'cd', 'pwd', 'test', '[']);
+const GIT_OK = new Set(['add', 'commit', 'diff', 'log', 'status', 'show', 'blame', 'push', 'fetch', 'ls-files', 'ls-tree', 'rev-parse', 'grep', 'branch']);
+/** git subcommands that move the whole tree; design/ changing after them is expected. */
+const GIT_MOVES = new Set(['checkout', 'switch', 'pull', 'merge', 'rebase', 'reset', 'stash', 'cherry-pick', 'revert', 'am', 'worktree']);
+
+const segments = (cmd: string) => cmd.split(/&&|\|\||;|\||\n/).map((x) => x.trim().replace(/^(?:sudo|env\s+\S+=\S+|\S+=\S+)\s+/, '')).filter(Boolean);
+
+/** Why a shell command may change design/ outside design_propose, or undefined when it only reads. */
+export function shellWritesDesign(cmd: string): string | undefined {
+  if (!DESIGN_PATH.test(cmd)) return undefined;
+  if (/>{1,2}\s*['"]?(?:\.\/)?design\//.test(cmd) || /\btee\b[^|;&]*design\//.test(cmd)) return 'redirects output into design/';
+  for (const seg of segments(cmd)) {
+    if (!DESIGN_PATH.test(seg)) continue;
+    const [bin = '', sub = ''] = seg.split(/\s+/);
+    const name = bin.split('/').pop()!;
+    if (name === 'git') { if (!GIT_OK.has(sub)) return `runs git ${sub} on design/`; continue; }
+    if (name === 'find' && !/-delete|-exec|-ok/.test(seg)) continue;
+    if (name === 'sed' && !/\s-i|--in-place/.test(seg)) continue;
+    if ((name === 'node' || name === 'npx') && /cli\.m?js\s+(check|extract)\b|designhub-format\s+check/.test(seg)) continue;
+    if (!READ_ONLY.has(name)) return `runs ${name} on design/`;
+  }
+  return undefined;
+}
+
+export function preBash(i: HookInput): unknown {
+  const root = rootOf(i);
+  const cmd = i.tool_input?.command;
+  if (!cmd || !hasDesign(root)) return undefined;
+  const why = shellWritesDesign(cmd);
+  if (!why) return undefined;
+  return { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: `This command ${why}. design/ changes go through design_propose, which validates them and keeps review status. Reading design/ from the shell is fine.` } };
+}
+
+/** After any shell command: if design/ changed and DesignHub did not make the change, stop and say so. */
+export function postBash(i: HookInput): unknown {
+  const root = rootOf(i);
+  const cmd = i.tool_input?.command ?? '';
+  if (!hasDesign(root)) return undefined;
+  const rev = designRev(loadDesign(root));
+  const known = recordedRev(root);
+  const moved = segments(cmd).some((seg) => { const [b = '', sub = ''] = seg.split(/\s+/); return b.split('/').pop() === 'git' && GIT_MOVES.has(sub); });
+  if (!known || moved) { recordRev(root, rev); return undefined; }
+  if (rev === known) return undefined;
+  recordRev(root, rev);
+  return { decision: 'block', reason: 'design/ changed outside design_propose (by this shell command). Undo it with `git checkout -- design/` and make the change with design_propose, so it is validated and goes to review.' };
+}
+
+const HANDLERS: Record<string, (i: HookInput) => unknown> = { 'session-start': sessionStart, 'pre-edit': preEdit, 'post-edit': postEdit, 'pre-bash': preBash, 'post-bash': postBash, stop };
 
 export async function main(argv = process.argv.slice(2)) {
   const handler = HANDLERS[argv[0] ?? ''];

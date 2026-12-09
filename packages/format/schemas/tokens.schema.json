@@ -82,6 +82,39 @@
                     "items": false,
                     "minItems": 3,
                     "maxItems": 3
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "fg": {
+                        "type": "string"
+                      },
+                      "bg": {
+                        "type": "string"
+                      },
+                      "size": {
+                        "type": "string",
+                        "enum": [
+                          "body",
+                          "large",
+                          "ui"
+                        ]
+                      },
+                      "over": {
+                        "description": "opaque surface under a translucent bg",
+                        "type": "string"
+                      },
+                      "exempt": {
+                        "description": "why this pair is exempt, e.g. \"disabled state\"",
+                        "type": "string",
+                        "minLength": 3
+                      }
+                    },
+                    "required": [
+                      "fg",
+                      "bg"
+                    ],
+                    "additionalProperties": false
                   }
                 ]
               }

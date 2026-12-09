@@ -1,5 +1,5 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react';
-import { contrast, parseDesign, type ReviewItem, reviewItems, THRESHOLDS } from '@designhub/format/core';
+import { pairContrast, pairParts, parseDesign, type ReviewItem, reviewItems } from '@designhub/format/core';
 import { fixtureFiles, demoHead } from '../lib/demo';
 import { type Design, hex, resolveCss, themeSets } from '../lib/model';
 import { ItemRow } from '../ui/ItemRow';
@@ -49,22 +49,20 @@ function ContrastViz() {
   const { design } = demo();
   const pairs = design.tokenFiles.find((f) => f.path === 'design/tokens/color.tokens.json')?.meta?.pairs ?? [];
   const i = useStep(Math.max(1, pairs.length), 2400);
-  const [fg, bg, size = 'body'] = pairs[i] ?? [];
-  if (!fg || !bg) return null;
+  const pair = pairs[i];
+  if (!pair) return null;
+  const { fg, bg, size } = pairParts(pair);
   return (
     <div className="grid w-[min(22rem,90%)] gap-2">
       <div className="font-mono text-code text-ink-muted">{fg.replace('color.', '')} / {bg.replace('color.', '')} <span className="opacity-70">({size})</span></div>
       {themeSets(design).map(({ theme, set }) => {
-        const a = resolveCss(set, fg);
-        const b = resolveCss(set, bg);
-        if (a?.type !== 'color' || b?.type !== 'color') return null;
-        const c = contrast(hex(a.value), hex(b.value));
-        const min = THRESHOLDS[size as keyof typeof THRESHOLDS];
-        const ok = c.lc >= min.lc && c.wcag >= min.wcag;
+        let c;
+        try { c = pairContrast(set, pair); } catch { return null; }
+        if (!c) return null;
         return (
-          <div key={theme} className="flex items-center justify-between gap-3 rounded-control border border-line px-3 py-2 shadow-sm" style={{ background: b.css, color: a.css }}>
+          <div key={theme} className="flex items-center justify-between gap-3 rounded-control border border-line px-3 py-2 shadow-sm" style={{ background: c.bgHex, color: c.fgHex }}>
             <span className="text-body-sm">{theme} sample</span>
-            <span className="font-mono text-code">{ok ? '' : '✕ '}Lc {c.lc} · {c.wcag}:1</span>
+            <span className="font-mono text-code">{c.ok ? '' : '✕ '}Lc {c.lc} · {c.wcag}:1</span>
           </div>
         );
       })}

@@ -3,6 +3,12 @@ import type { Manifest, Status } from './schema.js';
 import { flattenFile } from './tokens.js';
 
 export const COMPONENTS_COLLAPSE_AT = 25;
+/**
+ * Version of everything DesignHub writes for a repo: manifest.json and generated/. Bump it whenever their output
+ * changes for the same input (a golden test enforces this). The review app refuses to write into a repo whose
+ * manifest names another version, so a hosted app and a pinned CI action never disagree about outputs.
+ */
+export const GENERATOR_VERSION = 1;
 
 /** cyrb53-style 64-bit string hash, pure JS so Node and the browser agree. */
 export function hashString(str: string, n = 7): string {
@@ -67,6 +73,7 @@ export function buildManifest(design: Design, rev = designRev(design)): Manifest
   const rejected = its.filter((i) => i.meta.status === 'draft' && i.meta.note).length;
   const m: Manifest = {
     v: 1,
+    gen: GENERATOR_VERSION,
     name: typeof raw.name === 'string' ? raw.name : design.root.split(/[\\/]/).filter(Boolean).pop() ?? 'design',
     stack: typeof raw.stack === 'string' ? raw.stack : 'unknown',
     themes: design.themes,
@@ -83,4 +90,4 @@ export function buildManifest(design: Design, rev = designRev(design)): Manifest
 
 /** Stable compact serialization (key order fixed by buildManifest). */
 export const manifestJson = (m: Manifest) =>
-  JSON.stringify({ v: m.v, name: m.name, stack: m.stack, themes: m.themes, tokens: m.tokens, components: m.components, icons: m.icons, flows: m.flows, pending: m.pending, ...(m.rejected ? { rejected: m.rejected } : {}), rev: m.rev });
+  JSON.stringify({ v: m.v, ...(m.gen !== undefined ? { gen: m.gen } : {}), name: m.name, stack: m.stack, themes: m.themes, tokens: m.tokens, components: m.components, icons: m.icons, flows: m.flows, pending: m.pending, ...(m.rejected ? { rejected: m.rejected } : {}), rev: m.rev });
