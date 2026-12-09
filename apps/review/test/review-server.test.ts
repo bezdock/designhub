@@ -101,3 +101,35 @@ describe('approval check', () => {
     expect(res.status).toBe(403);
   });
 });
+
+describe('review in a monorepo', () => {
+  it('reads, commits and attests inside the system folder named in designhub.json', async () => {
+    const mono = new FakeGitHub();
+    const design = readDesignFiles(ROOT);
+    const files: Record<string, string> = { 'designhub.json': JSON.stringify({ systems: ['apps/web', 'apps/admin'] }) };
+    for (const d of ['apps/web', 'apps/admin']) for (const [p, v] of Object.entries(design)) files[`${d}/${p}`] = v;
+    mono.branches.main = mono.commit(files, [], 'init');
+    mono.branches['agent/badge'] = mono.branches.main;
+    mono.push('agent/badge', { [`apps/admin/${BADGE}`]: badge('in_review') }, 'propose badge');
+    mono.prs[7] = { head: 'agent/badge', base: 'main', title: 'Add badge' };
+    vi.restoreAllMocks();
+    vi.spyOn(globalThis, 'fetch').mockImplementation(mono.fetch);
+    const target = { ...pr, repo: { ...repo, dir: 'apps/admin' } };
+    const before = mono.head('agent/badge');
+    // the web system has no such item
+    const wrong = await submit(post('/api/review/submit', { target: { ...pr, repo: { ...repo, dir: 'apps/web' } }, expectedSha: before, decisions: [{ id: BADGE, action: 'approve' }] }), env);
+    expect(wrong.status).toBeGreaterThanOrEqual(400);
+    const outside = await submit(post('/api/review/submit', { target: { ...pr, repo: { ...repo, dir: 'apps/other' } }, expectedSha: before, decisions: [{ id: BADGE, action: 'approve' }] }), env);
+    expect(outside.status).toBe(400);
+    const res = await submit(post('/api/review/submit', { target, expectedSha: before, decisions: [{ id: BADGE, action: 'approve' }] }), env);
+    const out = (await res.json()) as { sha: string; check: string };
+    expect(res.status, JSON.stringify(out)).toBe(200);
+    expect(JSON.parse(mono.filesAt(out.sha)[`apps/admin/${BADGE}`]!).$extensions.designhub).toMatchObject({ status: 'approved' });
+    expect(mono.filesAt(out.sha)[BADGE]).toBeUndefined();
+    expect(out.check).toBe('success');
+    expect(mono.runs.at(-1)!.output.text).toContain(`apps/admin/${BADGE}`);
+    // a forged approval in the other system fails the check
+    mono.push('agent/badge', { [`apps/web/${BADGE}`]: badge('approved', 'akhiakl') }, 'sneak');
+    expect(await (await recheck(post('/api/review/check', { repo, number: 7 }), env)).json()).toEqual({ check: 'failure' });
+  });
+});

@@ -1,6 +1,6 @@
 import {
   buildManifest, type Contract, type Design, find, formatValue, formatViolation, globToRe, iconBody, iconJsx,
-  manifestJson, propose, type ProposeInput, resolveToken, type Token, tokenSet, type Violation, checkPaths,
+  manifestJson, propose, type ProposeInput, resolveToken, type Token, tokenSet, type Violation, checkPaths, migrateCode,
 } from '@designhub/format';
 
 /** Tool results are plain compact text. Every one starts with `rev <hash>`. */
@@ -147,4 +147,13 @@ export function check(root: string, design: Design, a: { paths?: string[] }): Ou
   const vs = checkPaths(root, a.paths);
   const scope = a.paths?.length ? `${a.paths.length} path${a.paths.length > 1 ? 's' : ''}` : 'design/';
   return { text: `${head(design, `check ${scope}`)}\n${violationsText(vs)}` };
+}
+
+export function migrateTool(root: string, a: { paths?: string[]; write?: boolean }): Out {
+  const res = migrateCode(root, a.paths, !!a.write);
+  if (!res.migrations.length) return { text: 'nothing deprecated with a replacement' };
+  const lines = res.edits.slice(0, 40).map((e) => `${e.path}:${e.line} ${e.from} -> ${e.to}`);
+  if (res.edits.length > 40) lines.push(`…and ${res.edits.length - 40} more`);
+  const tail = a.write ? `rewrote ${res.files.length} files; run design_check on them` : `dry run: ${res.edits.length} edits in ${res.files.length} files; call again with write: true`;
+  return { text: [...lines, tail].join('\n') };
 }

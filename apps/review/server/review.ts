@@ -1,6 +1,6 @@
 // POST /api/review/submit: commit a batch of review decisions as the signed-in user, then attest the approvals
 // in a check run as the GitHub App. POST /api/review/check: re-evaluate a PR (after an agent pushed).
-import { type Attestations, itemHash } from '@designhub/format/core';
+import { attestKey, type Attestations, itemHash } from '@designhub/format/core';
 import { API, GitHubError, GitHubSource } from '../src/lib/github';
 import { type DecisionInput, prepareReview, ReviewError } from '../src/lib/review';
 import type { RepoRef, Target } from '../src/lib/source';
@@ -13,9 +13,11 @@ const NAME = /^[\w.-]{1,100}$/;
 
 interface SubmitBody { target?: Partial<Target> & { repo?: Partial<RepoRef> }; expectedSha?: string; decisions?: DecisionInput[] }
 
+const DIR = /^[\w.@-]+(?:\/[\w.@-]+)*$/;
 function parseRepo(r: Partial<RepoRef> | undefined): RepoRef {
   if (!r || !NAME.test(String(r.owner)) || !NAME.test(String(r.repo))) throw new ReviewError(400, 'bad repo');
-  return { owner: r.owner!, repo: r.repo!, defaultBranch: String(r.defaultBranch ?? '') };
+  if (r.dir !== undefined && r.dir !== '' && (!DIR.test(String(r.dir)) || String(r.dir).split('/').some((s) => s === '.' || s === '..'))) throw new ReviewError(400, 'bad system folder');
+  return { owner: r.owner!, repo: r.repo!, defaultBranch: String(r.defaultBranch ?? ''), ...(r.dir ? { dir: r.dir } : {}) };
 }
 
 async function guard(request: Request, env: ReviewEnv) {
@@ -57,6 +59,7 @@ export async function submit(request: Request, env: ReviewEnv): Promise<Response
 
     const current = await user.resolve(repo, target.ref);
     if (current !== expected) throw new ReviewError(409, 'the branch changed since you opened it; reload to see the new commits');
+    if (repo.dir && !(await user.systems(repo, expected)).includes(repo.dir)) throw new ReviewError(400, `${repo.dir} is not listed in designhub.json`);
     const head = await user.snapshot(repo, expected);
     const prepared = prepareReview(head, body.decisions ?? [], session.l, new Date().toISOString().slice(0, 10));
     let res;
@@ -67,7 +70,7 @@ export async function submit(request: Request, env: ReviewEnv): Promise<Response
       throw e;
     }
     const fresh: Attestations = {};
-    for (const it of prepared.approved) fresh[it.id] = await itemHash(prepared.files, it);
+    for (const it of prepared.approved) fresh[attestKey(repo.dir ?? '', it.id)] = await itemHash(prepared.files, it);
     const prNumber = res.target?.number ?? target.number!;
     let check: string;
     try {

@@ -2,7 +2,13 @@ import type { DecisionInput, SubmitResult } from './review';
 
 /** Where design files come from and where decisions are committed. GitHub in production, in-memory in demo mode. */
 
-export interface RepoRef { owner: string; repo: string; defaultBranch: string }
+export interface RepoRef {
+  owner: string;
+  repo: string;
+  defaultBranch: string;
+  /** monorepo: the folder (from designhub.json) whose design/ this is; absent for a repo-root design/ */
+  dir?: string;
+}
 
 export interface Target {
   repo: RepoRef;
@@ -48,4 +54,4 @@ export interface Source {
 }
 
 export const targetKey = (t: Pick<Target, 'kind' | 'ref' | 'number'>) => (t.kind === 'pr' ? `pr-${t.number}` : `branch-${t.ref}`);
-export const repoKey = (r: Pick<RepoRef, 'owner' | 'repo'>) => `${r.owner}/${r.repo}`;
+export const repoKey = (r: Pick<RepoRef, 'owner' | 'repo' | 'dir'>) => `${r.owner}/${r.repo}${r.dir ? `/${r.dir}` : ''}`;

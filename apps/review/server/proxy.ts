@@ -8,7 +8,7 @@ const ALLOWED = [
   /^user\/installations$/,
   /^user\/installations\/\d+\/repositories$/,
   /^user\/repos$/,
-  /^repos\/[\w.-]+\/[\w.-]+\/(contents\/design\/manifest\.json|pulls|pulls\/\d+\/files|git\/trees\/[^/]+|git\/blobs\/[0-9a-f]{40}|git\/ref\/heads\/.+|commits\/[0-9a-f]{40}\/check-runs)$/,
+  /^repos\/[\w.-]+\/[\w.-]+\/(contents\/design\/manifest\.json|contents\/designhub\.json|pulls|pulls\/\d+\/files|git\/trees\/[^/]+|git\/blobs\/[0-9a-f]{40}|git\/ref\/heads\/.+|commits\/[0-9a-f]{40}\/check-runs)$/,
 ];
 const PASS = ['content-type', 'etag', 'last-modified', 'link', 'x-ratelimit-remaining', 'x-ratelimit-reset'];
 

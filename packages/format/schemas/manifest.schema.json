@@ -17,6 +17,9 @@
     "stack": {
       "type": "string"
     },
+    "preview": {
+      "type": "string"
+    },
     "themes": {
       "type": "array",
       "items": {

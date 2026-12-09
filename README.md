@@ -11,7 +11,7 @@ Everything lives in each project's own repo under `design/` (tokens, component c
 | Piece | Where | What it does |
 |---|---|---|
 | Format | `packages/format` | Zod schemas, validator (aliases, themes, APCA + WCAG contrast, contract rules, SVG rules, status rules), manifest, `DESIGN.md` + CSS + Tailwind v4 + TS generation, code checks |
-| MCP server | `packages/mcp` | 8 tools, compact text, every reply starts with `rev`. Orient costs ~100 tokens |
+| MCP server | `packages/mcp` | 9 tools (incl. `design_migrate`), compact text, every reply starts with `rev`. Orient costs ~100 tokens |
 | Review app | `apps/review` | Inbox of `in_review` items across repos, previews in light and dark, PR diff. Approve / Reject queue up; Submit review writes one commit on the PR branch and posts the `DesignHub review` check |
 | Plugin | `plugin/` | MCP server + hooks + skills for Claude Code, bundled (no npm install) |
 | CI | `check/` | GitHub Action: validation, drift, approvals only through the review app |
@@ -50,6 +50,39 @@ What the plugin enforces while Claude works:
 - Escapes need a reason: `designhub-ignore[hardcoded-color]: brand partner logo` on the line or the line above. A bare `designhub-ignore` is an error, and CI lists every ignore a PR adds.
 - `manifest.json` carries `gen`, the generator version. Tools refuse a `design/` written by a newer generator instead of misreading it; update the plugin.
 - Contrast pairs can be `{ "fg", "bg", "size", "over", "exempt" }`: `size: "ui"` checks non-text 3:1, translucent colors are composited over `over`, `exempt` (with a reason) skips decorative pairs, and pairs within 5% of the minimum are warned about.
+
+### Monorepos
+
+Put a `designhub.json` at the repo root that lists the folders with their own `design/`:
+
+```json
+{ "systems": ["apps/web", "apps/admin"] }
+```
+
+MCP tools then take an optional `system` (default: the first), hooks check each file against the system of its folder, CI checks every system, and the review app lists each system as its own entry. One "DesignHub review" check covers them all.
+
+### Preview deployments
+
+Set a preview URL template in the manifest with `design_propose` (kind `manifest`, `{ "preview": "https://pr-{pr}.myapp.pages.dev/{path}" }`). Placeholders: `{pr}`, `{branch}` (slugged), `{sha}`, `{path}`. A component contract with `"preview": "/design/button"` then shows that page from the PR's preview deployment inside the review app.
+
+### Blast radius and migrations
+
+The review app shows, for a token change, the tokens that alias it in any theme and the components bound to it. The PR comment adds how many UI files use each pending item. When an item is deprecated with `replacedBy`, `design_migrate` (or `node plugin/dist/cli.mjs migrate . --write`) rewrites CSS vars, component names and import paths to the replacement. It is a dry run without `write`.
+
+### Cursor, Codex CLI and Gemini CLI
+
+```sh
+git clone --depth 1 --branch v1 https://github.com/bezdock/designhub ~/.designhub
+node ~/.designhub/plugin/dist/setup.mjs codex    # or cursor, gemini
+```
+
+| Agent | MCP server | Rules | Guard hooks |
+| --- | --- | --- | --- |
+| Codex CLI | `.codex/config.toml` | `AGENTS.md` | `.codex/hooks.json`: session start, edits (apply_patch), shell, stop. Trust them with `/hooks`. |
+| Gemini CLI | `.gemini/settings.json` | `GEMINI.md` | `.gemini/settings.json`: session start, edits, shell |
+| Cursor | `.cursor/mcp.json` | `.cursor/rules/designhub.mdc` | none; the CI check enforces the same rules |
+
+The config holds absolute paths to your clone, so each developer runs `setup.mjs` once. Add the generated files to `.gitignore` if you prefer.
 
 ## Deploy the review app (Cloudflare Pages)
 

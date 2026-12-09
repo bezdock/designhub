@@ -146,6 +146,7 @@ export const Contract = z
       .optional(),
     rules: z.array(z.string().max(120)).optional(),
     impl: z.string().optional(),
+    preview: z.string().regex(/^\/[^\s"<>]*$/).max(200).optional().describe('path on the preview deployment that renders this component, e.g. /design/button'),
     $extensions: Ext(Meta),
   })
   .strict();
@@ -186,6 +187,8 @@ export const Manifest = z
     gen: z.number().int().optional(),
     name: z.string(),
     stack: z.string(),
+    /** preview deployment URL template; placeholders {pr} {branch} {sha} {path} */
+    preview: z.string().optional(),
     themes: z.array(z.string()),
     tokens: z.record(z.string(), z.union([z.number(), z.string()])),
     components: z.record(z.string(), z.union([z.enum(STATUSES), z.number()])),

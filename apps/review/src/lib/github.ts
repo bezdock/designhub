@@ -1,5 +1,6 @@
 import type { DecisionInput, SubmitResult } from './review';
-import type { CommitResult, RepoRef, Snapshot, Source, Target } from './source';
+import { fromSystem, parseWorkspace, WORKSPACE_FILE } from '@designhub/format/core';
+import { type CommitResult, type RepoRef, repoKey, type Snapshot, type Source, type Target } from './source';
 
 export const API = 'https://api.github.com';
 /** In the browser, reads go through the edge proxy, which adds the user's token from the session cookie. */
@@ -75,27 +76,41 @@ export class GitHubSource implements Source {
     if (!all.length) all = await this.req<Repo[]>('/user/repos?per_page=100&sort=pushed');
     const live = all.filter((r) => !r.archived);
     const checks = await Promise.all(
-      live.map(async (r) => {
+      live.map(async (r): Promise<RepoRef[]> => {
+        const ref: RepoRef = { owner: r.owner.login, repo: r.name, defaultBranch: r.default_branch };
+        const dirs = await this.systems(ref, r.default_branch);
+        if (dirs.length > 1 || dirs[0]) return dirs.map((dir) => ({ ...ref, ...(dir ? { dir } : {}) }));
         try {
           await this.req(`/repos/${r.owner.login}/${r.name}/contents/design/manifest.json?ref=${encodeURIComponent(r.default_branch)}`);
-          return { owner: r.owner.login, repo: r.name, defaultBranch: r.default_branch };
+          return [ref];
         } catch {
-          return undefined;
+          return [];
         }
       }),
     );
-    return checks.filter((x): x is RepoRef => !!x).sort((a, b) => `${a.owner}/${a.repo}`.localeCompare(`${b.owner}/${b.repo}`));
+    return checks.flat().sort((a, b) => repoKey(a).localeCompare(repoKey(b)));
+  }
+
+  /** Design system folders at a ref: designhub.json's list in a monorepo, else [''] (the repo root). */
+  async systems(repo: Pick<RepoRef, 'owner' | 'repo'>, ref: string): Promise<string[]> {
+    try {
+      const f = await this.req<{ content: string; encoding: string }>(`/repos/${repo.owner}/${repo.repo}/contents/${WORKSPACE_FILE}?ref=${encodeURIComponent(ref)}`);
+      return parseWorkspace(f.encoding === 'base64' ? decodeBase64(f.content) : f.content);
+    } catch {
+      return [''];
+    }
   }
 
   /** Open PRs that touch design/, plus the default branch. */
   async targets(repo: RepoRef): Promise<Target[]> {
     type PR = { number: number; title: string; html_url: string; updated_at: string; head: { ref: string; sha: string; repo: { full_name: string } | null }; base: { ref: string } };
     const prs = await this.req<PR[]>(`/repos/${repo.owner}/${repo.repo}/pulls?state=open&per_page=50&sort=updated&direction=desc`);
+    const prefix = repo.dir ? `${repo.dir}/` : '';
     const out: Target[] = [];
     await Promise.all(
       prs.map(async (pr) => {
         const files = await this.req<{ filename: string }[]>(`/repos/${repo.owner}/${repo.repo}/pulls/${pr.number}/files?per_page=100`);
-        if (!files.some((f) => f.filename.startsWith('design/'))) return;
+        if (!files.some((f) => f.filename.startsWith(`${prefix}design/`))) return;
         out.push({
           repo, kind: 'pr', ref: pr.head.ref, number: pr.number, title: pr.title, baseRef: pr.base.ref,
           writable: pr.head.repo?.full_name === `${repo.owner}/${repo.repo}`, url: pr.html_url, updatedAt: pr.updated_at, headSha: pr.head.sha,
@@ -119,8 +134,11 @@ export class GitHubSource implements Source {
     const tree = await this.req<{ tree: { path: string; type: string; sha: string }[]; truncated: boolean }>(
       `/repos/${repo.owner}/${repo.repo}/git/trees/${sha}?recursive=1`,
     );
-    const paths = new Set(tree.tree.map((t) => t.path));
-    const blobs = tree.tree.filter((t) => t.type === 'blob' && t.path.startsWith('design/'));
+    // monorepo: read the system's folder as if it were the repo root
+    const prefix = repo.dir ? `${repo.dir}/` : '';
+    const inDir = tree.tree.filter((t) => t.path.startsWith(prefix)).map((t) => ({ ...t, path: t.path.slice(prefix.length) }));
+    const paths = new Set(inDir.map((t) => t.path));
+    const blobs = inDir.filter((t) => t.type === 'blob' && t.path.startsWith('design/'));
     const files: Record<string, string> = {};
     await Promise.all(
       blobs.map(async (b) => {
@@ -181,7 +199,7 @@ export class GitHubSource implements Source {
       method: 'POST',
       body: JSON.stringify({
         base_tree: parent.tree.sha,
-        tree: Object.entries(changes).map(([path, content]) => ({ path, mode: '100644', type: 'blob', content })),
+        tree: Object.entries(changes).map(([path, content]) => ({ path: fromSystem(target.repo.dir ?? '', path), mode: '100644', type: 'blob', content })),
       }),
     });
     const commit = await this.req<{ sha: string }>(`${base}/git/commits`, {

@@ -3,6 +3,7 @@
 // create check runs under the app's identity, so they cannot forge approval, even with the developer's git credentials.
 import { parseDesign } from './load.js';
 import { type ReviewItem, reviewItems } from './review.js';
+import { fromSystem, systemFiles } from './workspace.js';
 
 export type Attestations = Record<string, string>;
 export const CHECK_NAME = 'DesignHub review';
@@ -81,6 +82,31 @@ export async function evaluateApproval(base: Files, head: Files, attest: Attesta
     else out.unattested.push(it);
   }
   for (const [id, it] of before) if (!ids.has(id) && live(it.status) && !it.token) out.removed.push(it);
+  out.conclusion = out.unattested.length ? 'failure' : out.pending.length ? 'action_required' : 'success';
+  return out;
+}
+
+/** Attestation key for an item: its id, prefixed with the system folder in a monorepo. */
+export const attestKey = (dir: string, id: string) => (dir ? `${dir}/${id}` : id);
+
+/**
+ * evaluateApproval over every design system in a repo (designhub.json). Items come back with repo-relative paths;
+ * attestations are keyed with attestKey.
+ */
+export async function evaluateSystems(dirs: string[], base: Files, head: Files, attest: Attestations): Promise<ApprovalResult> {
+  const out: ApprovalResult = { conclusion: 'success', pending: [], unattested: [], approved: [], removed: [], attest: {} };
+  for (const dir of dirs.length ? dirs : ['']) {
+    const sub = (f: Files) => systemFiles(f, dir);
+    const own: Attestations = {};
+    for (const [k, v] of Object.entries(attest)) if (!dir || k.startsWith(`${dir}/`)) own[dir ? k.slice(dir.length + 1) : k] = v;
+    const r = await evaluateApproval(sub(base), sub(head), own);
+    const fix = (i: ReviewItem): ReviewItem => (dir ? { ...i, id: attestKey(dir, i.id), path: fromSystem(dir, i.path) } : i);
+    out.pending.push(...r.pending.map(fix));
+    out.unattested.push(...r.unattested.map(fix));
+    out.approved.push(...r.approved.map(fix));
+    out.removed.push(...r.removed.map(fix));
+    for (const [k, v] of Object.entries(r.attest)) out.attest[attestKey(dir, k)] = v;
+  }
   out.conclusion = out.unattested.length ? 'failure' : out.pending.length ? 'action_required' : 'success';
   return out;
 }
