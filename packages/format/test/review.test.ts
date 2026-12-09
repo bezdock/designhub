@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyDecision, buildManifest, decisionChanges, parseDesign, readDesignFiles, reviewItems, validateDesign } from '../src/index.js';
+import { applyDecision, buildManifest, checkOutput, decisionChanges, evaluateApproval, itemHash, parseAttestations, parseDesign, readDesignFiles, reviewItems, validateDesign } from '../src/index.js';
 import { FIXTURE } from './helpers.js';
 
 const files = readDesignFiles(FIXTURE);
@@ -50,5 +50,24 @@ describe('review decisions', () => {
     expect(JSON.parse(rej['design/tokens/color.tokens.json']!).$extensions.designhub.pairs).toHaveLength(6);
     expect(() => applyDecision(files, find('design/icons/search.svg'), { action: 'approve' }, 'agent', 'x')).toThrow();
     expect(() => applyDecision(files, find('design/icons/search.svg'), { action: 'reject', note: ' ' }, 'akhiakl', 'x')).toThrow();
+  });
+});
+
+describe('approval attestations', () => {
+  const INPUT = 'design/components/input.contract.json';
+  it('an attested approval passes; agent-written or edited approvals fail', async () => {
+    const approved = applyDecision(files, find(INPUT), { action: 'approve' }, 'akhiakl', '2026-12-09');
+    const h = await itemHash(approved, find(INPUT));
+    expect((await evaluateApproval(files, approved, { [INPUT]: h })).conclusion).toBe('success');
+    expect((await evaluateApproval(files, approved, {})).unattested.map((i) => i.id)).toEqual([INPUT]);
+    const edited = { ...approved, [INPUT]: approved[INPUT]!.replace('"input"', '"input2"').replace('"name": "input2"', '"name": "input"').replace(/"rules": \[/, '"rules": ["x", ') };
+    expect((await evaluateApproval(files, edited, { [INPUT]: h })).conclusion).toBe('failure');
+  });
+  it('status-only changes keep the content hash; the attestation survives a round trip', async () => {
+    const approved = applyDecision(files, find(INPUT), { action: 'approve' }, 'akhiakl', '2026-12-09');
+    expect(await itemHash(approved, find(INPUT))).toBe(await itemHash(files, find(INPUT)));
+    const r = await evaluateApproval(files, approved, { [INPUT]: await itemHash(approved, find(INPUT)) });
+    expect(parseAttestations(checkOutput(r).text)).toEqual(r.attest);
+    expect(parseAttestations('<!-- designhub-attest {"a":"not-a-hash"} -->')).toEqual({});
   });
 });

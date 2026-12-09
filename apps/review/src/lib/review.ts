@@ -1,0 +1,71 @@
+// Turning a reviewer's queued decisions into one commit. Shared by the server (real repos) and demo mode.
+import { applyDecision, decisionChanges, parseDesign, type ReviewItem, reviewItems, validateDesign } from '@designhub/format/core';
+import type { Snapshot, Target } from './source';
+
+export interface DecisionInput { id: string; action: 'approve' | 'reject'; note?: string }
+
+export interface SubmitResult {
+  sha: string;
+  /** set when the decisions opened a new PR (decisions on the default branch) */
+  target?: Target;
+  /** the approval check run's conclusion, or why there is none */
+  check?: string;
+}
+
+export class ReviewError extends Error {
+  constructor(public status: number, message: string) { super(message); }
+}
+
+export interface PreparedReview {
+  changes: Record<string, string>;
+  message: string;
+  approved: ReviewItem[];
+  rejected: ReviewItem[];
+  /** design/ files after the decisions */
+  files: Record<string, string>;
+}
+
+const MAX_DECISIONS = 200;
+
+/** Validate decisions against the snapshot they were made on, apply them, and build the commit. */
+export function prepareReview(head: Snapshot, decisions: DecisionInput[], login: string, date: string): PreparedReview {
+  if (!Array.isArray(decisions) || !decisions.length) throw new ReviewError(400, 'no decisions to submit');
+  if (decisions.length > MAX_DECISIONS) throw new ReviewError(400, `at most ${MAX_DECISIONS} decisions per review`);
+  const design = parseDesign(head.files, { exists: (p) => head.paths.has(p) });
+  const items = new Map(reviewItems(design).map((i) => [i.id, i]));
+  const violations = validateDesign(design, { drift: false }).filter((v) => v.severity === 'error');
+  const seen = new Set<string>();
+  let files = head.files;
+  const approved: ReviewItem[] = [];
+  const rejected: ReviewItem[] = [];
+  for (const d of decisions) {
+    const it = items.get(d.id);
+    if (!it) throw new ReviewError(409, `${d.id} is no longer in this branch; reload`);
+    if (it.status !== 'in_review') throw new ReviewError(409, `${it.token ?? it.name} is ${it.status}, not in review; reload`);
+    if (seen.has(d.id)) throw new ReviewError(400, `${d.id} decided twice`);
+    seen.add(d.id);
+    if (d.action === 'approve') {
+      const bad = violations.filter((v) => v.path === it.path && (!it.token || v.msg.includes(it.token)));
+      if (bad.length) throw new ReviewError(422, `${it.token ?? it.name} has ${bad.length} blocking problem${bad.length === 1 ? '' : 's'}; reject it instead`);
+      files = applyDecision(files, it, { action: 'approve' }, login, date);
+      approved.push(it);
+    } else if (d.action === 'reject') {
+      const note = String(d.note ?? '').trim();
+      if (!note) throw new ReviewError(400, `rejecting ${it.token ?? it.name} needs a note`);
+      files = applyDecision(files, it, { action: 'reject', note: note.slice(0, 4000) }, login, date);
+      rejected.push(it);
+    } else throw new ReviewError(400, 'action must be approve or reject');
+  }
+  const changes = decisionChanges(head.files, files);
+  const label = (i: ReviewItem) => `${i.kind} ${i.token ?? i.name}`;
+  const counts = [approved.length ? `approve ${approved.length}` : '', rejected.length ? `reject ${rejected.length}` : ''].filter(Boolean).join(', ');
+  const message = [
+    `design: review, ${counts}`,
+    '',
+    ...approved.map((i) => `Approved: ${label(i)}`),
+    ...rejected.map((i) => `Rejected: ${label(i)}`),
+    '',
+    `Reviewed in DesignHub by @${login}.`,
+  ].join('\n');
+  return { changes, message, approved, rejected, files: { ...head.files, ...changes } };
+}

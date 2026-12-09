@@ -1,5 +1,5 @@
 // Bundles the MCP server, hooks, CLI and CI checker into self-contained files.
-// dist/ is committed: the plugin installs straight from GitHub with no npm install.
+// dist/ is not on main: the release workflow commits it on the vX.Y.Z tag and moves v1, which the marketplace and check@v1 read.
 import { build } from 'esbuild';
 
 const banner = { js: "import { createRequire as __cr } from 'node:module'; const require = __cr(import.meta.url);" };

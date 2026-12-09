@@ -1,5 +1,5 @@
 import { execFileSync, spawnSync } from 'node:child_process';
-import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
@@ -29,9 +29,9 @@ const hook = (event: string, input: object, root: string) => {
 };
 
 describe('plugin package', () => {
-  it('has a marketplace, manifest, MCP config and hooks pointing at committed bundles', () => {
+  it('has a marketplace on the release tag, manifest, MCP config and hooks pointing at built bundles', () => {
     const market = JSON.parse(readFileSync(join(REPO, '.claude-plugin/marketplace.json'), 'utf8'));
-    expect(market.plugins[0]).toMatchObject({ name: 'designhub', source: './plugin' });
+    expect(market.plugins[0]).toMatchObject({ name: 'designhub', source: { source: 'git-subdir', url: 'bezdock/designhub', path: 'plugin', ref: 'v1' } });
     expect(JSON.parse(readFileSync(join(PLUGIN, '.claude-plugin/plugin.json'), 'utf8')).name).toBe('designhub');
     const hooks = readFileSync(join(PLUGIN, 'hooks/hooks.json'), 'utf8');
     for (const m of hooks.matchAll(/dist\/(\w+\.mjs)/g)) expect(existsSync(join(PLUGIN, 'dist', m[1]!))).toBe(true);
@@ -43,13 +43,11 @@ describe('plugin package', () => {
     }
   });
 
-  it('committed dist/ matches a fresh build', () => {
-    const out = mkdtempSync(join(tmpdir(), 'designhub-dist-'));
-    execFileSync(process.execPath, ['build.mjs', out], { cwd: PLUGIN });
-    const list = (d: string): string[] => readdirSync(d, { recursive: true, withFileTypes: true }).filter((e) => e.isFile()).map((e) => join(e.parentPath, e.name).slice(d.length)).sort();
-    const fresh = list(out);
-    expect(list(join(PLUGIN, 'dist'))).toEqual(fresh);
-    for (const f of fresh) expect(readFileSync(join(PLUGIN, 'dist', f), 'utf8'), f).toBe(readFileSync(join(out, f), 'utf8'));
+  it('release workflow publishes dist/ on the tag the marketplace reads', () => {
+    const wf = readFileSync(join(REPO, '.github/workflows/release.yml'), 'utf8');
+    expect(wf).toContain('git add -f plugin/dist');
+    expect(wf).toContain('scripts/smoke-plugin.mjs');
+    expect(readFileSync(join(REPO, 'check/action.yml'), 'utf8')).toContain('plugin/dist/ci.mjs');
   });
 });
 

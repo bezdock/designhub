@@ -1,3 +1,4 @@
+import { type DecisionInput, prepareReview, type SubmitResult } from './review';
 import type { CommitResult, RepoRef, Snapshot, Source, Target } from './source';
 
 const raw = import.meta.glob('../../../../fixtures/sample/**/*', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
@@ -59,6 +60,7 @@ export class DemoSource implements Source {
   private branches: Record<string, Record<string, string>>;
   private paths: Set<string>;
   private seq = 0;
+  private heads: Record<string, string> = {};
 
   constructor() {
     const { files, paths } = fixtureFiles();
@@ -77,7 +79,15 @@ export class DemoSource implements Source {
   async snapshot(_repo: RepoRef, ref: string): Promise<Snapshot> {
     const files = this.branches[ref];
     if (!files) throw new Error(`no branch ${ref}`);
-    return { files: { ...files }, paths: new Set([...this.paths, ...Object.keys(files)]) };
+    return { sha: this.heads[ref] ?? 'demo', files: { ...files }, paths: new Set([...this.paths, ...Object.keys(files)]) };
+  }
+  /** Same rules as the server: one commit per review, refused if the branch moved since it was read. */
+  async submit(target: Target, expectedSha: string, decisions: DecisionInput[]): Promise<SubmitResult> {
+    const head = await this.snapshot(target.repo, target.ref);
+    if (head.sha !== expectedSha) throw new Error('this branch changed since you opened it; reload');
+    const p = prepareReview(head, decisions, (await this.user()).login, new Date().toISOString().slice(0, 10));
+    const res = await this.commit(target, p.changes, p.message);
+    return { ...res, check: 'demo' };
   }
   async commit(target: Target, changes: Record<string, string>, message: string): Promise<CommitResult> {
     let branch = target.ref;
@@ -89,6 +99,7 @@ export class DemoSource implements Source {
     }
     this.branches[branch] = { ...this.branches[branch]!, ...changes };
     const sha = (this.commits.length + 1).toString(16).padStart(7, '0');
+    this.heads[branch] = sha;
     this.commits.push({ sha, branch, message, paths: Object.keys(changes).sort() });
     return { sha, ...(opened ? { target: opened } : {}) };
   }

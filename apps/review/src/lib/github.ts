@@ -1,6 +1,9 @@
+import type { DecisionInput, SubmitResult } from './review';
 import type { CommitResult, RepoRef, Snapshot, Source, Target } from './source';
 
-const API = 'https://api.github.com';
+export const API = 'https://api.github.com';
+/** In the browser, reads go through the edge proxy, which adds the user's token from the session cookie. */
+export const PROXY = '/api/github';
 
 export class GitHubError extends Error {
   constructor(public status: number, message: string) {
@@ -15,15 +18,24 @@ export class GitHubSource implements Source {
   readonly mode = 'github' as const;
   private blobs = new Map<string, string>();
   private login?: string;
+  private token?: string;
+  private base: string;
+  private fetchImpl: Fetch;
 
-  constructor(private token: string, private fetchImpl: Fetch = (...a) => fetch(...a)) {}
+  /** Server: pass the token and the API base. Browser: no token, the proxy base. */
+  constructor(opts: { token?: string; base?: string; fetch?: Fetch; login?: string } = {}) {
+    this.token = opts.token;
+    this.base = opts.base ?? PROXY;
+    this.fetchImpl = opts.fetch ?? ((...a) => fetch(...a));
+    this.login = opts.login;
+  }
 
-  private async req<T>(path: string, init: RequestInit = {}): Promise<T> {
-    const res = await this.fetchImpl(path.startsWith('http') ? path : `${API}${path}`, {
+  async req<T>(path: string, init: RequestInit = {}): Promise<T> {
+    const res = await this.fetchImpl(path.startsWith('http') ? path : `${this.base}${path}`, {
       ...init,
       headers: {
         Accept: 'application/vnd.github+json',
-        Authorization: `Bearer ${this.token}`,
+        ...(this.token ? { Authorization: `Bearer ${this.token}`, 'User-Agent': 'designhub-review' } : {}),
         'X-GitHub-Api-Version': '2022-11-28',
         ...(init.body ? { 'Content-Type': 'application/json' } : {}),
         ...init.headers,
@@ -77,7 +89,7 @@ export class GitHubSource implements Source {
 
   /** Open PRs that touch design/, plus the default branch. */
   async targets(repo: RepoRef): Promise<Target[]> {
-    type PR = { number: number; title: string; html_url: string; updated_at: string; head: { ref: string; repo: { full_name: string } | null }; base: { ref: string } };
+    type PR = { number: number; title: string; html_url: string; updated_at: string; head: { ref: string; sha: string; repo: { full_name: string } | null }; base: { ref: string } };
     const prs = await this.req<PR[]>(`/repos/${repo.owner}/${repo.repo}/pulls?state=open&per_page=50&sort=updated&direction=desc`);
     const out: Target[] = [];
     await Promise.all(
@@ -86,7 +98,7 @@ export class GitHubSource implements Source {
         if (!files.some((f) => f.filename.startsWith('design/'))) return;
         out.push({
           repo, kind: 'pr', ref: pr.head.ref, number: pr.number, title: pr.title, baseRef: pr.base.ref,
-          writable: pr.head.repo?.full_name === `${repo.owner}/${repo.repo}`, url: pr.html_url, updatedAt: pr.updated_at,
+          writable: pr.head.repo?.full_name === `${repo.owner}/${repo.repo}`, url: pr.html_url, updatedAt: pr.updated_at, headSha: pr.head.sha,
         });
       }),
     );
@@ -95,9 +107,17 @@ export class GitHubSource implements Source {
     return out;
   }
 
+  /** Commit sha a branch points at. A full sha is returned as is. */
+  async resolve(repo: RepoRef, ref: string): Promise<string> {
+    if (/^[0-9a-f]{40}$/.test(ref)) return ref;
+    const r = await this.req<{ object: { sha: string } }>(`/repos/${repo.owner}/${repo.repo}/git/ref/heads/${encodeURIComponent(ref)}`);
+    return r.object.sha;
+  }
+
   async snapshot(repo: RepoRef, ref: string): Promise<Snapshot> {
+    const sha = await this.resolve(repo, ref);
     const tree = await this.req<{ tree: { path: string; type: string; sha: string }[]; truncated: boolean }>(
-      `/repos/${repo.owner}/${repo.repo}/git/trees/${encodeURIComponent(ref)}?recursive=1`,
+      `/repos/${repo.owner}/${repo.repo}/git/trees/${sha}?recursive=1`,
     );
     const paths = new Set(tree.tree.map((t) => t.path));
     const blobs = tree.tree.filter((t) => t.type === 'blob' && t.path.startsWith('design/'));
@@ -113,17 +133,45 @@ export class GitHubSource implements Source {
         files[b.path] = text;
       }),
     );
-    return { files, paths };
+    return { files, paths, sha };
   }
 
-  /** One commit with all changes on the target branch. Decisions on the default branch go to a new PR. */
-  async commit(target: Target, changes: Record<string, string>, message: string): Promise<CommitResult> {
+  /** Browser: if a PR head has no DesignHub check yet (an agent pushed since the last review), ask the server to compute one. */
+  async ensureCheck(target: Target): Promise<void> {
+    if (target.kind !== 'pr' || !target.headSha || !target.number) return;
+    const { owner, repo } = target.repo;
+    const runs = await this.req<{ total_count: number }>(`/repos/${owner}/${repo}/commits/${target.headSha}/check-runs?check_name=${encodeURIComponent('DesignHub review')}`);
+    if (runs.total_count) return;
+    await this.fetchImpl('/api/review/check', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-DesignHub': '1' },
+      body: JSON.stringify({ repo: { owner, repo }, number: target.number }),
+    });
+  }
+
+  /** Browser: send the queued decisions; the server commits them as one commit and records the approval check. */
+  async submit(target: Target, expectedSha: string, decisions: DecisionInput[]): Promise<SubmitResult> {
+    const res = await this.fetchImpl('/api/review/submit', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-DesignHub': '1' },
+      body: JSON.stringify({ target: { ...target, repo: target.repo }, expectedSha, decisions }),
+    });
+    const data = (await res.json().catch(() => ({}))) as SubmitResult & { error?: string };
+    if (!res.ok) throw new GitHubError(res.status, data.error ?? `submit failed (${res.status})`);
+    return data;
+  }
+
+  /**
+   * Server: one commit with all changes on the target branch, on top of `parent`. The ref update is not forced,
+   * so if anyone pushed meanwhile GitHub refuses it and nothing is lost. Decisions on the default branch go to a new PR.
+   */
+  async commit(target: Target, changes: Record<string, string>, message: string, parentSha?: string): Promise<CommitResult> {
     if (!target.writable) throw new Error('this pull request comes from a fork; DesignHub cannot commit to it');
     const { owner, repo } = target.repo;
     const base = `/repos/${owner}/${repo}`;
     let branch = target.ref;
     let opened: Target | undefined;
-    const head = await this.req<{ object: { sha: string } }>(`${base}/git/ref/heads/${encodeURIComponent(branch)}`);
+    const head = parentSha ? { object: { sha: parentSha } } : await this.req<{ object: { sha: string } }>(`${base}/git/ref/heads/${encodeURIComponent(branch)}`);
     if (target.kind === 'branch') {
       branch = `designhub/review-${new Date().toISOString().replace(/[-:]/g, '').slice(0, 15).replace('T', '-')}`;
       await this.req(`${base}/git/refs`, { method: 'POST', body: JSON.stringify({ ref: `refs/heads/${branch}`, sha: head.object.sha }) });
@@ -140,7 +188,7 @@ export class GitHubSource implements Source {
       method: 'POST',
       body: JSON.stringify({ message, tree: tree.sha, parents: [head.object.sha] }),
     });
-    await this.req(`${base}/git/refs/heads/${encodeURIComponent(branch)}`, { method: 'PATCH', body: JSON.stringify({ sha: commit.sha }) });
+    await this.req(`${base}/git/refs/heads/${encodeURIComponent(branch)}`, { method: 'PATCH', body: JSON.stringify({ sha: commit.sha, force: false }) });
     if (target.kind === 'branch') {
       const pr = await this.req<{ number: number; html_url: string; title: string; updated_at: string }>(`${base}/pulls`, {
         method: 'POST',

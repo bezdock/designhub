@@ -1,12 +1,12 @@
 {
   "name": "designhub",
   "owner": { "name": "bezdock" },
+  "description": "DesignHub: design systems your coding agents follow.",
   "plugins": [
     {
       "name": "designhub",
-      "source": "./plugin",
-      "description": "Agent-maintained design systems: MCP server, anti-slop hooks, skills.",
-      "version": "0.1.0"
+      "source": { "source": "git-subdir", "url": "bezdock/designhub", "path": "plugin", "ref": "v1" },
+      "description": "Agent-maintained design systems: MCP server, anti-slop hooks, skills."
     }
   ]
 }
