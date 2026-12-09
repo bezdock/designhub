@@ -8,7 +8,7 @@ inputs:
     description: Repo root that contains design/.
     default: '.'
   comment:
-    description: Post or update one DesignHub comment on the PR (needs `permissions: pull-requests: write`).
+    description: 'Post or update one DesignHub comment on the PR (the job needs pull-requests: write).'
     default: 'true'
   review-url:
     description: Where DesignHub Review runs, for the comment's deep link.
