@@ -1,0 +1,23 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { expect, test } from '@playwright/test';
+
+// The production CSP from public/_headers, applied here because the preview server does not read _headers.
+const csp = /Content-Security-Policy: (.+)/.exec(readFileSync(resolve(import.meta.dirname, '../public/_headers'), 'utf8'))![1]!;
+
+for (const path of ['/', '/?demo', '/?signin', '/setup']) {
+  test(`runs under the strict CSP: ${path}`, async ({ page }) => {
+    expect(csp).toContain("script-src 'self'");
+    const violations: string[] = [];
+    page.on('console', (m) => { if (/Content.Security.Policy|Refused to/i.test(m.text())) violations.push(m.text()); });
+    await page.route('**/*', async (route) => {
+      if (route.request().resourceType() !== 'document') return route.continue();
+      const res = await route.fetch();
+      await route.fulfill({ response: res, headers: { ...res.headers(), 'content-security-policy': csp } });
+    });
+    await page.goto(path);
+    await expect(page.locator('#root')).not.toBeEmpty();
+    await page.waitForLoadState('networkidle');
+    expect(violations).toEqual([]);
+  });
+}

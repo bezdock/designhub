@@ -24,12 +24,20 @@ test('inbox lists PR items once, keyboard moves selection', async ({ page }) => 
   await expect(rows(page).first()).toHaveAttribute('aria-selected', 'true');
 });
 
-test('approve commits status, manifest and generated files to the PR branch', async ({ page }) => {
+test('decisions queue until the review is submitted as one commit', async ({ page }) => {
   await page.getByRole('option', { name: /badge/ }).click();
   await expect(page.getByRole('heading', { level: 2, name: 'badge', exact: true })).toBeVisible();
   await expect(page.getByTestId('cell-light-neutral-default')).toBeVisible();
   await page.keyboard.press('a');
-  await expect(page.getByTestId('log')).toContainText('Approved component badge · 0000001 on PR #7');
+  await expect(page.getByRole('option', { name: /badge/ })).toContainText('Approve');
+  expect(await commits(page)).toEqual([]);
+  // undo and queue again
+  await page.getByRole('option', { name: /badge/ }).click();
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(page.getByRole('region', { name: 'Review' })).toHaveCount(0);
+  await page.keyboard.press('a');
+  await page.getByRole('button', { name: 'Submit review' }).click();
+  await expect(page.getByTestId('log')).toContainText('Submitted 1 decision · 0000001 on PR #7');
   await expect(rows(page)).toHaveCount(7);
   await expect(page.getByRole('option', { name: /badge/ })).toHaveCount(0);
   const [c] = await commits(page);
@@ -45,19 +53,24 @@ test('reject writes a review note without a modal', async ({ page }) => {
   await expect(note).toBeFocused();
   await note.fill('Stroke ends look heavy at 16px; use 1.5 stroke.');
   await page.keyboard.press('Control+Enter');
-  await expect(page.getByTestId('log')).toContainText('Rejected icon minus');
+  await expect(page.getByRole('option', { name: /minus/ })).toContainText('Reject');
+  await page.keyboard.press('s');
+  await expect(page.getByTestId('log')).toContainText('Submitted 1 decision');
   const [c] = await commits(page);
   expect(c!.paths.some((p) => /^design\/reviews\/\d{4}-\d{2}-\d{2}-minus\.md$/.test(p))).toBe(true);
 });
 
 test('approve all empties the PR, then default-branch leftovers surface', async ({ page }) => {
   await page.keyboard.press('Shift+A');
-  await expect(page.getByTestId('log')).toContainText('Approved 8 items');
+  await expect(page.getByRole('region', { name: 'Review' })).toContainText('8 approve');
+  await page.keyboard.press('s');
+  await expect(page.getByTestId('log')).toContainText('Submitted 8 decisions');
   await expect(page.getByRole('listbox', { name: /#7/ })).toHaveCount(0);
   // main still has its own in-review items until the PR merges
   await expect(page.getByRole('listbox', { name: /default branch/ }).getByRole('option')).toHaveCount(4);
-  const [c] = await commits(page);
-  expect(c!.paths).toContain('design/components/card.contract.json');
+  const all = await commits(page);
+  expect(all).toHaveLength(1);
+  expect(all[0]!.paths).toContain('design/components/card.contract.json');
 });
 
 test('catalog views render tokens, contrast, components, icons and flows', async ({ page }) => {
@@ -92,9 +105,12 @@ test.describe('phone', () => {
     const approve = page.getByRole('button', { name: 'Approve', exact: true });
     await expect(approve).toBeInViewport();
     await approve.click();
-    await expect(page.getByTestId('log')).toContainText('Approved component badge');
     // the next item opens in place
     await expect(page.getByRole('heading', { level: 2 })).not.toHaveText('badge');
+    const submit = page.getByRole('button', { name: 'Submit review' });
+    await expect(submit).toBeInViewport();
+    await submit.click();
+    await expect(page.getByTestId('log')).toContainText('Submitted 1 decision');
     await page.getByRole('button', { name: 'Inbox' }).first().click();
     await expect(rows(page)).toHaveCount(7);
     for (const v of ['Tokens', 'Icons', 'Parts', 'Flows']) {

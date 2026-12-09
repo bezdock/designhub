@@ -1,7 +1,7 @@
 // CI gate for a repo's design/ folder (spec 6.4). Usage: node ci.mjs [--base <git ref>] [--root <dir>]
 import { execFileSync } from 'node:child_process';
 import { resolve } from 'node:path';
-import { checkPaths, generatedDrift, loadDesign, parseDesign, readDesignFiles, type ReviewItem, reviewItems, type Violation } from '@designhub/format';
+import { checkPaths, generatedDrift, itemContent, loadDesign, parseDesign, readDesignFiles, reviewItems, type Violation } from '@designhub/format';
 
 export const APPROVAL_TRAILER = (login: string) => `Reviewed in DesignHub by @${login}`;
 
@@ -16,35 +16,7 @@ export function filesAt(root: string, ref: string): Record<string, string> {
   return files;
 }
 
-/** Item content with its designhub status stripped, so meta-only changes compare equal. */
-function contentOf(files: Record<string, string>, it: ReviewItem): string | undefined {
-  const raw = files[it.path];
-  if (raw === undefined) return undefined;
-  if (it.path.endsWith('.svg')) return raw.replace(/<metadata>[\s\S]*?<\/metadata>/, '').trim();
-  const strip = (v: unknown): unknown => {
-    if (Array.isArray(v)) return v.map(strip);
-    if (!v || typeof v !== 'object') return v;
-    const o: Record<string, unknown> = {};
-    for (const [k, x] of Object.entries(v)) {
-      if (k === '$extensions' && x && typeof x === 'object') {
-        const { designhub, ...rest } = x as Record<string, unknown>;
-        const pairs = designhub && typeof designhub === 'object' ? (designhub as { pairs?: unknown }).pairs : undefined;
-        const keep = { ...rest, ...(pairs ? { pairs } : {}) };
-        if (Object.keys(keep).length) o[k] = strip(keep);
-      } else o[k] = strip(x);
-    }
-    return o;
-  };
-  try {
-    const doc = strip(JSON.parse(raw)) as Record<string, unknown>;
-    if (!it.token) return JSON.stringify(doc);
-    let node: unknown = doc;
-    for (const seg of it.token.split('.')) node = node && typeof node === 'object' ? (node as Record<string, unknown>)[seg] : undefined;
-    return JSON.stringify(node);
-  } catch {
-    return raw;
-  }
-}
+const contentOf = itemContent;
 
 /**
  * Status guard: anything approved in head that is new, newly approved, or changed since base

@@ -16,8 +16,7 @@ const file = resolve(dir, 'dist/index.html');
 const page = readFileSync(file, 'utf8');
 const marker = '<div id="root"></div>';
 if (!page.includes(marker)) throw new Error('prerender: #root not found in dist/index.html');
-// Same rule as src/lib/route.ts: other routes swap the landing markup for the app frame (or nothing, on /setup and the sign-in page, which are not the inbox) before first paint.
-const guard = `<script>(function(){var q=new URLSearchParams(location.search),h=new URLSearchParams(location.hash.slice(1)),t=null;try{t=sessionStorage.getItem('dh.token')||localStorage.getItem('dh.token')}catch(e){}if(!(location.pathname==='/'&&!q.has('demo')&&!q.has('signin')&&!h.has('token')&&!h.has('auth_error')&&!t)){var r=document.getElementById('root');var si=(q.has('signin')||h.has('auth_error'))&&!t&&!h.has('token');r.innerHTML=location.pathname==='/setup'||(si&&h.has('auth_error'))?'':document.getElementById(si?'dh-signin':'dh-shell').innerHTML}})()</script>`;
+const guard = '<script src="/route-guard.js"></script>';
 // Fetch the landing's chunks in parallel with the entry instead of after it.
 const manifest = JSON.parse(readFileSync(resolve(dir, 'dist/.vite/manifest.json'), 'utf8'));
 const seen = new Set();

@@ -1,22 +1,25 @@
-const KEY = 'dh.token';
+// The GitHub token lives only in an HttpOnly cookie set by /api/auth/callback; this file never sees it.
+// `dh_in` is a non-secret hint cookie that says a session exists, so the page can skip the landing.
 
-const store = {
-  get: () => { try { return sessionStorage.getItem(KEY) ?? localStorage.getItem(KEY); } catch { return null; } },
-  set: (t: string, remember: boolean) => { try { (remember ? localStorage : sessionStorage).setItem(KEY, t); } catch { /* private mode */ } },
-  clear: () => { try { sessionStorage.removeItem(KEY); localStorage.removeItem(KEY); } catch { /* ignore */ } },
-};
+export const hasSessionHint = () => /(?:^|;\s*)dh_in=1/.test(document.cookie);
 
-/** Pick up a token handed back by /api/auth/callback in the URL fragment, then clean the URL. */
-export function takeTokenFromUrl(): { token?: string; error?: string } {
-  const h = new URLSearchParams(location.hash.slice(1));
-  const token = h.get('token') ?? undefined;
-  const error = h.get('auth_error') ?? undefined;
-  if (token || error) history.replaceState(null, '', location.pathname + location.search);
-  if (token) store.set(token, false);
-  return { ...(token ? { token } : {}), ...(error ? { error } : {}) };
+/** The signed-in login, or undefined when signed out. */
+export async function getSession(): Promise<{ login: string } | undefined> {
+  const r = await fetch('/api/session', { headers: { Accept: 'application/json' } });
+  return r.ok ? ((await r.json()) as { login: string }) : undefined;
 }
 
-export const getToken = () => store.get();
-export const saveToken = (t: string, remember = false) => store.set(t, remember);
-export const signOut = () => store.clear();
+/** Sign-in errors come back in the URL fragment (never a token). */
+export function takeAuthError(): string | undefined {
+  const h = new URLSearchParams(location.hash.slice(1));
+  const error = h.get('auth_error') ?? undefined;
+  if (error) history.replaceState(null, '', location.pathname + location.search);
+  return error;
+}
+
+export async function signOut(): Promise<void> {
+  await fetch('/api/auth/logout', { method: 'POST', headers: { 'X-DesignHub': '1' } }).catch(() => undefined);
+  document.cookie = 'dh_in=; Path=/; Max-Age=0; Secure; SameSite=Lax';
+}
+
 export const isDemo = () => new URLSearchParams(location.search).has('demo');

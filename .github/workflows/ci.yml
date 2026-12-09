@@ -18,8 +18,15 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm test
-      - name: Built files are committed (plugin/dist, design/generated, schemas)
+      - name: Built files are committed (design/generated, schemas)
         run: git diff --exit-code
+      - name: A release of this commit installs and runs (plugin/dist on a throwaway commit)
+        run: |
+          export GIT_INDEX_FILE="$RUNNER_TEMP/release-index"
+          git read-tree HEAD && git add -f plugin/dist
+          C=$(git -c user.name=ci -c user.email=ci@localhost commit-tree "$(git write-tree)" -p HEAD -m smoke)
+          unset GIT_INDEX_FILE
+          node scripts/smoke-plugin.mjs "$C"
       - run: pnpm --filter @designhub/review exec playwright install --with-deps chromium
       - run: pnpm e2e
       - name: DesignHub's own design/

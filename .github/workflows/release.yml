@@ -1,0 +1,57 @@
+# Publishes a release: main + the built plugin/dist, tagged vX.Y.Z, with the moving major tag (v1) pointing at it.
+# The marketplace entry and `uses: bezdock/designhub/check@v1` both read that tag, so main never carries build output.
+name: release
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version without the v, for example 0.2.0
+        required: true
+
+permissions:
+  contents: write
+
+concurrency: release
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Check version
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "version must be X.Y.Z"; exit 1; }
+          if git rev-parse -q --verify "refs/tags/v$VERSION" >/dev/null; then echo "v$VERSION exists"; exit 1; fi
+          [ "$(node -p "require('./plugin/.claude-plugin/plugin.json').version")" = "$VERSION" ] || { echo "plugin.json version must be $VERSION"; exit 1; }
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test
+      - name: Release commit with plugin/dist
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout --detach
+          git add -f plugin/dist
+          git commit -qm "release v$VERSION" -m "Built plugin/dist from $(git rev-parse --short HEAD~0)."
+      - name: Smoke test the released tree as a fresh install
+        run: node scripts/smoke-plugin.mjs HEAD
+      - name: Tag and move the major tag
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          MAJOR="v${VERSION%%.*}"
+          git tag -a "v$VERSION" -m "v$VERSION"
+          git tag -fa "$MAJOR" -m "$MAJOR -> v$VERSION"
+          git push origin "v$VERSION"
+          git push -f origin "$MAJOR"

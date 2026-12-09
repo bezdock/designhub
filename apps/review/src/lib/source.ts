@@ -1,3 +1,5 @@
+import type { DecisionInput, SubmitResult } from './review';
+
 /** Where design files come from and where decisions are committed. GitHub in production, in-memory in demo mode. */
 
 export interface RepoRef { owner: string; repo: string; defaultBranch: string }
@@ -15,6 +17,8 @@ export interface Target {
   writable: boolean;
   url?: string;
   updatedAt?: string;
+  /** PR head commit, when listed */
+  headSha?: string;
 }
 
 export interface CommitResult {
@@ -24,6 +28,8 @@ export interface CommitResult {
 }
 
 export interface Snapshot {
+  /** commit sha the snapshot was read at (GitHub only) */
+  sha?: string;
   files: Record<string, string>;
   /** every path in the repo at that ref, to check impl/screen links */
   paths: Set<string>;
@@ -35,7 +41,10 @@ export interface Source {
   repos(): Promise<RepoRef[]>;
   targets(repo: RepoRef): Promise<Target[]>;
   snapshot(repo: RepoRef, ref: string): Promise<Snapshot>;
-  commit(target: Target, changes: Record<string, string>, message: string): Promise<CommitResult>;
+  /** Submit a batch of decisions made on the snapshot read at `expectedSha`, as one commit. */
+  submit(target: Target, expectedSha: string, decisions: DecisionInput[]): Promise<SubmitResult>;
+  /** Make sure the PR head carries a DesignHub review check (GitHub only). */
+  ensureCheck?(target: Target): Promise<void>;
 }
 
 export const targetKey = (t: Pick<Target, 'kind' | 'ref' | 'number'>) => (t.kind === 'pr' ? `pr-${t.number}` : `branch-${t.ref}`);

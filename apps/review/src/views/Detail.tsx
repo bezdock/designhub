@@ -24,6 +24,9 @@ export interface DetailProps {
   onStartReject: () => void;
   onReject: () => void;
   onCancel: () => void;
+  /** a decision already queued for this item */
+  queued?: 'approve' | 'reject';
+  onUndo: () => void;
 }
 
 export function Detail(p: DetailProps) {
@@ -78,6 +81,12 @@ export function Detail(p: DetailProps) {
                   <StatusChip status={item.status} />
                   <span className="font-mono text-code break-all text-ink-faint">{item.path}</span>
                 </div>
+                {p.queued && (
+                  <p className="mt-1.5 flex items-center gap-2 text-body-sm text-ink-muted">
+                    Queued to {p.queued}. Nothing is written until you submit the review.
+                    <button type="button" onClick={p.onUndo} className="text-ink underline underline-offset-2">Undo</button>
+                  </p>
+                )}
               </div>
             </div>
             {pending && !p.rejecting && (

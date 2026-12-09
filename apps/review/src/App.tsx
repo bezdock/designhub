@@ -1,9 +1,10 @@
-import { applyDecision, decisionChanges, type ReviewItem } from '@designhub/format/core';
+import type { ReviewItem } from '@designhub/format/core';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { DemoSource } from './lib/demo';
 import { GitHubSource } from './lib/github';
-import { blocking, changeOf, itemViolations, load, type Loaded, today } from './lib/model';
-import { getToken, isDemo, saveToken, signOut, takeTokenFromUrl } from './lib/session';
+import { blocking, changeOf, itemViolations, load, type Loaded } from './lib/model';
+import type { DecisionInput } from './lib/review';
+import { getSession, isDemo, signOut, takeAuthError } from './lib/session';
 import { repoKey, type Source, type Target, targetKey } from './lib/source';
 import { Button } from './ui/Button';
 import { ItemRow } from './ui/ItemRow';
@@ -25,6 +26,9 @@ const VIEWS: { id: View; label: string; short: string; key: string; icon: IconNa
 ];
 
 interface Entry { key: string; loaded: Loaded }
+/** A decision waiting for "Submit review". Keyed by `${entry key}|${item id}`. */
+type Queue = Record<string, DecisionInput & { key: string }>;
+const qid = (key: string, id: string) => `${key}|${id}`;
 interface LogLine { id: number; text: string; error?: boolean }
 
 const fullKey = (t: Target) => `${repoKey(t.repo)}#${targetKey(t)}`;
@@ -38,16 +42,21 @@ async function loadTarget(source: Source, t: Target): Promise<Loaded> {
 }
 
 export function App() {
-  const [auth] = useState(() => takeTokenFromUrl());
-  const [source, setSource] = useState<Source | null>(() => {
+  const [authError] = useState(() => takeAuthError());
+  // undefined while the session is being checked; null when signed out
+  const [source, setSource] = useState<Source | null | undefined>(() => {
     if (isDemo()) {
       const demo = new DemoSource();
       (window as unknown as { __designhubDemo: DemoSource }).__designhubDemo = demo;
       return demo;
     }
-    const t = auth.token ?? getToken();
-    return t ? new GitHubSource(t) : null;
+    return undefined;
   });
+  useEffect(() => {
+    if (source !== undefined) return;
+    getSession().then((s) => setSource(s ? new GitHubSource({ login: s.login }) : null), () => setSource(null));
+  }, [source]);
+  const [queue, setQueue] = useState<Queue>({});
   const [login, setLogin] = useState<string>();
   const [entries, setEntries] = useState<Entry[]>([]);
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading');
@@ -94,6 +103,16 @@ export function App() {
         setLogin(u.login);
         setEntries(loaded);
         setState('ready');
+        // a PR an agent pushed to since the last review has no check yet: compute it (best effort)
+        for (const t of targets) if (t.kind === 'pr' && t.writable) void source.ensureCheck?.(t).catch(() => undefined);
+        // deep link from a check run or PR comment: ?repo=owner/name&pr=12
+        const q = new URLSearchParams(location.search);
+        const want = loaded.find((x) => repoKey(x.loaded.target.repo) === q.get('repo') && String(x.loaded.target.number) === q.get('pr'));
+        if (want) {
+          setCatalogKey(want.key);
+          const first = want.loaded.pending[0];
+          if (first) { setSel({ key: want.key, id: first.id }); setOpen(true); }
+        }
       } catch (e) {
         if (!live) return;
         setError((e as Error).message);
@@ -135,41 +154,61 @@ export function App() {
     requestAnimationFrame(() => document.querySelector(`[data-id="${CSS.escape(n.item.id)}"]`)?.scrollIntoView({ block: 'nearest' }));
   }, [flat, sel]);
 
-  const decide = useCallback(async (entry: Entry, items: ReviewItem[], decision: { action: 'approve' } | { action: 'reject'; note: string }) => {
-    if (!source || !login || busy) return;
+  /** Queue decisions locally; nothing is written until "Submit review". */
+  const queueUp = useCallback((entry: Entry, items: ReviewItem[], decision: { action: 'approve' } | { action: 'reject'; note: string }) => {
     const l = entry.loaded;
     const ok = decision.action === 'reject' ? items : items.filter((i) => !blocking(itemViolations(l, i)).length);
-    if (!ok.length) return;
+    if (!ok.length || !l.target.writable) return;
+    setQueue((q) => {
+      const next = { ...q };
+      for (const it of ok) next[qid(entry.key, it.id)] = { key: entry.key, id: it.id, action: decision.action, ...(decision.action === 'reject' ? { note: decision.note } : {}) };
+      return next;
+    });
+  }, []);
+  const unqueue = useCallback((key: string, id: string) => setQueue((q) => { const n = { ...q }; delete n[qid(key, id)]; return n; }), []);
+  const queued = Object.values(queue);
+
+  /** One commit per pull request with every queued decision for it. */
+  const submit = useCallback(async () => {
+    if (!source || busy || !queued.length) return;
     setBusy(true);
     try {
-      let files = l.head.files;
-      for (const it of ok) files = applyDecision(files, it, decision, login, today());
-      const changes = decisionChanges(l.head.files, files);
-      const what = ok.length === 1 ? `${ok[0]!.kind} ${ok[0]!.name}` : `${ok.length} items`;
-      const verb = decision.action === 'approve' ? 'approve' : 'reject';
-      const res = await source.commit(l.target, changes, `design: ${verb} ${what}\n\nReviewed in DesignHub by @${login}.`);
-      const target = res.target ?? l.target;
-      const head = { files: { ...l.head.files, ...changes }, paths: new Set([...l.head.paths, ...Object.keys(changes)]) };
-      const next: Entry = { key: fullKey(target), loaded: load(target, head, res.target ? { files: l.head.files, paths: l.head.paths } : l.base) };
-      // a decision on the default branch opens a PR, which takes that branch's place in the inbox
-      setEntries((es) => es.map((e) => (e.key === entry.key ? next : e)));
-      const where = target.kind === 'pr' ? `PR #${target.number}` : target.ref;
-      say(`${verb === 'approve' ? 'Approved' : 'Rejected'} ${what} · ${res.sha.slice(0, 7)} on ${where}${res.target ? ' (new PR)' : ''}`);
-      setRejecting(false);
-      setNote('');
-    } catch (e) {
-      say((e as Error).message, true);
+      for (const key of [...new Set(queued.map((x) => x.key))]) {
+        const entry = entries.find((e) => e.key === key);
+        const decisions = queued.filter((x) => x.key === key).map(({ key: _k, ...d }) => d);
+        if (!entry) continue;
+        const l = entry.loaded;
+        try {
+          const res = await source.submit(l.target, l.head.sha ?? '', decisions);
+          const target = res.target ?? { ...l.target, headSha: res.sha };
+          const next: Entry = { key: fullKey(target), loaded: await loadTarget(source, target) };
+          // a decision on the default branch opens a PR, which takes that branch's place in the inbox
+          setEntries((es) => es.map((e) => (e.key === key ? next : e)));
+          setQueue((q) => Object.fromEntries(Object.entries(q).filter(([, v]) => v.key !== key)));
+          const where = target.kind === 'pr' ? `PR #${target.number}` : target.ref;
+          const check = res.check && res.check !== 'demo' ? ` · check: ${res.check.replace('_', ' ')}` : '';
+          say(`Submitted ${decisions.length} decision${decisions.length === 1 ? '' : 's'} · ${res.sha.slice(0, 7)} on ${where}${res.target ? ' (new PR)' : ''}${check}`);
+        } catch (e) {
+          say(`${targetLabel(l.target)}: ${(e as Error).message}`, true);
+        }
+      }
     } finally {
       setBusy(false);
     }
-  }, [source, login, busy, say]);
+  }, [source, busy, queued, entries, say]);
 
-  const approve = useCallback(() => { if (current && item) void decide(current, [item], { action: 'approve' }); }, [current, item, decide]);
-  const reject = useCallback(() => { if (current && item && note.trim()) void decide(current, [item], { action: 'reject', note }); }, [current, item, note, decide]);
+  const approve = useCallback(() => { if (current && item) { queueUp(current, [item], { action: 'approve' }); move(1); } }, [current, item, queueUp, move]);
+  const reject = useCallback(() => {
+    if (!current || !item || !note.trim()) return;
+    queueUp(current, [item], { action: 'reject', note });
+    setRejecting(false);
+    setNote('');
+    move(1);
+  }, [current, item, note, queueUp, move]);
   const approveAll = useCallback(() => {
     const e = inbox.find((x) => x.key === current?.key) ?? inbox[0];
-    if (e) void decide(e, e.items, { action: 'approve' });
-  }, [inbox, current, decide]);
+    if (e) queueUp(e, e.items, { action: 'approve' });
+  }, [inbox, current, queueUp]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -182,16 +221,19 @@ export function App() {
       else if (e.key === 'k' || e.key === 'ArrowUp') { e.preventDefault(); move(-1); }
       else if (e.key === 'a') approve();
       else if (e.key === 'A') approveAll();
+      else if (e.key === 'u' && current && item) unqueue(current.key, item.id);
+      else if (e.key === 's') { e.preventDefault(); void submit(); }
       else if (e.key === 'r' && item) { e.preventDefault(); setRejecting(true); }
       else if (e.key === 'Escape') { if (rejecting) setRejecting(false); else setOpen(false); }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [view, move, approve, approveAll, item, rejecting]);
+  }, [view, move, approve, approveAll, unqueue, submit, current, item, rejecting]);
 
+  if (source === undefined) return <LoadingInbox />;
   if (!source) {
-    if (!signingIn && !auth.error) { location.assign('/'); return null; }
-    return <SignIn {...(auth.error ? { error: auth.error } : {})} onToken={(t, r) => { saveToken(t, r); setSource(new GitHubSource(t)); }} />;
+    if (!signingIn && !authError) { void signOut().then(() => location.assign('/')); return null; }
+    return <SignIn {...(authError ? { error: authError } : {})} />;
   }
 
   const position = flat.findIndex((f) => f.key === sel?.key && f.item.id === sel?.id);
@@ -218,7 +260,7 @@ export function App() {
             </span>
           )}
           {source.mode === 'github' && (
-            <button type="button" aria-label="Sign out" title="Sign out" onClick={() => { signOut(); location.reload(); }}
+            <button type="button" aria-label="Sign out" title="Sign out" onClick={() => { void signOut().then(() => location.assign('/')); }}
               className="inline-flex size-10 items-center justify-center rounded-control hover:bg-sunken hover:text-ink"><Icon name="out" /></button>
           )}
         </div>
@@ -235,7 +277,7 @@ export function App() {
         <div className="mx-auto w-full max-w-md px-4 py-12" role="alert">
           <h1 className="text-title-sm text-ink">Could not load design folders</h1>
           <p className="mt-1 text-body text-status-deprecated">{error}</p>
-          {source.mode === 'github' && <Button className="mt-4" onClick={() => { signOut(); location.reload(); }}>Sign in again</Button>}
+          {source.mode === 'github' && <Button className="mt-4" onClick={() => { void signOut().then(() => location.assign('/?signin')); }}>Sign in again</Button>}
         </div>
       )}
 
@@ -261,14 +303,14 @@ export function App() {
                     <p className="truncate font-mono text-code text-ink-muted">{repoKey(e.loaded.target.repo)}</p>
                   </div>
                   {e.items.length > 1 && e.loaded.target.writable && (
-                    <Button variant="ghost" kbd="A" title="Approve every item here that has no blocking problems" onClick={() => void decide(e, e.items, { action: 'approve' })} disabled={busy} className="shrink-0">
+                    <Button variant="ghost" kbd="A" title="Approve every item here that has no blocking problems" onClick={() => queueUp(e, e.items, { action: 'approve' })} disabled={busy} className="shrink-0">
                       <Icon name="check" size={16} />Approve all
                     </Button>
                   )}
                 </div>
                 <ul role="listbox" aria-label={targetLabel(e.loaded.target)} className="grid gap-0.5">
                   {e.items.map((it) => (
-                    <ItemRow key={it.id} item={it} selected={sel?.key === e.key && sel.id === it.id} change={changeOf(e.loaded, it)}
+                    <ItemRow key={it.id} item={it} selected={sel?.key === e.key && sel.id === it.id} change={changeOf(e.loaded, it)} queued={queue[qid(e.key, it.id)]?.action}
                       errors={blocking(itemViolations(e.loaded, it)).length} thumb={<Thumb design={e.loaded.design} item={it} />} onSelect={() => { setSel({ key: e.key, id: it.id }); setRejecting(false); setOpen(true); }} />
                   ))}
                 </ul>
@@ -277,13 +319,13 @@ export function App() {
             ))}
             {inbox.length > 0 && (
               <p className="hidden px-4 pt-6 text-caption text-ink-muted pointer-fine:md:block">
-                <Kbd>j</Kbd> <Kbd>k</Kbd> move · <Kbd>a</Kbd> approve · <Kbd>r</Kbd> reject
+                <Kbd>j</Kbd> <Kbd>k</Kbd> move · <Kbd>a</Kbd> approve · <Kbd>r</Kbd> reject · <Kbd>u</Kbd> undo · <Kbd>s</Kbd> submit
               </p>
             )}
           </aside>
           <main className={`min-w-0 md:overflow-y-auto ${detailOpen ? '' : 'max-md:hidden'}`}>
             {current && item ? (
-              <Detail loaded={current.loaded} item={item} busy={busy} rejecting={rejecting} note={note} setNote={setNote}
+              <Detail loaded={current.loaded} item={item} busy={busy} rejecting={rejecting} note={note} setNote={setNote} queued={queue[qid(current.key, item.id)]?.action} onUndo={() => unqueue(current.key, item.id)}
                 position={position} total={flat.length} onBack={() => { setOpen(false); setRejecting(false); }} onMove={move}
                 onApprove={approve} onStartReject={() => setRejecting(true)} onReject={reject} onCancel={() => setRejecting(false)} />
             ) : null}
@@ -322,6 +364,16 @@ export function App() {
             </button>
           ))}
         </nav>
+      )}
+
+      {queued.length > 0 && view === 'inbox' && (
+        <div role="region" aria-label="Review" className={`fixed inset-x-3 z-30 mx-auto flex max-w-md items-center gap-2 rounded-sheet border border-line bg-raised p-2 pl-4 shadow-lg shadow-edge md:inset-x-auto md:bottom-6 md:left-6 md:w-80 ${detailOpen ? 'bottom-24' : 'bottom-[calc(max(0.75rem,env(safe-area-inset-bottom))+4.75rem)]'}`}>
+          <span className="min-w-0 flex-1 text-body-sm text-ink">
+            {queued.filter((x) => x.action === 'approve').length} approve · {queued.filter((x) => x.action === 'reject').length} reject
+          </span>
+          <Button variant="ghost" onClick={() => setQueue({})} disabled={busy}>Clear</Button>
+          <Button variant="approve" kbd="s" onClick={() => void submit()} loading={busy} disabled={busy}>Submit review</Button>
+        </div>
       )}
 
       <ol aria-live="polite" data-testid="log" className={`pointer-events-none fixed inset-x-4 z-40 grid justify-items-center gap-2 md:inset-x-auto md:right-6 md:bottom-6 md:justify-items-end ${detailOpen ? 'bottom-28' : 'bottom-24'}`}>

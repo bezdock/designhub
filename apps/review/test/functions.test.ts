@@ -1,20 +1,28 @@
+import { generateKeyPairSync, createVerify } from 'node:crypto';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { onRequestGet as cfCallback } from '../functions/api/auth/callback';
 import { onRequestGet as cfLogin } from '../functions/api/auth/login';
-import { GET as vercelLogin } from '../api/auth/login';
+import { onRequestPost as cfLogout } from '../functions/api/auth/logout';
+import { onRequestPost as cfConvert } from '../functions/api/setup/convert';
+import { onRequestGet as cfSession } from '../functions/api/session';
+import { onRequest as cfProxy } from '../functions/api/github/[[path]]';
 import { onRequest as middleware } from '../functions/_middleware';
+import { appJwt, pkcs1To8 } from '../server/app';
+import { SESSION_COOKIE, seal, unseal } from '../server/session';
 
-const env = { GITHUB_CLIENT_ID: 'Iv1.abc', GITHUB_CLIENT_SECRET: 's3cret' };
-const ctx = (url: string, cookie?: string, e: object = env) =>
-  ({ request: new Request(url, { headers: cookie ? { Cookie: cookie } : {} }), env: e }) as unknown as Parameters<typeof cfLogin>[0];
-const login = (c: ReturnType<typeof ctx>) => cfLogin(c) as Response;
-const callback = (c: ReturnType<typeof ctx>) => cfCallback(c) as Promise<Response>;
+const env = { GITHUB_CLIENT_ID: 'Iv1.abc', GITHUB_CLIENT_SECRET: 's3cret', SESSION_SECRET: 'x'.repeat(40) };
+type Ctx = Parameters<typeof cfLogin>[0];
+const ctx = (url: string, init: RequestInit & { cookie?: string } = {}, e: object = env, params: object = {}) =>
+  ({ request: new Request(url, { ...init, headers: { ...(init.cookie ? { Cookie: init.cookie } : {}), ...(init.headers as object) } }), env: e, params }) as unknown as Ctx;
+const call = async (f: unknown, c: Ctx) => (await (f as (c: Ctx) => Response | Promise<Response>)(c));
+const cookies = (r: Response) => r.headers.getSetCookie();
+const sessionFrom = (r: Response) => cookies(r).find((c) => c.startsWith(`${SESSION_COOKIE}=`))!.split(';')[0]!.slice(SESSION_COOKIE.length + 1);
 
 afterEach(() => vi.restoreAllMocks());
 
-describe('auth functions', () => {
+describe('sign-in', () => {
   it('login redirects to GitHub with a state cookie', async () => {
-    const res = await login(ctx('https://review.example/api/auth/login'));
+    const res = await call(cfLogin, ctx('https://review.example/api/auth/login'));
     expect(res.status).toBe(302);
     const loc = new URL(res.headers.get('Location')!);
     expect(loc.origin + loc.pathname).toBe('https://github.com/login/oauth/authorize');
@@ -23,30 +31,91 @@ describe('auth functions', () => {
     expect(res.headers.get('Set-Cookie')).toContain('HttpOnly');
   });
   it('login explains when the app is not configured', async () => {
-    expect((await login(ctx('https://x/api/auth/login', undefined, {}))).status).toBe(503);
+    expect((await call(cfLogin, ctx('https://x/api/auth/login', {}, {}))).status).toBe(503);
   });
   it('callback rejects a state mismatch without calling GitHub', async () => {
     const spy = vi.spyOn(globalThis, 'fetch');
-    const res = await callback(ctx('https://x/api/auth/callback?code=c&state=a', 'dh_state=b'));
-    expect(res.headers.get('Location')).toBe('https://x/#auth_error=state');
+    const res = await call(cfCallback, ctx('https://x/api/auth/callback?code=c&state=a', { cookie: 'dh_state=b' }));
+    expect(res.headers.get('Location')).toBe('https://x/?signin#auth_error=state');
     expect(spy).not.toHaveBeenCalled();
   });
-  it('callback exchanges the code and hands the token back in the fragment', async () => {
-    const spy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ access_token: 'ghu_123' }));
-    const res = await callback(ctx('https://x/api/auth/callback?code=c&state=a', 'dh_state=a'));
-    expect(res.headers.get('Location')).toBe('https://x/#token=ghu_123');
-    expect(res.headers.get('Set-Cookie')).toContain('Max-Age=0');
-    const body = JSON.parse(String(spy.mock.calls[0]![1]!.body));
-    expect(body).toMatchObject({ client_id: 'Iv1.abc', client_secret: 's3cret', code: 'c' });
+  it('callback keeps the token in a sealed HttpOnly cookie, never in the URL', async () => {
+    const spy = vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(Response.json({ access_token: 'ghu_123', refresh_token: 'ghr_1', expires_in: 28800 }))
+      .mockResolvedValueOnce(Response.json({ login: 'akhiakl' }));
+    const res = await call(cfCallback, ctx('https://x/api/auth/callback?code=c&state=a', { cookie: 'dh_state=a' }));
+    expect(res.headers.get('Location')).toBe('https://x/');
+    expect(res.headers.get('Location')).not.toContain('ghu_');
+    const sc = cookies(res).find((c) => c.startsWith(SESSION_COOKIE))!;
+    expect(sc).toMatch(/HttpOnly; Secure; SameSite=Lax/);
+    expect(sc).not.toContain('ghu_123');
+    expect(await unseal(env, sessionFrom(res))).toMatchObject({ t: 'ghu_123', r: 'ghr_1', l: 'akhiakl' });
+    expect(cookies(res).some((c) => c.startsWith('dh_in=1') && !c.includes('HttpOnly'))).toBe(true);
+    expect(JSON.parse(String(spy.mock.calls[0]![1]!.body))).toMatchObject({ client_id: 'Iv1.abc', client_secret: 's3cret', code: 'c' });
+  });
+  it('a cookie sealed with another secret is not a session', async () => {
+    const v = await seal({ SESSION_SECRET: 'y'.repeat(40) }, { t: 't', l: 'x' });
+    expect(await unseal(env, v)).toBeUndefined();
+    const res = await call(cfSession, ctx('https://x/api/session', { cookie: `${SESSION_COOKIE}=${v}` }));
+    expect(res.status).toBe(401);
+  });
+  it('session reports the login, and refreshes an expired token', async () => {
+    const v = await seal(env, { t: 'old', r: 'ghr_1', e: Date.now() - 1000, l: 'akhiakl' });
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(Response.json({ access_token: 'new', refresh_token: 'ghr_2', expires_in: 28800 }));
+    const res = await call(cfSession, ctx('https://x/api/session', { cookie: `${SESSION_COOKIE}=${v}` }));
+    expect(await res.json()).toEqual({ login: 'akhiakl' });
+    expect(await unseal(env, sessionFrom(res))).toMatchObject({ t: 'new', r: 'ghr_2' });
+  });
+  it('logout needs a same-origin request', async () => {
+    expect((await call(cfLogout, ctx('https://x/api/auth/logout', { method: 'POST' }))).status).toBe(403);
+    const res = await call(cfLogout, ctx('https://x/api/auth/logout', { method: 'POST', headers: { Origin: 'https://x', 'X-DesignHub': '1' } }));
+    expect(cookies(res).every((c) => c.includes('Max-Age=0'))).toBe(true);
+  });
+  it('setup conversion closes once the app is configured', async () => {
+    expect((await call(cfConvert, ctx('https://x/api/setup/convert', { method: 'POST', headers: { Origin: 'https://x', 'X-DesignHub': '1' } }))).status).toBe(410);
+    expect((await call(cfConvert, ctx('https://x/api/setup/convert', { method: 'POST' }, {}))).status).toBe(403);
   });
 });
 
-describe('vercel wrapper', () => {
-  it('reads env from process.env', async () => {
-    vi.stubEnv('GITHUB_CLIENT_ID', 'Iv1.v');
-    const res = vercelLogin(new Request('https://v.example/api/auth/login'));
-    expect(new URL(res.headers.get('Location')!).searchParams.get('client_id')).toBe('Iv1.v');
-    vi.unstubAllEnvs();
+describe('github proxy', () => {
+  const proxy = async (path: string, init: RequestInit & { cookie?: string } = {}) =>
+    call(cfProxy, ctx(`https://x/api/github/${path}`, init, env, { path: path.split('?')[0]!.split('/') }));
+  it('adds the token from the session and passes ETags through', async () => {
+    const v = await seal(env, { t: 'ghu_9', l: 'me' });
+    const spy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('{}', { headers: { ETag: '"e1"', 'Content-Type': 'application/json' } }));
+    const res = await proxy('repos/o/r/pulls?state=open', { cookie: `${SESSION_COOKIE}=${v}`, headers: { 'If-None-Match': '"e0"' } });
+    expect(res.headers.get('ETag')).toBe('"e1"');
+    expect(res.headers.get('Vary')).toBe('Cookie');
+    const [url, init] = spy.mock.calls[0]! as [string, RequestInit];
+    expect(url).toBe('https://api.github.com/repos/o/r/pulls?state=open');
+    expect((init.headers as Record<string, string>).Authorization).toBe('Bearer ghu_9');
+    expect((init.headers as Record<string, string>)['If-None-Match']).toBe('"e0"');
+  });
+  it('is read only, allowlisted, and needs a session', async () => {
+    const spy = vi.spyOn(globalThis, 'fetch');
+    const v = await seal(env, { t: 'ghu_9', l: 'me' });
+    expect((await proxy('repos/o/r/pulls', { method: 'POST', cookie: `${SESSION_COOKIE}=${v}` })).status).toBe(405);
+    expect((await proxy('repos/o/r/contents/.env', { cookie: `${SESSION_COOKIE}=${v}` })).status).toBe(403);
+    expect((await proxy('user/emails', { cookie: `${SESSION_COOKIE}=${v}` })).status).toBe(403);
+    expect((await proxy('user')).status).toBe(401);
+    expect(spy).not.toHaveBeenCalled();
+  });
+});
+
+describe('github app identity', () => {
+  it('signs an RS256 app JWT from a PKCS#1 key as GitHub issues it', async () => {
+    const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
+    const pem = privateKey.export({ type: 'pkcs1', format: 'pem' }).toString();
+    const jwt = await appJwt({ GITHUB_APP_ID: '42', GITHUB_APP_PRIVATE_KEY: pem.replace(/\n/g, '\\n') }, 1000);
+    const [h, b, sig] = jwt.split('.');
+    expect(JSON.parse(Buffer.from(b!, 'base64url').toString())).toEqual({ iat: 970, exp: 1540, iss: '42' });
+    expect(createVerify('RSA-SHA256').update(`${h}.${b}`).verify(publicKey, Buffer.from(sig!, 'base64url'))).toBe(true);
+  });
+  it('wraps PKCS#1 into PKCS#8 byte for byte like OpenSSL', () => {
+    const { privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
+    const p1 = privateKey.export({ type: 'pkcs1', format: 'der' });
+    const p8 = privateKey.export({ type: 'pkcs8', format: 'der' });
+    expect(Buffer.from(pkcs1To8(new Uint8Array(p1)))).toEqual(p8);
   });
 });
 

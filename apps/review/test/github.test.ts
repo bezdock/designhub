@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GitHubSource } from '../src/lib/github';
+import { API, GitHubSource } from '../src/lib/github';
 import type { Target } from '../src/lib/source';
 
 type Call = { method: string; url: string; body?: unknown };
@@ -24,15 +24,17 @@ const b64 = (s: string) => Buffer.from(s).toString('base64');
 describe('GitHubSource', () => {
   it('reads only design/ blobs, decodes UTF-8 and caches by sha', async () => {
     const { f, calls } = mock({
-      'GET /repos/o/r/git/trees/main': { tree: [
+      'GET /repos/o/r/git/ref/heads/main': { object: { sha: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' } },
+      'GET /repos/o/r/git/trees/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa': { tree: [
         { path: 'design/brand.md', type: 'blob', sha: 's1' },
         { path: 'src/App.tsx', type: 'blob', sha: 's2' },
       ], truncated: false },
       'GET /repos/o/r/git/blobs/s1': { content: b64('# Brand — naïve'), encoding: 'base64' },
     });
-    const gh = new GitHubSource('t', f);
+    const gh = new GitHubSource({ token: 't', base: API, fetch: f });
     const s = await gh.snapshot(repo, 'main');
     expect(s.files).toEqual({ 'design/brand.md': '# Brand — naïve' });
+    expect(s.sha).toBe('aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa');
     expect(s.paths.has('src/App.tsx')).toBe(true);
     await gh.snapshot(repo, 'main');
     expect(calls.filter((c) => c.url.includes('/blobs/')).length).toBe(1);
@@ -47,7 +49,7 @@ describe('GitHubSource', () => {
       'PATCH /repos/o/r/git/refs/heads/agent%2Fx': {},
     });
     const target: Target = { repo, kind: 'pr', ref: 'agent/x', number: 3, writable: true };
-    const res = await new GitHubSource('t', f).commit(target, { 'design/a.json': '{}\n', 'design/manifest.json': '{}' }, 'design: approve a');
+    const res = await new GitHubSource({ token: 't', base: API, fetch: f }).commit(target, { 'design/a.json': '{}\n', 'design/manifest.json': '{}' }, 'design: approve a');
     expect(res).toEqual({ sha: 'c2' });
     expect(calls.map((c) => `${c.method} ${c.url}`)).toEqual([
       'GET /repos/o/r/git/ref/heads/agent%2Fx',
@@ -60,6 +62,28 @@ describe('GitHubSource', () => {
     expect(calls[3]!.body).toEqual({ message: 'design: approve a', tree: 't2', parents: ['h1'] });
   });
 
+  it('commits on top of the reviewed sha without forcing the ref', async () => {
+    const { f, calls } = mock({
+      'GET /repos/o/r/git/commits/p1': { tree: { sha: 't1' } },
+      'POST /repos/o/r/git/trees': { sha: 't2' },
+      'POST /repos/o/r/git/commits': { sha: 'c2' },
+      'PATCH /repos/o/r/git/refs/heads/x': {},
+    });
+    await new GitHubSource({ token: 't', base: API, fetch: f }).commit({ repo, kind: 'pr', ref: 'x', number: 1, writable: true }, { 'design/a': 'x' }, 'm', 'p1');
+    expect(calls.some((c) => c.url.includes('/git/ref/heads/'))).toBe(false);
+    expect(calls.at(-1)!.body).toEqual({ sha: 'c2', force: false });
+  });
+
+  it('browser mode reads through the proxy with no token', async () => {
+    const seen: { url: string; auth: string | null }[] = [];
+    const f = (async (url: string, init: RequestInit = {}) => {
+      seen.push({ url, auth: new Headers(init.headers).get('Authorization') });
+      return Response.json({ login: 'me' });
+    }) as typeof fetch;
+    await new GitHubSource({ fetch: f }).user();
+    expect(seen).toEqual([{ url: '/api/github/user', auth: null }]);
+  });
+
   it('opens a PR instead of writing to the default branch', async () => {
     const { f, calls } = mock({
       'GET /repos/o/r/git/ref/heads/main': { object: { sha: 'h1' } },
@@ -70,14 +94,14 @@ describe('GitHubSource', () => {
       'PATCH /repos/o/r/git/refs/heads/designhub': {},
       'POST /repos/o/r/pulls': { number: 9, html_url: 'u', title: 'Design review decisions', updated_at: 'x' },
     });
-    const res = await new GitHubSource('t', f).commit({ repo, kind: 'branch', ref: 'main', writable: true }, { 'design/a': 'x' }, 'm');
+    const res = await new GitHubSource({ token: 't', base: API, fetch: f }).commit({ repo, kind: 'branch', ref: 'main', writable: true }, { 'design/a': 'x' }, 'm');
     expect(res.target).toMatchObject({ kind: 'pr', number: 9, baseRef: 'main' });
     expect(calls.some((c) => c.method === 'PATCH' && c.url.includes('/heads/main'))).toBe(false);
     expect((calls.find((c) => c.url === '/repos/o/r/pulls')!.body as { base: string }).base).toBe('main');
   });
 
   it('refuses fork PRs and surfaces API errors', async () => {
-    const gh = new GitHubSource('t', mock({}).f);
+    const gh = new GitHubSource({ token: 't', base: API, fetch: mock({}).f });
     await expect(gh.commit({ repo, kind: 'pr', ref: 'x', writable: false }, {}, 'm')).rejects.toThrow(/fork/);
     await expect(gh.user()).rejects.toThrow(/404 Not Found/);
   });
@@ -97,7 +121,7 @@ describe('GitHubSource', () => {
         { number: 2, title: 'b', html_url: 'u2', updated_at: '1', head: { ref: 'b', repo: { full_name: 'o/r' } }, base: { ref: 'main' } },
       ],
     });
-    const gh = new GitHubSource('t', f);
+    const gh = new GitHubSource({ token: 't', base: API, fetch: f });
     expect(await gh.repos()).toEqual([repo]);
     const ts = await gh.targets(repo);
     expect(ts.map((t) => `${t.kind}:${t.number ?? t.ref}`)).toEqual(['pr:1', 'branch:main']);

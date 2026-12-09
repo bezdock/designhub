@@ -12,7 +12,7 @@ Everything lives in each project's own repo under `design/` (tokens, component c
 |---|---|---|
 | Format | `packages/format` | Zod schemas, validator (aliases, themes, APCA + WCAG contrast, contract rules, SVG rules, status rules), manifest, `DESIGN.md` + CSS + Tailwind v4 + TS generation, code checks |
 | MCP server | `packages/mcp` | 8 tools, compact text, every reply starts with `rev`. Orient costs ~100 tokens |
-| Review app | `apps/review` | Inbox of `in_review` items across repos, previews in light and dark, PR diff, Approve / Reject with note. Decisions are commits on the PR branch |
+| Review app | `apps/review` | Inbox of `in_review` items across repos, previews in light and dark, PR diff. Approve / Reject queue up; Submit review writes one commit on the PR branch and posts the `DesignHub review` check |
 | Plugin | `plugin/` | MCP server + hooks + skills for Claude Code, bundled (no npm install) |
 | CI | `check/` | GitHub Action: validation, drift, approvals only through the review app |
 
@@ -22,8 +22,9 @@ Spec: [docs/SPEC.md](docs/SPEC.md).
 
 1. In Claude Code: `/plugin marketplace add bezdock/designhub`, then `/plugin install designhub@designhub`.
 2. Ask Claude for UI work. With no `design/` yet, the `designhub-bootstrap` skill proposes one (brand intake, tokens from your existing CSS, contracts), all `in_review`.
-3. Agents open a PR with their `design/` changes. Review it in DesignHub Review; Approve and Reject commit to that branch. Merge on GitHub.
-4. Add the CI gate:
+3. Agents open a PR with their `design/` changes. Review it in DesignHub Review: queue Approve and Reject, then Submit review (one commit on the PR branch). Merge on GitHub.
+4. Make the `DesignHub review` check required on your default branch (Settings, Branches). Only the DesignHub GitHub App can post it, so an agent cannot approve its own work, even with your git credentials.
+5. Add the CI gate:
 
 ```yaml
 # .github/workflows/design.yml
@@ -34,7 +35,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
-      - uses: bezdock/designhub/check@main
+      - uses: bezdock/designhub/check@v1
 ```
 
 What the plugin enforces while Claude works:
@@ -47,13 +48,15 @@ What the plugin enforces while Claude works:
 ## Deploy the review app (Cloudflare Pages)
 
 Pages project via Git integration on `bezdock/designhub`, production branch `main`:
-root directory `apps/review`, framework None, build command `cd ../.. && pnpm install --frozen-lockfile && pnpm build:review`, output `dist`, env `NODE_VERSION=22`, `SKIP_DEPENDENCY_INSTALL=1`. Sign-in functions are in `apps/review/functions/` (Vercel equivalents in `apps/review/api/`).
+root directory `apps/review`, framework None, build command `cd ../.. && pnpm install --frozen-lockfile && pnpm build:review`, output `dist`, env `NODE_VERSION=22`, `SKIP_DEPENDENCY_INSTALL=1`. Edge functions are in `apps/review/functions/`, with their logic in `apps/review/server/`.
 
-1. Open `https://<deployment>/setup`, press Create GitHub App (pre-filled: private, Contents + Pull requests write).
-2. Add the two values it shows to the Pages project (Settings, Variables and Secrets) as `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET`, then redeploy.
+1. Open `https://<deployment>/setup`, press Create GitHub App (pre-filled: private, Contents + Pull requests + Checks write).
+2. Add the values it shows to the Pages project (Settings, Variables and Secrets): `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `GITHUB_APP_ID`, `GITHUB_APP_PRIVATE_KEY`, plus `SESSION_SECRET` (any random 32+ characters). Redeploy. `/setup` closes once `GITHUB_CLIENT_ID` is set.
 3. Install the app on the repos that have `design/`, and sign in. `/?demo` works without any setup and never writes to GitHub.
 
-Keys: `j` / `k` move, `a` approve, `r` reject (note inline, `⌘↵` to send), `A` approve all without problems, `1`-`5` switch views.
+Security model: the GitHub user token stays in an AES-GCM sealed, HttpOnly cookie; the browser reads GitHub through a read-only proxy (`/api/github/*`) and writes only through `/api/review/submit`. Pages ship a `script-src 'self'` CSP.
+
+Keys: `j` / `k` move, `a` approve, `r` reject (note inline, `⌘↵` to queue), `u` undo, `A` approve all without problems, `s` submit review, `1`-`5` switch views.
 
 ## Develop
 
@@ -65,7 +68,7 @@ pnpm --filter @designhub/review dev   # http://localhost:4317/?demo
 node packages/format/dist/cli.js check fixtures/sample
 ```
 
-`plugin/dist`, `design/generated` and `packages/format/schemas` are committed build outputs; CI fails if they are stale.
+`design/generated` and `packages/format/schemas` are committed build outputs; CI fails if they are stale. `plugin/dist` is not on `main`: run the **release** workflow (Actions, version `X.Y.Z` matching `plugin.json`) to build it, smoke-test a fresh install, tag `vX.Y.Z` and move `v1`. The marketplace entry and `check@v1` read that tag.
 
 ## Choices that differ from the spec
 
