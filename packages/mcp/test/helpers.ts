@@ -1,3 +1,4 @@
+import { getEncoding } from 'js-tiktoken';
 import { cpSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -29,4 +30,9 @@ export async function connect(root: string) {
  * Conservative token estimate for tool I/O (~3 chars per token for dense identifier-heavy text).
  * Real tokenizers usually land lower, so budgets measured with this are upper bounds.
  */
-export const estimateTokens = (s: string) => Math.ceil(s.length / 3);
+const bpe = getEncoding('o200k_base');
+/**
+ * Token count for budget checks. Claude's tokenizer is not public, so this takes a real BPE count (o200k_base)
+ * and a dense-text bound (3 chars per token, typical for terse key: value output), whichever is larger.
+ */
+export const estimateTokens = (s: string) => Math.max(bpe.encode(s).length, Math.ceil(s.length / 3));

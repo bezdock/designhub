@@ -1,9 +1,9 @@
-import { contrast, hexOf, THRESHOLDS } from './color.js';
+import { contrast, flatten, hexOf, THRESHOLDS } from './color.js';
 import { items, type Design } from './load.js';
-import { buildManifest, manifestJson } from './manifest.js';
-import { type ColorValue, type Contract, MANIFEST_MAX_BYTES, Manifest, TOKEN_TYPES, type TokenType } from './schema.js';
+import { buildManifest, GENERATOR_VERSION, manifestJson } from './manifest.js';
+import { type ColorValue, type Contract, MANIFEST_MAX_BYTES, Manifest, type Pair, TOKEN_TYPES, type TokenType } from './schema.js';
 import { checkSvg } from './svg.js';
-import { aliasTarget, containsAlias, flattenFile, isAlias, resolveToken, type Token, tokenSet } from './tokens.js';
+import { aliasTarget, containsAlias, flattenFile, isAlias, resolveToken, type Token, type TokenSet, tokenSet } from './tokens.js';
 import { utf8Bytes, type Violation } from './violation.js';
 
 export const BRAND_MAX_LINES = 60;
@@ -88,22 +88,20 @@ export function validateDesign(design: Design, opts: ValidateOptions = {}): Viol
 
   for (const f of design.tokenFiles) {
     for (const pair of f.meta?.pairs ?? []) {
-      const [fg, bg, size = 'body'] = pair;
-      const min = THRESHOLDS[size];
       for (const [theme, set] of sets) {
+        const where = (fg: string, bg: string) => `${fg} on ${bg}${theme ? ` [${theme}]` : ''}`;
         try {
-          const a = resolveToken(set, fg);
-          const b = resolveToken(set, bg);
-          if (a.type !== 'color' || b.type !== 'color') throw new Error('pair tokens must be colors');
-          const c = contrast(hexOf(a.value as ColorValue), hexOf(b.value as ColorValue));
-          if (c.lc < min.lc || c.wcag < min.wcag) {
+          const r = pairContrast(set, pair);
+          if (!r) continue;
+          if (!r.ok) {
             push({
               path: f.path, rule: 'contrast', severity: 'error',
-              msg: `${fg} on ${bg}${theme ? ` [${theme}]` : ''}: Lc ${c.lc} (min ${min.lc}), WCAG ${c.wcag} (min ${min.wcag})`,
+              msg: `${where(r.fg, r.bg)}: Lc ${r.lc} (min ${r.min.lc}), WCAG ${r.wcag} (min ${r.min.wcag})`,
               fix: 'adjust lightness of the foreground or surface',
             });
           }
         } catch (e) {
+          const { fg, bg } = pairParts(pair);
           push({ path: f.path, rule: 'contrast', severity: 'error', msg: `pair ${fg}/${bg}: ${(e as Error).message}` });
         }
       }
@@ -182,6 +180,14 @@ export function validateDesign(design: Design, opts: ValidateOptions = {}): Viol
   } else {
     const r = Manifest.safeParse(design.manifestRaw);
     if (!r.success) push({ path: 'design/manifest.json', rule: 'manifest', severity: 'error', msg: r.error.issues[0]?.message ?? 'invalid' });
+    const gen = (design.manifestRaw as { gen?: unknown }).gen;
+    if (gen !== GENERATOR_VERSION) {
+      push({
+        path: 'design/manifest.json', rule: 'generator-version', severity: 'error',
+        msg: `written by DesignHub generator ${gen === undefined ? '0 (before versioning)' : `v${String(gen)}`}, this DesignHub is v${GENERATOR_VERSION}`,
+        fix: 'use the same DesignHub release for the plugin, check action and review app, then rebuild (designhub-format build)',
+      });
+    }
     const bytes = utf8Bytes(JSON.stringify(design.manifestRaw));
     if (bytes > MANIFEST_MAX_BYTES) push({ path: 'design/manifest.json', rule: 'manifest-size', severity: 'error', msg: `${bytes} B > ${MANIFEST_MAX_BYTES} B` });
     if (opts.drift !== false) {
@@ -246,4 +252,56 @@ function dedupe(vs: Violation[]): Violation[] {
     seen.add(k);
     return true;
   });
+}
+
+export const CONTRAST_MARGIN = 5;
+
+/** A pair in object form, whichever way it was written. */
+export function pairParts(p: Pair): { fg: string; bg: string; size: 'body' | 'large' | 'ui'; over?: string; exempt?: string } {
+  return Array.isArray(p) ? { fg: p[0], bg: p[1], size: p[2] ?? 'body' } : { ...p, size: p.size ?? 'body' };
+}
+
+export interface PairContrast { fg: string; bg: string; size: 'body' | 'large' | 'ui'; fgHex: string; bgHex: string; lc: number; wcag: number; min: { lc: number; wcag: number }; ok: boolean }
+
+/**
+ * Contrast of a declared pair in one theme, with translucent colors composited first (fg over bg, bg over `over`).
+ * Undefined for an exempt pair. Throws when the pair cannot be resolved.
+ */
+export function pairContrast(set: TokenSet, pair: Pair): PairContrast | undefined {
+  const p = pairParts(pair);
+  if (p.exempt) return undefined;
+  const a = resolveToken(set, p.fg);
+  const b = resolveToken(set, p.bg);
+  if (a.type !== 'color' || b.type !== 'color') throw new Error('pair tokens must be colors');
+  const bv = b.value as ColorValue;
+  let bgHex = hexOf(bv);
+  if ((bv.alpha ?? 1) < 1) {
+    if (!p.over) throw new Error(`${p.bg} is translucent; name the opaque surface under it with "over"`);
+    const u = resolveToken(set, p.over);
+    if (u.type !== 'color' || ((u.value as ColorValue).alpha ?? 1) < 1) throw new Error(`${p.over} must be an opaque color`);
+    bgHex = flatten(bv, hexOf(u.value as ColorValue));
+  }
+  const fgHex = flatten(a.value as ColorValue, bgHex);
+  const c = contrast(fgHex, bgHex);
+  const min = THRESHOLDS[p.size];
+  return { fg: p.fg, bg: p.bg, size: p.size, fgHex, bgHex, ...c, min, ok: c.lc >= min.lc && c.wcag >= min.wcag };
+}
+
+/** Pairs that pass but sit within CONTRAST_MARGIN Lc of the minimum: worth a reviewer's look, not a failure. */
+export function contrastMargins(design: Design): Violation[] {
+  const out: Violation[] = [];
+  const themes = design.themes.length ? design.themes : [undefined];
+  for (const theme of themes) {
+    const set = tokenSet(design, theme);
+    for (const f of design.tokenFiles) {
+      for (const pair of f.meta?.pairs ?? []) {
+        let r: PairContrast | undefined;
+        try { r = pairContrast(set, pair); } catch { continue; }
+        if (r?.ok && r.lc < r.min.lc + CONTRAST_MARGIN) {
+          out.push({ path: f.path, rule: 'contrast-margin', severity: 'warn', msg: `${r.fg} on ${r.bg}${theme ? ` [${theme}]` : ''}: Lc ${r.lc}, within ${CONTRAST_MARGIN} of the ${r.min.lc} minimum` });
+        }
+      }
+    }
+  }
+  return out;
 }

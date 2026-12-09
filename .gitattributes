@@ -1,0 +1,3 @@
+design/generated/** linguist-generated=true
+fixtures/sample/design/generated/** linguist-generated=true
+packages/format/schemas/** linguist-generated=true

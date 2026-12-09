@@ -38,12 +38,18 @@ jobs:
       - uses: bezdock/designhub/check@v1
 ```
 
+The job needs `permissions: { contents: read, pull-requests: write }`. On a PR it validates `design/`, checks the UI files the PR changes, and keeps one sticky comment with pending items, violations, new ignores and a Review App link. Set `comment: false` to skip the comment, or `review-url` for a self-hosted app. Adding `design/generated/** linguist-generated` to `.gitattributes` folds generated files in PR diffs.
+
 What the plugin enforces while Claude works:
 
 - Session start: the manifest (~150 tokens) and any rejection notes are injected.
 - Before an edit: raw colors, px font sizes, off-scale spacing or radius, raw durations, unknown tokens and draft/deprecated tokens are blocked with the token to use instead. Hand edits to `design/` are blocked (`design_propose` validates and keeps status).
 - After an edit: impeccable's detector runs if the project has `impeccable` installed.
 - Stop: changed files are checked; Claude cannot finish with violations (3 rounds max).
+- Shell: commands that write into `design/` (redirects, `sed -i`, `tee`, `cp`, `mv`, scripts) are blocked, and a `design/` change that appears after any Bash call without `design_propose` stops the turn. Git moves (checkout, pull, rebase) re-baseline.
+- Escapes need a reason: `designhub-ignore[hardcoded-color]: brand partner logo` on the line or the line above. A bare `designhub-ignore` is an error, and CI lists every ignore a PR adds.
+- `manifest.json` carries `gen`, the generator version. Tools refuse a `design/` written by a newer generator instead of misreading it; update the plugin.
+- Contrast pairs can be `{ "fg", "bg", "size", "over", "exempt" }`: `size: "ui"` checks non-text 3:1, translucent colors are composited over `over`, `exempt` (with a reason) skips decorative pairs, and pairs within 5% of the minimum are warned about.
 
 ## Deploy the review app (Cloudflare Pages)
 

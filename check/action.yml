@@ -1,12 +1,18 @@
 name: DesignHub check
-description: Validate design/, fail on stale manifest or generated files, and reject approvals made outside DesignHub Review.
+description: Validate design/ and the UI code a PR changes, fail on stale manifest or generated files, reject approvals made outside DesignHub Review, and keep one summary comment on the PR.
 inputs:
   base:
-    description: Git ref to compare against for the approval guard. Defaults to the pull request base.
+    description: Git ref to compare against for the approval guard and changed files. Defaults to the pull request base.
     default: ''
   root:
     description: Repo root that contains design/.
     default: '.'
+  comment:
+    description: Post or update one DesignHub comment on the PR (needs `permissions: pull-requests: write`).
+    default: 'true'
+  review-url:
+    description: Where DesignHub Review runs, for the comment's deep link.
+    default: 'https://designhub.bezdock.com'
 runs:
   using: composite
   steps:
@@ -18,6 +24,12 @@ runs:
       env:
         BASE: ${{ inputs.base || github.event.pull_request.base.sha }}
         ROOT: ${{ inputs.root }}
+        COMMENT: ${{ inputs.comment }}
+        DESIGNHUB_PR: ${{ github.event.pull_request.number }}
+        DESIGNHUB_REVIEW_URL: ${{ inputs.review-url }}
+        GITHUB_TOKEN: ${{ github.token }}
       run: |
         if [ -n "$BASE" ]; then git fetch --no-tags --depth=200 origin "$BASE" >/dev/null 2>&1 || true; fi
-        node "$GITHUB_ACTION_PATH/../plugin/dist/ci.mjs" --root "$ROOT" ${BASE:+--base "$BASE"}
+        FLAGS=""
+        if [ "$COMMENT" = "true" ] && [ -n "$DESIGNHUB_PR" ]; then FLAGS="--comment"; fi
+        node "$GITHUB_ACTION_PATH/../plugin/dist/ci.mjs" --root "$ROOT" ${BASE:+--base "$BASE"} $FLAGS

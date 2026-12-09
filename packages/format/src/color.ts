@@ -50,6 +50,16 @@ export function rgb255(hex: string): [number, number, number] {
   return [Math.round(c.r * 255), Math.round(c.g * 255), Math.round(c.b * 255)];
 }
 
+/** Composite a possibly translucent DTCG color over an opaque hex surface, in sRGB. */
+export function flatten(v: ColorValue, underHex: string): string {
+  const a = v.alpha ?? 1;
+  const top = rgb255(hexOf(v));
+  if (a >= 1) return hexOf(v);
+  const under = rgb255(underHex);
+  const mix = top.map((t, i) => Math.round(t * a + under[i]! * (1 - a)));
+  return `#${mix.map((n) => n.toString(16).padStart(2, '0')).join('')}`;
+}
+
 /** APCA Lc (absolute) and WCAG 2 ratio for a text color on a background. */
 export function contrast(fgHex: string, bgHex: string): { lc: number; wcag: number } {
   const lc = Math.abs(Number(APCAcontrast(sRGBtoY(rgb255(fgHex)), sRGBtoY(rgb255(bgHex)))));

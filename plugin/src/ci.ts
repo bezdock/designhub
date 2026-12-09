@@ -1,7 +1,8 @@
-// CI gate for a repo's design/ folder (spec 6.4). Usage: node ci.mjs [--base <git ref>] [--root <dir>]
+// CI gate for a repo's design/ folder and the UI code a PR changes (spec 6.4).
+// Usage: node ci.mjs [--base <git ref>] [--root <dir>] [--comment]
 import { execFileSync } from 'node:child_process';
 import { resolve } from 'node:path';
-import { checkPaths, generatedDrift, itemContent, loadDesign, parseDesign, readDesignFiles, reviewItems, type Violation } from '@designhub/format';
+import { checkPaths, contrastMargins, findIgnores, generatedDrift, itemContent, loadDesign, parseDesign, readDesignFiles, type ReviewItem, reviewItems, UI_FILE_RE, type Violation } from '@designhub/format';
 
 export const APPROVAL_TRAILER = (login: string) => `Reviewed in DesignHub by @${login}`;
 
@@ -46,6 +47,37 @@ export function statusGuard(base: Record<string, string>, head: Record<string, s
   return out;
 }
 
+/** UI files a PR adds or changes, relative to root. */
+export function changedUiFiles(root: string, base: string): string[] {
+  try {
+    return git(root, 'diff', '--name-only', '--diff-filter=AMR', '--relative', `${base}...HEAD`).split('\n').filter((p) => p && !p.startsWith('design/') && UI_FILE_RE.test(p));
+  } catch {
+    return [];
+  }
+}
+
+export interface AddedIgnore { path: string; line: number; reason?: string; text: string }
+
+/** designhub-ignore comments a PR adds, so reviewers see every raw-value override. */
+export function addedIgnores(root: string, base: string): AddedIgnore[] {
+  let diff = '';
+  try { diff = git(root, 'diff', '-U0', '--relative', `${base}...HEAD`); } catch { return []; }
+  const out: AddedIgnore[] = [];
+  let file = '';
+  let line = 0;
+  for (const l of diff.split('\n')) {
+    if (l.startsWith('+++ ')) { file = l.slice(6); continue; }
+    const h = /^@@ -\d+(?:,\d+)? \+(\d+)/.exec(l);
+    if (h) { line = Number(h[1]); continue; }
+    if (l.startsWith('+')) {
+      const ig = findIgnores(l.slice(1))[0];
+      if (ig && UI_FILE_RE.test(file)) out.push({ path: file, line, ...(ig.reason ? { reason: ig.reason } : {}), text: ig.text });
+      line++;
+    }
+  }
+  return out;
+}
+
 export function runCi(root: string, base?: string): Violation[] {
   const design = loadDesign(root);
   const vs = [...checkPaths(root, undefined, { drift: true })];
@@ -53,8 +85,57 @@ export function runCi(root: string, base?: string): Violation[] {
   if (base) {
     const head = readDesignFiles(root);
     vs.push(...statusGuard(filesAt(root, base), head, (p) => { try { return git(root, 'log', '-1', '--format=%B', '--', p); } catch { return ''; } }));
+    // the same checks the local hooks run, so skipping a hook (Bash edits, the Stop cap) does not get raw values merged
+    const ui = changedUiFiles(root, base);
+    if (ui.length) vs.push(...checkPaths(root, ui));
+    for (const ig of addedIgnores(root, base)) {
+      vs.push({ path: ig.path, line: ig.line, rule: 'ignore-added', severity: 'warn', msg: ig.reason ? `raw value allowed: ${ig.reason}` : 'designhub-ignore without a reason' });
+    }
   }
   return vs;
+}
+
+/** Items the PR changed that still wait for a human, for the PR comment. */
+export function pendingChanges(base: Record<string, string>, head: Record<string, string>): ReviewItem[] {
+  const before = new Map(reviewItems(parseDesign(base, { exists: () => true })).map((i) => [i.id, i]));
+  return reviewItems(parseDesign(head, { exists: () => true })).filter((it) => {
+    if (it.status !== 'in_review' && it.status !== 'draft') return false;
+    const prev = before.get(it.id);
+    return !prev || prev.status !== it.status || contentOf(base, prev) !== contentOf(head, it);
+  });
+}
+
+export const COMMENT_MARK = '<!-- designhub-pr-comment -->';
+
+export function commentBody(o: { repo: string; pr: number; reviewUrl: string; pending: ReviewItem[]; vs: Violation[]; ignores: AddedIgnore[] }): string {
+  const link = `${o.reviewUrl.replace(/\/$/, '')}/?repo=${encodeURIComponent(o.repo)}&pr=${o.pr}`;
+  const errors = o.vs.filter((v) => v.severity === 'error');
+  const margins = o.vs.filter((v) => v.rule === 'contrast-margin');
+  const row = (i: ReviewItem) => `| ${i.kind} | \`${i.token ?? i.name}\` | ${i.status === 'draft' ? 'rejected, waiting for the agent' : 'to review'} |`;
+  const lines = [
+    COMMENT_MARK,
+    '### DesignHub',
+    o.pending.length ? `**${o.pending.length} design change${o.pending.length === 1 ? '' : 's'} waiting for review.** [Review in DesignHub](${link})` : `Nothing waiting for review. [Open in DesignHub](${link})`,
+    '',
+  ];
+  if (o.pending.length) lines.push('| Kind | Item | State |', '| --- | --- | --- |', ...o.pending.slice(0, 30).map(row), ...(o.pending.length > 30 ? [`| | and ${o.pending.length - 30} more | |`] : []), '');
+  if (errors.length) lines.push(`**${errors.length} blocking problem${errors.length === 1 ? '' : 's'}** (see the check's annotations).`, '');
+  if (o.ignores.length) lines.push(`**Raw-value overrides added (${o.ignores.length})**`, ...o.ignores.slice(0, 20).map((i) => `- \`${i.path}:${i.line}\` ${i.reason ?? '(no reason)'}`), '');
+  if (margins.length) lines.push('**Contrast close to the limit**', ...margins.slice(0, 10).map((v) => `- ${v.msg}`), '');
+  return lines.join('\n').trim();
+}
+
+/** Create or update the one DesignHub comment on the PR. Best effort: forks get a read-only token. */
+export async function upsertComment(repo: string, pr: number, body: string, token: string, f: typeof fetch = fetch): Promise<string> {
+  const api = `https://api.github.com/repos/${repo}/issues`;
+  const h = { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'User-Agent': 'designhub-check', 'Content-Type': 'application/json' };
+  const list = await f(`${api}/${pr}/comments?per_page=100`, { headers: h });
+  if (!list.ok) return `could not read comments (${list.status})`;
+  const mine = ((await list.json()) as { id: number; body?: string }[]).find((c) => c.body?.startsWith(COMMENT_MARK));
+  const res = mine
+    ? await f(`${api}/comments/${mine.id}`, { method: 'PATCH', headers: h, body: JSON.stringify({ body }) })
+    : await f(`${api}/${pr}/comments`, { method: 'POST', headers: h, body: JSON.stringify({ body }) });
+  return res.ok ? (mine ? 'updated' : 'created') : `could not write the comment (${res.status}); give the workflow pull-requests: write`;
 }
 
 function annotate(v: Violation) {
@@ -73,4 +154,14 @@ if (process.argv[1] && /ci\.(mjs|ts|js)$/.test(process.argv[1])) {
   const errors = vs.filter((v) => v.severity === 'error').length;
   console.log(errors ? `designhub: ${errors} errors` : 'designhub: ok');
   process.exitCode = errors ? 1 : 0;
+  const base = arg('--base');
+  const pr = Number(process.env.DESIGNHUB_PR);
+  const repo = process.env.GITHUB_REPOSITORY;
+  if (argv.includes('--comment') && base && pr && repo && process.env.GITHUB_TOKEN) {
+    const body = commentBody({
+      repo, pr, reviewUrl: process.env.DESIGNHUB_REVIEW_URL || 'https://designhub.bezdock.com',
+      pending: pendingChanges(filesAt(root, base), readDesignFiles(root)), vs: [...vs, ...contrastMargins(loadDesign(root))], ignores: addedIgnores(root, base),
+    });
+    try { console.log(`designhub: PR comment ${await upsertComment(repo, pr, body, process.env.GITHUB_TOKEN)}`); } catch (e) { console.log(`designhub: PR comment skipped (${(e as Error).message})`); }
+  }
 }

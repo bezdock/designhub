@@ -6,6 +6,11 @@
       "type": "number",
       "const": 1
     },
+    "gen": {
+      "type": "integer",
+      "minimum": -9007199254740991,
+      "maximum": 9007199254740991
+    },
     "name": {
       "type": "string"
     },

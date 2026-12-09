@@ -6,7 +6,8 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { describe, expect, it } from 'vitest';
 import { readDesignFiles } from '@designhub/format';
-import { APPROVAL_TRAILER, runCi, statusGuard } from '../src/ci';
+import { addedIgnores, APPROVAL_TRAILER, changedUiFiles, COMMENT_MARK, commentBody, pendingChanges, runCi, statusGuard, upsertComment } from '../src/ci';
+import { shellWritesDesign } from '../src/hook';
 
 const PLUGIN = resolve(import.meta.dirname, '..');
 const REPO = resolve(PLUGIN, '..');
@@ -56,7 +57,7 @@ describe('hooks (bundled)', () => {
 
   it('session-start injects the manifest and rejected notes', () => {
     const ctx = hook('session-start', {}, root).hookSpecificOutput.additionalContext as string;
-    expect(ctx).toMatch(/^DesignHub manifest \(design\/\): \{"v":1,"name":"Ledgerline"/);
+    expect(ctx).toMatch(/^DesignHub manifest \(design\/\): \{"v":1,"gen":1,"name":"Ledgerline"/);
     expect(ctx).toContain('- component card: Card needs a border in dark mode');
     expect(ctx.length / 3).toBeLessThan(260);
   });
@@ -150,5 +151,61 @@ describe('bundled MCP server', () => {
     const r = await client.callTool({ name: 'design_manifest', arguments: {} });
     expect((r.content as { text: string }[])[0]!.text).toContain('"name":"Ledgerline"');
     await client.close();
+  });
+});
+
+describe('shell guard', () => {
+  it('lets the shell read design/ but not write it', () => {
+    for (const ok of ['cat design/manifest.json', 'grep -r color design/tokens | head', 'git add design/ && git commit -m x', 'ls src', 'sed -n 1,5p design/brand.md', 'find design -name "*.svg"', 'node /p/dist/cli.mjs check .']) expect(shellWritesDesign(ok), ok).toBeUndefined();
+    for (const bad of ['echo x > design/brand.md', "sed -i 's/a/b/' design/tokens/color.tokens.json", 'node -e "require(\'fs\').writeFileSync(\'design/x\', 1)"', 'rm -rf design/icons', 'cat x | tee design/brand.md', 'git checkout -- design/', 'cp a.json ./design/components/a.contract.json', 'python3 fix.py design/tokens']) expect(shellWritesDesign(bad), bad).toBeDefined();
+  });
+  it('pre-bash denies, post-bash catches a change it could not see coming, and git moves re-baseline', () => {
+    const root = repoCopy();
+    hook('session-start', { session_id: 'b', cwd: root }, root);
+    expect(hook('pre-bash', { cwd: root, tool_name: 'Bash', tool_input: { command: 'echo hi >> design/brand.md' } }, root).hookSpecificOutput.permissionDecision).toBe('deny');
+    expect(hook('post-bash', { cwd: root, tool_input: { command: 'ls' } }, root)).toBeUndefined();
+    // a script that writes design/ without naming it
+    writeFileSync(join(root, 'design/brand.md'), `${readFileSync(join(root, 'design/brand.md'), 'utf8')}\nextra\n`);
+    expect(hook('post-bash', { cwd: root, tool_input: { command: 'node scripts/fix.js' } }, root)).toMatchObject({ decision: 'block' });
+    writeFileSync(join(root, 'design/brand.md'), `${readFileSync(join(root, 'design/brand.md'), 'utf8')}more\n`);
+    expect(hook('post-bash', { cwd: root, tool_input: { command: 'git stash pop' } }, root)).toBeUndefined();
+  });
+});
+
+describe('ci on pull requests', () => {
+  const commit = (root: string, msg: string) => {
+    execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', 'add', '-A'], { cwd: root });
+    execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', msg], { cwd: root });
+  };
+  it('checks the UI files a PR changes and reports new raw-value overrides', () => {
+    const root = repoCopy();
+    mkdirSync(join(root, 'src/new'), { recursive: true });
+    writeFileSync(join(root, 'src/new/A.css'), '.a { color: #ff0000; }\n.b { color: #00ff00; } /* designhub-ignore: brand partner logo color */\n');
+    commit(root, 'ui');
+    expect(changedUiFiles(root, 'HEAD~1')).toEqual(['src/new/A.css']);
+    expect(addedIgnores(root, 'HEAD~1')).toEqual([{ path: 'src/new/A.css', line: 2, reason: 'brand partner logo color', text: expect.stringContaining('designhub-ignore') }]);
+    const rules = runCi(root, 'HEAD~1').map((v) => `${v.path}:${v.line} ${v.rule}`);
+    expect(rules).toContain('src/new/A.css:1 hardcoded-color');
+    expect(rules).toContain('src/new/A.css:2 ignore-added');
+    expect(rules).not.toContain('src/new/A.css:2 hardcoded-color');
+  });
+  it('writes one sticky PR comment with pending items and a deep link', async () => {
+    const base = readDesignFiles(FIXTURE);
+    const o = JSON.parse(base['design/components/button.contract.json']!);
+    o.rules.push('new'); o.$extensions.designhub = { status: 'in_review', by: 'agent' };
+    const head = { ...base, 'design/components/button.contract.json': JSON.stringify(o) };
+    const pending = pendingChanges(base, head);
+    expect(pending.map((i) => i.name)).toEqual(['button']);
+    const body = commentBody({ repo: 'o/r', pr: 3, reviewUrl: 'https://designhub.bezdock.com', pending, vs: [], ignores: [{ path: 'a.css', line: 2, reason: 'why', text: '' }] });
+    expect(body.startsWith(COMMENT_MARK)).toBe(true);
+    expect(body).toContain('https://designhub.bezdock.com/?repo=o%2Fr&pr=3');
+    expect(body).toContain('`a.css:2` why');
+    const calls: string[] = [];
+    const f = (async (url: string, init: RequestInit = {}) => {
+      calls.push(`${init.method ?? 'GET'} ${url}`);
+      return url.endsWith('per_page=100') ? Response.json([{ id: 9, body: `${COMMENT_MARK}\nold` }]) : Response.json({});
+    }) as typeof fetch;
+    expect(await upsertComment('o/r', 3, body, 't', f)).toBe('updated');
+    expect(calls.at(-1)).toBe('PATCH https://api.github.com/repos/o/r/issues/comments/9');
   });
 });

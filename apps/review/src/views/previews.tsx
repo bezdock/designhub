@@ -1,4 +1,4 @@
-import { contrast, flattenFile, type ReviewItem, THRESHOLDS, utf8Bytes } from '@designhub/format/core';
+import { flattenFile, pairContrast, pairParts, type ReviewItem, utf8Bytes } from '@designhub/format/core';
 import { type CSSProperties, useEffect, useState } from 'react';
 import type { Row } from '../lib/diff';
 import { type Contract, cssOf, type Design, hex, resolveCss, themeSets, type TokenSet } from '../lib/model';
@@ -198,25 +198,25 @@ export function ContrastTable({ design, path }: { design: Design; path: string }
   return (
     <Section title="Contrast pairs" aside={<span className="text-caption text-ink-muted">APCA Lc · WCAG 2</span>}>
       <div className="grid gap-2">
-        {pairs.map(([fg, bg, size = 'body']) => (
-          <div key={`${fg}/${bg}`} className="grid grid-cols-1 items-center gap-2 sm:grid-cols-[minmax(10rem,1fr)_repeat(auto-fit,minmax(11rem,1fr))]">
-            <div className="font-mono text-code text-ink-muted">{fg.replace('color.', '')} / {bg.replace('color.', '')} <span className="opacity-70">({size})</span></div>
-            {sets.map(({ theme, set }) => {
-              const a = resolveCss(set, fg);
-              const b = resolveCss(set, bg);
-              if (a?.type !== 'color' || b?.type !== 'color') return <div key={theme} className="text-caption text-status-deprecated">unresolved</div>;
-              const c = contrast(hex(a.value), hex(b.value));
-              const min = THRESHOLDS[size];
-              const ok = c.lc >= min.lc && c.wcag >= min.wcag;
-              return (
-                <div key={theme} className="flex items-center justify-between gap-3 rounded-control border border-line px-3 py-2" style={{ background: b.css, color: a.css }}>
-                  <span className={size === 'large' ? 'text-title-sm' : 'text-body-sm'}>{theme} sample</span>
-                  <span className="font-mono text-code">{ok ? '' : '✕ '}Lc {c.lc} · {c.wcag}:1</span>
-                </div>
-              );
-            })}
-          </div>
-        ))}
+        {pairs.map((pair) => {
+          const { fg, bg, size, exempt } = pairParts(pair);
+          return (
+            <div key={`${fg}/${bg}`} className="grid grid-cols-1 items-center gap-2 sm:grid-cols-[minmax(10rem,1fr)_repeat(auto-fit,minmax(11rem,1fr))]">
+              <div className="font-mono text-code text-ink-muted">{fg.replace('color.', '')} / {bg.replace('color.', '')} <span className="opacity-70">({exempt ? `exempt: ${exempt}` : size})</span></div>
+              {sets.map(({ theme, set }) => {
+                let c;
+                try { c = pairContrast(set, pair); } catch { return <div key={theme} className="text-caption text-status-deprecated">unresolved</div>; }
+                if (!c) return null;
+                return (
+                  <div key={theme} className="flex items-center justify-between gap-3 rounded-control border border-line px-3 py-2" style={{ background: c.bgHex, color: c.fgHex }}>
+                    <span className={size === 'large' ? 'text-title-sm' : 'text-body-sm'}>{theme} sample</span>
+                    <span className="font-mono text-code">{c.ok ? '' : '✕ '}Lc {c.lc} · {c.wcag}:1</span>
+                  </div>
+                );
+              })}
+            </div>
+          );
+        })}
       </div>
     </Section>
   );
