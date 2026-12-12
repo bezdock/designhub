@@ -1,17 +1,37 @@
 ---
 title: Self-hosting
-description: Run your own DesignHub review app on Cloudflare Pages, with its own GitHub App, secrets, kill switches and health check.
+description: Run your own DesignHub review app on Cloudflare Pages or with Docker on any host, with its own GitHub App, secrets, kill switches and health check.
 ---
 
 The hosted review app at designhub.bezdock.com works for any repository. Run your own if your code can't pass through a third party, or if you want the app under your own domain. It's the same code, Apache-2.0.
 
-## What you need
+There are two ways to run it. Both serve the same pages and API and use the same GitHub App and secrets.
 
-- A Cloudflare account (Pages, plus Workers KV and D1, all on the free plan)
-- A fork of [bezdock/designhub](https://github.com/bezdock/designhub), or the repo itself
-- Permission to create a GitHub App for your account or organization
+| | Cloudflare Pages | Docker, or Node on any host |
+| --- | --- | --- |
+| Good for | A free, global deploy that updates on every push | Your own servers, a private network, or another cloud |
+| Kill switches | Keys in a Workers KV namespace, live within a minute | Environment variables, applied on restart |
+| Needs | A Cloudflare account | Docker, or Node 22 or later, and HTTPS in front |
 
-## Create the Pages project
+You need permission to create a GitHub App for your account or organization. Docker needs no copy of the code: the setup command below uses the published image. Cloudflare Pages builds from a fork of [bezdock/designhub](https://github.com/bezdock/designhub).
+
+A self-hosted install serves only the review app. With `DESIGNHUB_MODE=app`, which the Docker image sets for you, the home page opens the sign-in screen, and the landing page, legal pages, free tools and sitemap aren't served. Nothing on it is indexed by search engines. Docs stay available at `/docs`.
+
+## Quick start with Docker
+
+On the machine that will run it, with Docker and Node 22 or later:
+
+```sh
+npx @bezdock/create-designhub
+```
+
+It asks for the address people will open, then opens a page that creates a private GitHub App through GitHub's own app-creation screen. It generates the session secret, writes `.env` and `compose.yaml` into a `designhub` folder, starts the container and tells you where to install the app. Run it with `--help` for the options, such as `--org` for an organization's app or `--no-start` to only write the files.
+
+If your browser is on another machine, open the page it prints through an SSH tunnel, or paste the address GitHub sends you to after creating the app.
+
+To update later, run `docker compose pull && docker compose up -d` in that folder.
+
+## Deploy on Cloudflare Pages
 
 In Cloudflare, create a Pages project with the Git integration, pointing at the repository, with `main` as the production branch:
 
@@ -25,6 +45,45 @@ In Cloudflare, create a Pages project with the Git integration, pointing at the 
 
 Edit `apps/review/wrangler.jsonc` to point at your own KV namespace (binding `FLAGS`) and D1 database (binding `DB`), or remove them. The app runs without both; the kill switches and the health check's storage probes need them.
 
+Add the secrets under Settings, Variables and Secrets, choosing **Production** and the **Secret** type. Save each one as a Secret, not plain text, since `wrangler.jsonc` manages the plain variables.
+
+For an app-only install, add `"DESIGNHUB_MODE": "app"` and `"DESIGNHUB_URL"` with your address to a `"vars"` block in `wrangler.jsonc`.
+
+## Run with Docker yourself
+
+The image is published as `ghcr.io/bezdock/designhub`, tagged with each release and `latest`. To build it from source instead, use the `Dockerfile` at the repository root: Node, the built site and one bundled server file.
+
+```sh
+docker build -t designhub --build-arg GITHUB_SHA=$(git rev-parse HEAD) .
+docker run -d -p 8787:8787 --env-file .env --restart unless-stopped designhub
+```
+
+Or, with `compose.yaml` from the repository root:
+
+```sh
+cp .env.example .env    # then fill it in
+docker compose up -d
+```
+
+Without Docker, build and start it with Node 22 or later:
+
+```sh
+pnpm install --frozen-lockfile
+pnpm build:review && pnpm --filter @designhub/review build:node
+PORT=8787 node apps/review/dist-node/server.mjs
+```
+
+Put it behind a reverse proxy that serves HTTPS (Caddy, nginx, a load balancer), and set `DESIGNHUB_URL` to the public address. Browsers only keep the sign-in cookie over HTTPS, except on `localhost`.
+
+| Variable | Value |
+| --- | --- |
+| `DESIGNHUB_URL` | The public address, such as `https://review.example.com`. Sign-in, the GitHub App and the check's links use it |
+| `DESIGNHUB_MODE` | `app` serves only the review app, with no landing or public website pages. The image sets it; set it empty for the full website |
+| `PORT` | The port to listen on. Default `8787` |
+| `GLOBAL_READ_ONLY`, `MAINTENANCE_BANNER`, `DISABLE_NEW_SIGNUPS`, `DISABLE_WEBHOOK_INGEST` | The [kill switches](#running-it), read at start |
+
+The server reads only these variables and the five secrets below; nothing else in its environment reaches the app. On start it logs one line saying whether sign-in is ready and which secrets are missing.
+
 ## Create the GitHub App
 
 1. Open `https://<your-deployment>/setup` and press **Create GitHub App**. It's pre-filled as a private app with these permissions:
@@ -36,7 +95,7 @@ Edit `apps/review/wrangler.jsonc` to point at your own KV namespace (binding `FL
    | Checks | Read and write | Posting the **DesignHub review** check |
    | Metadata | Read | Required by GitHub |
 
-2. GitHub sends you back to the setup page with the app's values. Add them to the Pages project under Settings, Variables and Secrets:
+2. GitHub sends you back to the setup page with the app's values. Add them as secrets on Cloudflare, or to `.env` for Docker:
 
    | Name | Value |
    | --- | --- |
@@ -44,9 +103,9 @@ Edit `apps/review/wrangler.jsonc` to point at your own KV namespace (binding `FL
    | `GITHUB_CLIENT_SECRET` | From the setup page |
    | `GITHUB_APP_ID` | From the setup page |
    | `GITHUB_APP_PRIVATE_KEY` | From the setup page |
-   | `SESSION_SECRET` | Any random string of 32 characters or more |
+   | `SESSION_SECRET` | Any random string of 32 characters or more, such as the output of `openssl rand -base64 48` |
 
-3. Redeploy. `/setup` closes once `GITHUB_CLIENT_ID` is set.
+3. Redeploy on Cloudflare, or restart the container. `/setup` closes once `GITHUB_CLIENT_ID` is set.
 4. Install the app on the repositories that have `design/`, then sign in.
 
 Point the CI check's `review-url` input at your deployment so the PR comment links there.
@@ -62,9 +121,9 @@ Point the CI check's `review-url` input at your deployment so the PR comment lin
 
 | Tool | How |
 | --- | --- |
-| Health | `GET /api/health` returns the deployed version and commit and whether KV and D1 respond, with status 503 if one fails. Point an uptime monitor at it. |
+| Health | `GET /api/health` returns the deployed version and commit and whether KV and D1 respond, with status 503 if one fails. Point an uptime monitor at it. The Docker image also uses it as its health check. |
 | Logs | Every `/api/` request writes one JSON line with `requestId`, `route`, `httpStatus`, `durationMs` and `errorCode`. Browser crashes arrive with `errorCode: "client_error"`. Cookies, tokens, query strings and bodies are never logged. |
-| Kill switches | Keys in the `FLAGS` KV namespace, picked up within a minute. Delete a key to turn it off. |
+| Kill switches | On Cloudflare, keys in the `FLAGS` KV namespace, picked up within a minute. With Docker, environment variables of the same names, applied on restart. Delete a key or variable to turn it off. |
 
 | Key | Effect |
 | --- | --- |
@@ -75,4 +134,4 @@ Point the CI check's `review-url` input at your deployment so the PR comment lin
 
 ## Staging
 
-Every branch other than `main` deploys to the Pages preview environment, which has its own bindings in `wrangler.jsonc`. For a stable staging site, deploy a `staging` branch, give it a custom domain behind Cloudflare Access, create a second GitHub App through that domain's `/setup`, and add its five values to the preview environment.
+On Cloudflare, every branch other than `main` deploys to the Pages preview environment, which has its own bindings in `wrangler.jsonc`. For a stable staging site, deploy a `staging` branch, give it a custom domain behind Cloudflare Access, create a second GitHub App through that domain's `/setup`, and add its five values to the preview environment. With Docker, run a second container with its own `DESIGNHUB_URL`, GitHub App and `.env`.

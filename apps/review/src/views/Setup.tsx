@@ -8,7 +8,7 @@ interface Created { id: number; slug: string; html_url: string; client_id: strin
 export function Setup() {
   const params = new URLSearchParams(location.search);
   const code = params.get('code');
-  const [org, setOrg] = useState('bezdock');
+  const [org, setOrg] = useState('');
   const [created, setCreated] = useState<Created>();
   const [error, setError] = useState<string>();
   const origin = location.origin;
@@ -46,7 +46,7 @@ export function Setup() {
         </form>
       ) : (
         <ol className="grid list-decimal gap-4 pl-5 text-body text-ink">
-          <li>In Cloudflare, open this Pages project, Settings, Variables and Secrets, and add:
+          <li>Add these to your install: on Cloudflare, the Pages project's Settings, Variables and Secrets; with Docker, your .env file.
             <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 font-mono text-code">
               <dt>GITHUB_CLIENT_ID</dt><dd className="break-all select-all">{created.client_id}</dd>
               <dt>GITHUB_CLIENT_SECRET</dt><dd className="break-all select-all">{created.client_secret}</dd>
@@ -56,7 +56,7 @@ export function Setup() {
             </dl>
             <p className="mt-1 text-body-sm text-ink-muted">Store the secrets as encrypted. The client secret and private key are shown only once.</p>
           </li>
-          <li>Redeploy the latest deployment so the variables apply.</li>
+          <li>Redeploy on Cloudflare, or restart the container, so they apply.</li>
           <li><a className="underline" href={`${created.html_url}/installations/new`}>Install the app</a> on the repos that have a design/ folder.</li>
           <li><a className="underline" href="/">Sign in</a>.</li>
         </ol>

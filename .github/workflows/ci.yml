@@ -40,3 +40,22 @@ jobs:
         with:
           root: fixtures/sample
           comment: 'false'
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the self-hosting image
+        run: docker build -t designhub --build-arg GITHUB_SHA=$GITHUB_SHA --build-arg GITHUB_REF_NAME=$GITHUB_REF_NAME .
+      - name: The image starts and serves the app
+        run: |
+          docker run -d --name dh -p 8787:8787 -e DESIGNHUB_URL=http://localhost:8787 designhub
+          for i in $(seq 1 30); do curl -fs http://localhost:8787/api/health >/dev/null && break; sleep 1; done
+          curl -fs http://localhost:8787/api/health | grep -q '"status":"ok"'
+          curl -fs http://localhost:8787/docs/self-hosting | grep -q 'Run with Docker'
+          curl -fs http://localhost:8787/setup | grep -q '<div id="root">'
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8787/api/auth/login)" = 503
+          test "$(curl -s -o /dev/null -w '%{redirect_url}' http://localhost:8787/)" = http://localhost:8787/?signin
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8787/privacy)" = 404
+      - if: always()
+        run: docker logs dh || true

@@ -1,0 +1,37 @@
+{
+  "name": "@bezdock/create-designhub",
+  "version": "0.1.0",
+  "description": "Set up your own DesignHub review app with Docker in one command",
+  "type": "module",
+  "bin": {
+    "create-designhub": "dist/index.js"
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/bezdock/designhub.git",
+    "directory": "packages/create-designhub"
+  },
+  "homepage": "https://designhub.bezdock.com/docs/self-hosting",
+  "keywords": [
+    "designhub",
+    "design-system",
+    "docker",
+    "self-hosted"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  }
+}

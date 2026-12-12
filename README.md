@@ -38,7 +38,7 @@ jobs:
       - uses: bezdock/designhub/check@v1
 ```
 
-The job needs `permissions: { contents: read, pull-requests: write }`. On a PR it validates `design/`, checks the UI files the PR changes, and keeps one sticky comment with pending items, violations, new ignores and a Review App link. Set `comment: false` to skip the comment, or `review-url` for a self-hosted app. Adding `design/generated/** linguist-generated` to `.gitattributes` folds generated files in PR diffs.
+The job needs `permissions: { contents: read, pull-requests: write }`. On a PR it validates `design/`, checks the UI files the PR changes, and keeps one sticky comment with pending items, violations, new ignores and a Review App link. Set `comment: false` to skip the comment, or `review-url` for a self-hosted app (set one up with `npx @bezdock/create-designhub`, see [Self-hosting](https://designhub.bezdock.com/docs/self-hosting)). Adding `design/generated/** linguist-generated` to `.gitattributes` folds generated files in PR diffs.
 
 What the plugin enforces while Claude works:
 

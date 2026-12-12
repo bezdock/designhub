@@ -3,6 +3,7 @@
 import { type Attestations, CHECK_NAME, checkOutput, evaluateSystems, fromSystem, parseAttestations } from '@designhub/format/core';
 import { API, GitHubSource } from '../src/lib/github';
 import type { RepoRef } from '../src/lib/source';
+import { siteUrl, type SiteEnv } from './site';
 import { type AppEnv, appConfigured, installationToken } from './app';
 
 type Fetch = typeof fetch;
@@ -31,7 +32,7 @@ async function collect(gh: GitHubSource, repo: RepoRef, number: number, appId: s
  * Evaluate the PR at its current head (or at `sha`, a commit DesignHub just created) and post the check run.
  * `fresh` are attestations for approvals made in this request, keyed by item id, hashed at `sha`.
  */
-export async function postReviewCheck(env: AppEnv, repo: RepoRef, number: number, opts: { sha?: string; fresh?: Attestations; reviewer?: string; fetch?: Fetch } = {}): Promise<string> {
+export async function postReviewCheck(env: AppEnv & SiteEnv, repo: RepoRef, number: number, opts: { sha?: string; fresh?: Attestations; reviewer?: string; fetch?: Fetch } = {}): Promise<string> {
   if (!appConfigured(env)) return 'not_configured';
   const token = await installationToken(env, repo.owner, repo.repo, opts.fetch);
   const gh = new GitHubSource({ token, base: API, ...(opts.fetch ? { fetch: opts.fetch } : {}) });
@@ -54,7 +55,7 @@ export async function postReviewCheck(env: AppEnv, repo: RepoRef, number: number
     method: 'POST',
     body: JSON.stringify({
       name: CHECK_NAME, head_sha: sha, status: 'completed', conclusion: result.conclusion,
-      details_url: `https://designhub.bezdock.com/?repo=${encodeURIComponent(`${repo.owner}/${repo.repo}`)}&pr=${number}`,
+      details_url: `${siteUrl(env)}/?repo=${encodeURIComponent(`${repo.owner}/${repo.repo}`)}&pr=${number}`,
       output: checkOutput(result, opts.reviewer),
     }),
   });
