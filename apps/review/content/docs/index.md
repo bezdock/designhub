@@ -14,7 +14,7 @@ You don't edit tokens by hand and you don't keep a design tool in sync. Agents p
 | --- | --- | --- |
 | `design/` folder | In your repo | Tokens (W3C DTCG), component contracts, icons, flows and each item's review status |
 | Plugin | In Claude Code, on your machine | An MCP server the agent reads the design system through, plus hooks that block hardcoded values while it works |
-| Review app | [designhub.bezdock.com](/?demo) or self-hosted | An inbox of everything waiting for review, with light and dark previews. Approvals become one commit on the agent's PR |
+| Review app | [designhub.bezdock.com](/) or self-hosted | An inbox of everything waiting for review, with light and dark previews. Approvals become one commit on the agent's PR |
 | CI check | GitHub Actions | Validates `design/` and the UI files a PR changes, and refuses approvals that didn't come from the review app |
 
 Nothing about your design system is stored by DesignHub. The repo is the source of truth, and every decision is a commit you can read in `git log`.
