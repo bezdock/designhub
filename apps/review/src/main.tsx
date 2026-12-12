@@ -2,7 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import './index.css';
 import { ErrorBoundary } from './ErrorBoundary';
-import { showMaintenanceBanner } from './lib/banner';
+import { wireMaintenanceBanner } from './lib/banner';
 import { isLandingRoute } from './lib/route';
 import { watchErrors } from './lib/telemetry';
 
@@ -21,5 +21,5 @@ if (isLandingRoute()) {
 else if (location.pathname === '/setup') void import('./views/Setup').then(({ Setup }) => show(<Setup />));
 else void import('./App').then(({ App }) => show(<App />));
 
-// The MAINTENANCE_BANNER kill switch, if set. Runs after first paint so it never delays the page.
-addEventListener('load', () => void showMaintenanceBanner(), { once: true });
+// The MAINTENANCE_BANNER kill switch, if the edge rendered one.
+wireMaintenanceBanner();

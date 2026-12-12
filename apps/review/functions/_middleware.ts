@@ -1,4 +1,4 @@
-import { type FlagsEnv, gate, readFlags } from '../server/flags';
+import { type FlagsEnv, gate, readFlags, withBanner } from '../server/flags';
 import { observe } from '../server/log';
 
 /**
@@ -27,8 +27,10 @@ export const onRequest: PagesFunction<FlagsEnv> = async ({ request, next, env })
     return observe(request, async () => gate(request, await readFlags(env)) ?? (await next()));
   }
   const res = await next();
-  if (indexable(url) || !res.headers.get('Content-Type')?.includes('text/html')) return res;
-  const out = new Response(res.body, res);
+  if (!res.headers.get('Content-Type')?.includes('text/html')) return res;
+  const page = await withBanner(res, (await readFlags(env)).banner);
+  if (indexable(url)) return page;
+  const out = new Response(page.body, page);
   out.headers.set('X-Robots-Tag', 'noindex');
   return out;
 };

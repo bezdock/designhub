@@ -2,10 +2,9 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { onRequest as middleware } from '../functions/_middleware';
-import { onRequestGet as cfFlags } from '../functions/api/flags';
 import { onRequestGet as cfHealth } from '../functions/api/health';
 import { clientError } from '../server/client-error';
-import { ALL_OFF, gate, readFlags, resetFlagCache } from '../server/flags';
+import { ALL_OFF, gate, readFlags, resetFlagCache, withBanner } from '../server/flags';
 import { observe, redact } from '../server/log';
 import { APP_VERSION } from '../server/version';
 
@@ -56,9 +55,16 @@ describe('kill switches', () => {
     expect(res.status).toBe(503);
     expect(next).not.toHaveBeenCalled();
   });
-  it('/api/flags tells the page the banner and read-only state', async () => {
-    const res = await cfFlags({ env: { FLAGS: kv({ MAINTENANCE_BANNER: 'Hi' }) } } as unknown as Parameters<typeof cfFlags>[0]);
-    expect(await res.json()).toEqual({ banner: 'Hi', readOnly: false });
+  it('the maintenance banner is rendered into every HTML page, escaped', async () => {
+    const page = () => Promise.resolve(new Response('<html><body class="x"><div id="root"></div></body></html>', { headers: { 'Content-Type': 'text/html', 'Content-Length': '60' } }));
+    const env = { FLAGS: kv({ MAINTENANCE_BANNER: 'Back at <b>18:00</b> & soon' }) };
+    const res = await run('https://designhub.bezdock.com/', {}, env, page);
+    const html = await res.text();
+    expect(html).toContain('<body class="x"><div id="dh-banner" role="status"');
+    expect(html).toContain('Back at &#60;b&#62;18:00&#60;/b&#62; &#38; soon</div><div id="root">');
+    expect(res.headers.get('Content-Length')).toBeNull();
+    const plain = await withBanner(new Response('<body>x</body>'), null);
+    expect(await plain.text()).toBe('<body>x</body>');
   });
 });
 
