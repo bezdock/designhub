@@ -1,8 +1,9 @@
 // Consumes the webhook queue that /api/webhooks/github fills. See wrangler.jsonc for retries and the dead-letter queue.
 import { deadLetter, type EventsEnv, processEvent, type WebhookMessage } from '../../review/server/events';
 import { logEvent, redact } from '../../review/server/log';
+import { backup, type BackupEnv } from './backup';
 
-export interface Env extends EventsEnv { DB: D1Database }
+export interface Env extends EventsEnv, BackupEnv { DB: D1Database }
 
 export const DLQ = 'designhub-webhooks-dlq';
 const RETENTION_DAYS = 30;
@@ -49,5 +50,11 @@ export async function prune(env: Env, now = Date.now()): Promise<void> {
 
 export default {
   queue: handleBatch,
-  scheduled: async (_controller: ScheduledController, env: Env, ctx: ExecutionContext) => { ctx.waitUntil(prune(env)); },
+  // Back up first, so the copy still holds the rows that prune() removes. If the backup fails, pruning still runs,
+  // then the run fails so it shows in the Worker's cron history.
+  scheduled: async (_controller: ScheduledController, env: Env) => {
+    const saved = await backup(env).then(() => null, (e: unknown) => e);
+    await prune(env);
+    if (saved) throw saved;
+  },
 } satisfies ExportedHandler<Env, unknown>;
