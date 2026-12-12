@@ -1,7 +1,9 @@
 # Publishes a release: main + the built plugin/dist, tagged vX.Y.Z, with the moving major tag (v1) pointing at it.
 # The marketplace entry and `uses: bezdock/designhub/check@v1` both read that tag, so main never carries build output.
 # It then publishes the self-hosting pieces from that tag: the Docker image to ghcr.io/bezdock/designhub and the
-# setup command to npm as @bezdock/create-designhub (only when the NPM_TOKEN repository secret is set).
+# setup command to npm as @bezdock/create-designhub with npm trusted publishing (GitHub OIDC, no token). Trusted
+# publishing needs the package to exist on npm with this workflow set as its trusted publisher, so until then the npm
+# job only leaves a notice.
 name: release
 on:
   workflow_dispatch:
@@ -99,28 +101,30 @@ jobs:
       id-token: write
     env:
       VERSION: ${{ inputs.version }}
-      NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
     steps:
-      - name: Needs the NPM_TOKEN secret
-        id: token
+      - name: Needs the package on npm
+        id: pkg
         run: |
-          if [ -n "$NODE_AUTH_TOKEN" ]; then echo "ok=1" >> "$GITHUB_OUTPUT"; else echo "::notice::NPM_TOKEN is not set, so @bezdock/create-designhub was not published."; fi
+          if npm view @bezdock/create-designhub name >/dev/null 2>&1; then echo "ok=1" >> "$GITHUB_OUTPUT"; else echo "::notice::@bezdock/create-designhub is not on npm yet. Publish it once by hand and set this workflow as its trusted publisher; later releases publish it."; fi
       - uses: actions/checkout@v4
-        if: steps.token.outputs.ok
+        if: steps.pkg.outputs.ok
         with:
           ref: v${{ inputs.version }}
       - uses: pnpm/action-setup@v4
-        if: steps.token.outputs.ok
+        if: steps.pkg.outputs.ok
       - uses: actions/setup-node@v4
-        if: steps.token.outputs.ok
+        if: steps.pkg.outputs.ok
         with:
           node-version: 22
           cache: pnpm
           registry-url: https://registry.npmjs.org
-      - if: steps.token.outputs.ok
+      - if: steps.pkg.outputs.ok
         run: pnpm install --frozen-lockfile
+      # Trusted publishing needs npm 11.5.1 or later.
+      - if: steps.pkg.outputs.ok
+        run: npm install -g npm@latest
       - name: Publish @bezdock/create-designhub
-        if: steps.token.outputs.ok
+        if: steps.pkg.outputs.ok
         working-directory: packages/create-designhub
         run: |
           npm version "$VERSION" --no-git-tag-version --allow-same-version
