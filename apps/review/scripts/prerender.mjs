@@ -1,5 +1,5 @@
 // Renders the landing to HTML and writes it into dist/index.html. Runs after `vite build`.
-import { readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { build } from 'vite';
 
@@ -40,3 +40,6 @@ writeFileSync(resolve(dir, 'dist/version.json'), JSON.stringify({
   branch: env.CF_PAGES_BRANCH ?? env.GITHUB_REF_NAME ?? null,
   builtAt: new Date().toISOString(),
 }));
+
+// The static legal pages (/privacy, /terms, /security) style themselves with the design tokens.
+copyFileSync(resolve(dir, '../../design/generated/tokens.css'), resolve(dir, 'dist/tokens.css'));
