@@ -1,6 +1,7 @@
 import type { ReviewItem } from '@designhub/format/core';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { DemoSource } from './lib/demo';
+import { readImport } from './lib/importLink';
 import { GitHubSource } from './lib/github';
 import { blocking, changeOf, itemViolations, load, type Loaded } from './lib/model';
 import type { DecisionInput } from './lib/review';
@@ -46,7 +47,7 @@ export function App() {
   // undefined while the session is being checked; null when signed out
   const [source, setSource] = useState<Source | null | undefined>(() => {
     if (isDemo()) {
-      const demo = new DemoSource();
+      const demo = new DemoSource({ imported: readImport(location.hash) });
       (window as unknown as { __designhubDemo: DemoSource }).__designhubDemo = demo;
       return demo;
     }

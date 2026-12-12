@@ -15,3 +15,4 @@ export * from './attest.js';
 export * from './workspace.js';
 export * from './migrate.js';
 export * from './usage.js';
+export * from './convert.js';

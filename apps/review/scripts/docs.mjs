@@ -54,6 +54,29 @@ export function loadDocs(dir) {
   });
 }
 
+/** The bar at the top of the docs and tools pages. `current` is 'docs' or 'tools'. */
+export function siteHeader(current) {
+  const cur = (k) => (k === current ? ' aria-current="page"' : '');
+  return `<header class="top">
+      <a class="brand" href="/">DesignHub</a>
+      <a href="/docs/"${cur('docs')}>Docs</a>
+      <a href="/tools/contrast"${cur('tools')}>Tools</a>
+      <a href="/?demo">Demo</a>
+      <a href="https://github.com/bezdock/designhub" rel="noopener">GitHub</a>
+    </header>`;
+}
+
+export function siteFooter() {
+  return `<footer>
+      <span>&copy; 2026 Bezdock&trade;</span>
+      <a href="/tools/contrast">Contrast checker</a>
+      <a href="/tools/tokens">Token checker</a>
+      <a href="/privacy">Privacy</a>
+      <a href="/terms">Terms</a>
+      <a href="/security">Security</a>
+    </footer>`;
+}
+
 export function renderPage(doc, docs) {
   const i = docs.indexOf(doc);
   const prev = docs[i - 1];
@@ -90,12 +113,7 @@ export function renderPage(doc, docs) {
   </head>
   <body>
     <a class="skip" href="#content">Skip to content</a>
-    <header class="top">
-      <a class="brand" href="/">DesignHub</a>
-      <a href="/docs/"${doc.slug === 'index' ? ' aria-current="page"' : ''}>Docs</a>
-      <a href="/?demo">Demo</a>
-      <a href="https://github.com/bezdock/designhub" rel="noopener">GitHub</a>
-    </header>
+    ${siteHeader('docs')}
     <div class="layout">
       <nav class="side" aria-label="Docs"><ul>${nav}</ul></nav>
       <main id="content">
@@ -108,12 +126,7 @@ export function renderPage(doc, docs) {
         <p class="edit"><a href="https://github.com/bezdock/designhub/edit/main/apps/review/content/docs/${doc.slug}.md" rel="noopener">Suggest a change to this page</a></p>
       </main>
     </div>
-    <footer>
-      <span>&copy; 2026 Bezdock&trade;</span>
-      <a href="/privacy">Privacy</a>
-      <a href="/terms">Terms</a>
-      <a href="/security">Security</a>
-    </footer>
+    ${siteFooter()}
   </body>
 </html>
 `;

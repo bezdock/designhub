@@ -366,8 +366,10 @@ export function Landing({ onSignIn }: { onSignIn: () => void }) {
       <footer className="mx-auto max-w-6xl px-4 md:px-6">
         <div className="flex flex-col items-start gap-x-6 gap-y-3 border-t border-line pt-6 pb-9 text-body text-ink-muted sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
           <span>&copy; 2026 Bezdock&trade;. All rights reserved.</span>
-          <nav aria-label="Legal" className="flex gap-4">
+          <nav aria-label="Legal" className="flex flex-wrap gap-x-4 gap-y-2">
             <a href="/docs/" className="hover:text-ink">Docs</a>
+            <a href="/tools/contrast" className="hover:text-ink">Contrast checker</a>
+            <a href="/tools/tokens" className="hover:text-ink">Token checker</a>
             <a href="/privacy" className="hover:text-ink">Privacy</a>
             <a href="/terms" className="hover:text-ink">Terms</a>
             <a href="/security" className="hover:text-ink">Security</a>

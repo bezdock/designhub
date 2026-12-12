@@ -1,0 +1,59 @@
+/* /tools pages, on top of /docs.css. Uses the design tokens from /tokens.css. */
+.tool { max-width: 52rem; margin: 0 auto; padding: var(--space-8) var(--space-6) var(--space-12); }
+.tool h1 { font: var(--type-display); letter-spacing: var(--type-display-letter-spacing); margin: var(--space-6) 0 var(--space-3); }
+.tool h2 { font: var(--type-title); letter-spacing: var(--type-title-letter-spacing); margin: var(--space-8) 0 var(--space-3); }
+.tool p, .tool li { color: var(--color-ink-muted); }
+.tool strong { color: var(--color-ink); font-weight: 600; }
+.tool code { font: var(--type-code); background: var(--color-sunken); padding: 0 var(--space-1); border-radius: var(--radius-sm); color: var(--color-ink); }
+.lede { margin: 0 0 var(--space-8); }
+.notice, .error { padding: var(--space-3) var(--space-4); border: 1px solid var(--color-line-strong); border-radius: var(--radius-md); color: var(--color-ink); }
+
+.tabs { display: flex; gap: var(--space-2); font: var(--type-body-sm); }
+.tabs a { padding: var(--space-2) var(--space-3); border-radius: var(--radius-control); color: var(--color-ink-muted); text-decoration: none; }
+.tabs a:hover { color: var(--color-ink); background: var(--color-sunken); }
+.tabs a[aria-current] { color: var(--color-ink); background: var(--color-raised); }
+
+label { display: block; margin-bottom: var(--space-2); color: var(--color-ink); font: var(--type-body-sm); font-weight: 600; }
+input[type="text"], textarea { width: 100%; padding: var(--space-2) var(--space-3); background: var(--color-sunken); color: var(--color-ink); border: 1px solid var(--color-line-strong); border-radius: var(--radius-control); font: var(--type-code); }
+textarea { resize: vertical; min-height: 12rem; }
+button, .button, .button-quiet, .file-button { display: inline-flex; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-4); border: 1px solid var(--color-line-strong); border-radius: var(--radius-control); background: var(--color-raised); color: var(--color-ink); font: var(--type-body-sm); text-decoration: none; cursor: pointer; }
+.button { background: var(--color-ink); color: var(--color-canvas); border-color: var(--color-ink); }
+button:hover, .button-quiet:hover, .file-button:hover { border-color: var(--color-ink-muted); }
+.file-button { margin: 0; font-weight: normal; }
+.file-button input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.file-button:focus-within { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.help { margin: var(--space-2) 0 0; font: var(--type-caption); color: var(--color-ink-faint); }
+
+.pair { display: grid; grid-template-columns: 1fr auto 1fr; align-items: end; gap: var(--space-4); }
+.pair .help { grid-column: 1 / -1; }
+.color-input { display: flex; gap: var(--space-2); }
+input[type="color"] { flex: none; width: var(--space-12); height: auto; padding: 0; border: 1px solid var(--color-line-strong); border-radius: var(--radius-control); background: none; cursor: pointer; }
+
+.result { margin-top: var(--space-8); }
+.preview { padding: var(--space-6); border: 1px solid var(--color-line); border-radius: var(--radius-md); }
+.preview p { color: inherit; margin: 0; }
+.preview-large { font: var(--type-title); margin-bottom: var(--space-3); }
+.scores { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-4); margin: var(--space-4) 0; }
+.scores > div { display: grid; gap: var(--space-1); padding: var(--space-4); border: 1px solid var(--color-line); border-radius: var(--radius-md); }
+.scores strong { font: var(--type-display); letter-spacing: var(--type-display-letter-spacing); }
+.scores .label { color: var(--color-ink); font: var(--type-body-sm); font-weight: 600; }
+.scores .sub { color: var(--color-ink-faint); font: var(--type-caption); }
+td.pass, .summary.pass { color: var(--color-ink); }
+td.pass::before, .summary.pass::before { content: "✓ "; }
+td.fail, .summary.fail { color: var(--color-ink); font-weight: 600; }
+td.fail::before, .summary.fail::before { content: "✕ "; }
+.actions { display: flex; flex-wrap: wrap; gap: var(--space-3); margin-top: var(--space-4); }
+
+.tokens .row { display: flex; flex-wrap: wrap; gap: var(--space-3); margin-top: var(--space-3); }
+.summary { color: var(--color-ink); font: var(--type-title-sm); }
+.list { padding-left: var(--space-5); font: var(--type-body-sm); }
+.output { max-height: 28rem; overflow: auto; padding: var(--space-4); background: var(--color-sunken); border: 1px solid var(--color-line); border-radius: var(--radius-md); }
+.output code { background: none; padding: 0; }
+
+.about { margin-top: var(--space-12); padding-top: var(--space-4); border-top: 1px solid var(--color-line); }
+
+@media (max-width: 40rem) {
+  .pair { grid-template-columns: 1fr; }
+  .scores { grid-template-columns: 1fr; }
+  .tool { padding: var(--space-6) var(--space-4) var(--space-12); }
+}
