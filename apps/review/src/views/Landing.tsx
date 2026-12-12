@@ -356,7 +356,7 @@ export function Landing({ signedIn = false }: { signedIn?: boolean }) {
               <Copy text="/plugin marketplace add bezdock/designhub" />
               <Copy text="/plugin install designhub@designhub" />
               <p className="mt-2 text-body-sm text-ink-muted">Then add the CI check, so approvals only count when they come from the review app:</p>
-              <Copy text="uses: bezdock/designhub/check@main" />
+              <Copy text="uses: bezdock/designhub/check@v1" />
             </div>
           </div>
         </section>

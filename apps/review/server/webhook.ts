@@ -85,7 +85,15 @@ export async function ingest(request: Request, env: WebhookEnv, waitUntil: (p: P
   if (!(await firstTime(env, message))) return reply(202, { status: 'duplicate' });
 
   if (env.WEBHOOKS) {
-    await env.WEBHOOKS.send(message, { contentType: 'json' });
+    try {
+      await env.WEBHOOKS.send(message, { contentType: 'json' });
+    } catch (e) {
+      // Forget the delivery so GitHub's redelivery is processed instead of dropped as a duplicate.
+      seen.delete(delivery);
+      await env.DB?.prepare('DELETE FROM webhook_deliveries WHERE delivery_id = ?').bind(delivery).run().catch(() => undefined);
+      logEvent({ level: 'error', errorCode: 'webhook_queue_failed', event, delivery, detail: redact(e instanceof Error ? e.message : e) });
+      return reply(503, { error: 'Could not queue the event; redeliver it' });
+    }
   } else {
     waitUntil(processEvent(env, message).catch((e) => logEvent({
       level: 'error', errorCode: 'webhook_process_failed', event, delivery, detail: redact(e instanceof Error ? e.message : e),

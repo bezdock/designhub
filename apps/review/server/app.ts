@@ -69,3 +69,20 @@ export async function installationToken(env: AppEnv, owner: string, repo: string
   tokens.set(k, { token: t.token, until: Date.parse(t.expires_at) - 5 * 60_000 });
   return t.token;
 }
+
+let installUrl: { url: string | null; until: number } | undefined;
+
+/** Where a person installs this deploy's GitHub App, from GET /app. Cached for an hour; null when the app key isn't set or GitHub doesn't answer. */
+export async function appInstallUrl(env: AppEnv, f: typeof fetch = fetch): Promise<string | null> {
+  if (!appConfigured(env)) return null;
+  if (installUrl && installUrl.until > Date.now()) return installUrl.url;
+  let url: string | null = null;
+  try {
+    const res = await f('https://api.github.com/app', { headers: { Authorization: `Bearer ${await appJwt(env)}`, Accept: 'application/vnd.github+json', 'User-Agent': 'designhub-review' } });
+    const app = res.ok ? ((await res.json()) as { html_url?: string }) : {};
+    if (app.html_url?.startsWith('https://github.com/apps/')) url = `${app.html_url}/installations/new`;
+  } catch { /* leave it null and try again later */ }
+  installUrl = { url, until: Date.now() + (url ? 60 : 5) * 60_000 };
+  return url;
+}
+export const resetInstallUrlCache = () => { installUrl = undefined; };

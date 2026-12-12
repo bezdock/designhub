@@ -3,10 +3,10 @@
 
 export const hasSessionHint = () => /(?:^|;\s*)dh_in=1/.test(document.cookie);
 
-/** The signed-in login, or undefined when signed out. */
-export async function getSession(): Promise<{ login: string } | undefined> {
+/** The signed-in login and where to install the GitHub App, or undefined when signed out. */
+export async function getSession(): Promise<{ login: string; installUrl?: string | null } | undefined> {
   const r = await fetch('/api/session', { headers: { Accept: 'application/json' } });
-  return r.ok ? ((await r.json()) as { login: string }) : undefined;
+  return r.ok ? ((await r.json()) as { login: string; installUrl?: string | null }) : undefined;
 }
 
 /** Sign-in errors come back in the URL fragment (never a token). */

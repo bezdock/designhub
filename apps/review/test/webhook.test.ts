@@ -70,6 +70,17 @@ describe('ingest', () => {
     expect(rows('SELECT delivery_id, status FROM webhook_deliveries')).toEqual([{ delivery_id: 'same', status: 'received' }]);
   });
 
+  it('forgets a delivery it could not queue, so GitHub can redeliver it', async () => {
+    const { d1, rows } = fakeD1();
+    const send = vi.fn().mockRejectedValueOnce(new Error('queue down')).mockResolvedValue(undefined);
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    const env = { GITHUB_WEBHOOK_SECRET: SECRET, DB: d1, WEBHOOKS: { send } as unknown as Queue };
+    expect((await ingest(delivery('push', push, { id: 'retry' }), env)).status).toBe(503);
+    expect(rows('SELECT delivery_id FROM webhook_deliveries')).toEqual([]);
+    expect(await (await ingest(delivery('push', push, { id: 'retry' }), env)).json()).toEqual({ status: 'queued' });
+    expect(send).toHaveBeenCalledTimes(2);
+  });
+
   it('refuses a bad signature, and anything without the secret', async () => {
     const env = { GITHUB_WEBHOOK_SECRET: SECRET };
     expect((await ingest(delivery('push', push, { sig: sign('{}') }), env)).status).toBe(401);
