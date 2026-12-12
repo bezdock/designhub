@@ -21,3 +21,20 @@ for (const path of ['/', '/?demo', '/?signin', '/setup']) {
     expect(violations).toEqual([]);
   });
 }
+
+test('docs pages render under the strict CSP and link to each other', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  await page.route('**/*', async (route) => {
+    if (route.request().resourceType() !== 'document') return route.continue();
+    const res = await route.fetch();
+    await route.fulfill({ response: res, headers: { ...res.headers(), 'content-security-policy': csp } });
+  });
+  await page.goto('/docs/');
+  await expect(page.locator('h1')).toHaveText('DesignHub docs');
+  await page.getByRole('navigation', { name: 'Docs' }).getByRole('link', { name: 'Getting started' }).click();
+  await expect(page).toHaveURL(/\/docs\/getting-started$/);
+  await expect(page.locator('h1')).toHaveText('Getting started');
+  expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).not.toBe('rgba(0, 0, 0, 0)');
+  expect(errors).toEqual([]);
+});
