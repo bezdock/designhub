@@ -1,0 +1,5 @@
+Contact: https://github.com/bezdock/designhub/security/advisories/new
+Expires: 2027-12-12T00:00:00.000Z
+Preferred-Languages: en
+Canonical: https://designhub.bezdock.com/.well-known/security.txt
+Policy: https://designhub.bezdock.com/security
