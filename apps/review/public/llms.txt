@@ -7,6 +7,7 @@
 - `/plugin marketplace add bezdock/designhub`
 - `/plugin install designhub@designhub`
 - CI check: `uses: bezdock/designhub/check@v1`
+- Or in one step, in the repo: `npx @bezdock/designhub init` (adds the plugin to the project's Claude Code settings, or configures Cursor, Codex CLI and Gemini CLI with `--agent`, and writes the CI check)
 
 ## Docs
 

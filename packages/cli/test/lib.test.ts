@@ -3,7 +3,7 @@ import { codeFrom, composeFile, DEFAULT_IMAGE, envFile, formPage, manifest, newA
 
 const app = { id: 42, slug: 'designhub-review', html_url: 'https://github.com/apps/designhub-review', client_id: 'Iv1.abc', client_secret: 'shh', pem: '-----BEGIN RSA PRIVATE KEY-----\nAAA\nBBB\n-----END RSA PRIVATE KEY-----\n' };
 
-describe('create-designhub', () => {
+describe('designhub host', () => {
   it('reads arguments and defaults', () => {
     expect(parseArgs([])).toMatchObject({ dir: 'designhub', port: 8787, image: DEFAULT_IMAGE, start: true, force: false });
     expect(parseArgs(['review', '--url', 'https://r.example.com', '--org=acme', '--port', '9000', '--no-start', '-y']))

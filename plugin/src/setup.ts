@@ -29,23 +29,33 @@ const appendRules = (p: string) => {
   return write(p, `${cur ? `${cur.trimEnd()}\n\n` : ''}${RULES}`);
 };
 
-/** Write the agent's config into `project`. Returns the files written. */
-export function setup(agent: SetupAgent, project: string, dist: string): string[] {
-  const node = 'node';
-  const mcp = join(dist, 'mcp.mjs');
-  const hook = (event: string, a: string) => `${node} "${join(dist, 'hook.mjs')}" ${event} --agent=${a}`;
+/** How the agent starts the MCP server and the hooks. */
+export interface Runner { command: string; mcpArgs: string[]; hook: (event: string, agent: string) => string }
+
+/** Absolute paths into a checkout's plugin/dist, run with node. */
+export const distRunner = (dist: string): Runner => ({
+  command: 'node',
+  mcpArgs: [join(dist, 'mcp.mjs')],
+  hook: (event, a) => `node "${join(dist, 'hook.mjs')}" ${event} --agent=${a}`,
+});
+
+/** Write the agent's config into `project`. Returns the files written. `run` is a plugin/dist folder or a Runner. */
+export function setup(agent: SetupAgent, project: string, run: string | Runner): string[] {
+  const r = typeof run === 'string' ? distRunner(run) : run;
+  const node = r.command;
+  const hook = r.hook;
   const out: (string | undefined)[] = [];
   if (agent === 'cursor') {
     const p = join(project, '.cursor/mcp.json');
     const cfg = json(p);
-    cfg.mcpServers = { ...(cfg.mcpServers as object), designhub: { command: node, args: [mcp] } };
+    cfg.mcpServers = { ...(cfg.mcpServers as object), designhub: { command: node, args: r.mcpArgs } };
     out.push(write(p, `${JSON.stringify(cfg, null, 2)}\n`));
     out.push(write(join(project, '.cursor/rules/designhub.mdc'), `---\ndescription: DesignHub design system rules\nalwaysApply: true\n---\n${RULES}`));
   }
   if (agent === 'codex') {
     const t = join(project, '.codex/config.toml');
     const cur = existsSync(t) ? readFileSync(t, 'utf8') : '';
-    if (!cur.includes('[mcp_servers.designhub]')) out.push(write(t, `${cur ? `${cur.trimEnd()}\n\n` : ''}[mcp_servers.designhub]\ncommand = "${node}"\nargs = [${JSON.stringify(mcp)}]\n`));
+    if (!cur.includes('[mcp_servers.designhub]')) out.push(write(t, `${cur ? `${cur.trimEnd()}\n\n` : ''}[mcp_servers.designhub]\ncommand = "${node}"\nargs = [${r.mcpArgs.map((a) => JSON.stringify(a)).join(', ')}]\n`));
     const h = (event: string) => [{ type: 'command', command: hook(event, 'codex'), timeout: 30 }];
     out.push(write(join(project, '.codex/hooks.json'), `${JSON.stringify({
       hooks: {
@@ -61,7 +71,7 @@ export function setup(agent: SetupAgent, project: string, dist: string): string[
     const p = join(project, '.gemini/settings.json');
     const cfg = json(p);
     const h = (event: string) => [{ type: 'command', name: `designhub-${event}`, command: hook(event, 'gemini'), timeout: 30000 }];
-    cfg.mcpServers = { ...(cfg.mcpServers as object), designhub: { command: node, args: [mcp] } };
+    cfg.mcpServers = { ...(cfg.mcpServers as object), designhub: { command: node, args: r.mcpArgs } };
     cfg.hooks = {
       ...(cfg.hooks as object),
       SessionStart: [{ hooks: h('session-start') }],

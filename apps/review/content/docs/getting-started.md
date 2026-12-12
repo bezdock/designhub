@@ -16,6 +16,8 @@ In Claude Code, run:
 
 The plugin bundles the MCP server, the hooks and the skills. There is nothing to install with npm.
 
+To set this up for the whole team instead, run `npx @bezdock/designhub init` in the repo and commit what it writes. It adds the plugin to the project's Claude Code settings, so everyone who opens the repo is offered it, and writes the CI check from step 6.
+
 Using Cursor, Codex CLI or Gemini CLI instead? See [other agents](/docs/agents#other-agents).
 
 ## 2. Let Claude propose a design system

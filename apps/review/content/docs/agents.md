@@ -57,11 +57,10 @@ A bare `designhub-ignore` without a rule and a reason is an error. CI lists ever
 
 ## Other agents
 
-Cursor, Codex CLI and Gemini CLI use the same MCP server and rules. Clone DesignHub once, then run the setup for your agent in each project:
+Cursor, Codex CLI and Gemini CLI use the same MCP server and rules. Run the setup for your agent in each project:
 
 ```sh
-git clone --depth 1 --branch v1 https://github.com/bezdock/designhub ~/.designhub
-node ~/.designhub/plugin/dist/setup.mjs codex    # or cursor, gemini
+npx @bezdock/designhub init --agent codex    # or cursor, gemini
 ```
 
 | Agent | MCP server | Rules file | Guard hooks |
@@ -70,4 +69,4 @@ node ~/.designhub/plugin/dist/setup.mjs codex    # or cursor, gemini
 | Gemini CLI | `.gemini/settings.json` | `GEMINI.md` | Session start, edits and shell |
 | Cursor | `.cursor/mcp.json` | `.cursor/rules/designhub.mdc` | None. The CI check enforces the same rules. |
 
-The config holds absolute paths to your clone, so each developer runs `setup.mjs` once. You can add the generated files to `.gitignore`.
+The config runs the CLI through `npx`, so you can commit it and it works for everyone on the team. If you install the CLI globally first (`npm i -g @bezdock/designhub`), `init` writes `designhub` instead, which starts the hooks faster.

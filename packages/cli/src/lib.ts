@@ -1,4 +1,4 @@
-// The pure parts of create-designhub: arguments, the GitHub App manifest and the files it writes. index.ts does the I/O.
+// The pure parts of `designhub host`: arguments, the GitHub App manifest and the files it writes. index.ts does the I/O.
 import { randomBytes } from 'node:crypto';
 
 export const DEFAULT_IMAGE = 'ghcr.io/bezdock/designhub:latest';
@@ -16,7 +16,7 @@ export interface Options {
   help: boolean;
 }
 
-/** `create-designhub [dir] [--url <url>] [--org <name>] [--port <n>] [--image <ref>] [--no-start] [--force] [--yes]` */
+/** `designhub host [dir] [--url <url>] [--org <name>] [--port <n>] [--image <ref>] [--no-start] [--force] [--yes]` */
 export function parseArgs(argv: string[]): Options {
   const o: Options = { dir: 'designhub', port: DEFAULT_PORT, image: DEFAULT_IMAGE, start: true, force: false, yes: false, help: false };
   const value = (i: number, flag: string) => {
@@ -125,7 +125,7 @@ export function envFile(url: string, app: AppCredentials, sessionSecret: string)
     return `${k}=${v}`;
   };
   return [
-    '# Written by create-designhub. Keep this file private: it holds your GitHub App keys.',
+    '# Written by designhub host. Keep this file private: it holds your GitHub App keys.',
     line('DESIGNHUB_URL', url),
     line('DESIGNHUB_MODE', 'app'),
     line('GITHUB_CLIENT_ID', app.client_id),
@@ -145,7 +145,7 @@ export function envFile(url: string, app: AppCredentials, sessionSecret: string)
 }
 
 export function composeFile(image: string, port: number): string {
-  return `# Written by create-designhub. Update with: docker compose pull && docker compose up -d
+  return `# Written by designhub host. Update with: docker compose pull && docker compose up -d
 services:
   designhub:
     image: ${image}
@@ -158,7 +158,7 @@ services:
 
 export const HELP = `Set up your own DesignHub review app with Docker.
 
-Usage: npx @bezdock/create-designhub [dir] [options]
+Usage: designhub host [dir] [options]
 
   dir             Folder for .env and compose.yaml (default: designhub)
   --url <url>     The address people will open, such as https://review.example.com

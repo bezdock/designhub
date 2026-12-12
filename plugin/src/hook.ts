@@ -32,13 +32,14 @@ function systemRoot(root: string, file: string): string | undefined {
   return d === undefined ? undefined : join(root, d);
 }
 const relPath = (root: string, p: string) => relative(root, resolve(root, p)).split(sep).join('/');
-const cliPath = () => join(fileURLToPath(new URL('.', import.meta.url)), 'cli.mjs');
+/** How to run the format CLI: the designhub npm CLI sets DESIGNHUB_CLI, the plugin runs its own cli.mjs. */
+const cliCmd = () => process.env.DESIGNHUB_CLI ?? `node "${join(fileURLToPath(new URL('.', import.meta.url)), 'cli.mjs')}"`;
 
 export function sessionStart(i: HookInput): unknown {
   const project = rootOf(i);
   const dirs = systemDirs(project);
   if (!dirs.length) {
-    return { hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext: `DesignHub: no design/ folder here. For UI work, use the designhub-bootstrap skill to propose one. CLI: node "${cliPath()}"` } };
+    return { hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext: `DesignHub: no design/ folder here. For UI work, use the designhub-bootstrap skill to propose one. CLI: ${cliCmd()}` } };
   }
   const parts = dirs.map((d) => systemContext(join(project, d), d));
   if (dirs.length > 1) parts.push(`Monorepo: each folder above has its own system. Pass system: "<folder>" to DesignHub tools; UI files follow the system of their folder.`);

@@ -23,7 +23,7 @@ A self-hosted install serves only the review app. With `DESIGNHUB_MODE=app`, whi
 On the machine that will run it, with Docker and Node 22 or later:
 
 ```sh
-npx @bezdock/create-designhub
+npx @bezdock/designhub host
 ```
 
 It asks for the address people will open, then opens a page that creates a private GitHub App through GitHub's own app-creation screen. It generates the session secret, writes `.env` and `compose.yaml` into a `designhub` folder, starts the container and tells you where to install the app. Run it with `--help` for the options, such as `--org` for an organization's app or `--no-start` to only write the files.
