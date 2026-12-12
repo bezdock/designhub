@@ -32,7 +32,7 @@ test('docs pages render under the strict CSP and link to each other', async ({ p
   });
   await page.goto('/docs/');
   await expect(page.locator('h1')).toHaveText('DesignHub docs');
-  await page.getByRole('navigation', { name: 'Docs' }).getByRole('link', { name: 'Getting started' }).click();
+  await page.getByRole('navigation', { name: 'Docs', exact: true }).getByRole('link', { name: 'Getting started' }).click();
   await expect(page).toHaveURL(/\/docs\/getting-started$/);
   await expect(page.locator('h1')).toHaveText('Getting started');
   expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).not.toBe('rgba(0, 0, 0, 0)');
