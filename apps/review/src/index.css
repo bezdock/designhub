@@ -75,5 +75,5 @@
 @keyframes dh-late { from { visibility: hidden; } }
 @media (prefers-reduced-motion: reduce) { .dh-mark-piece { animation: none; } }
 
-/* code inside landing tiles: whole lines that scroll sideways, never broken mid-token */
+/* code inside landing tiles: wrap at spaces, never mid-token */
 .dh-code .min-w-0 { white-space: pre-wrap; overflow-wrap: normal; word-break: normal; }
