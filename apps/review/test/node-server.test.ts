@@ -107,6 +107,20 @@ describe('environment', () => {
     const handle = await createHandler({ dist, env: envFrom({ DESIGNHUB_URL: 'https://review.example.com' }, dist) });
     expect((await handle(new Request('https://designhub-7j9.pages.dev/'))).status).toBe(200);
   });
+  it('serves only the review app when DESIGNHUB_MODE is app', async () => {
+    const get = await app({ DESIGNHUB_URL: 'https://review.example.com', DESIGNHUB_MODE: 'app' });
+    const home = await get('/');
+    expect(home.status).toBe(302);
+    expect(home.headers.get('Location')).toBe('/?signin');
+    expect((await get('/', { headers: { Cookie: 'dh_in=1' } })).status).toBe(200);
+    expect((await get('/?demo')).status).toBe(200);
+    for (const p of ['/privacy', '/terms.html', '/security', '/tools', '/tools/contrast', '/sitemap.xml', '/llms.txt']) expect((await get(p)).status, p).toBe(404);
+    expect(await (await get('/robots.txt')).text()).toContain('Disallow: /');
+    const docs = await get('/docs/self-hosting');
+    expect(docs.status).toBe(200);
+    expect(docs.headers.get('X-Robots-Tag')).toBe('noindex');
+    expect((await get('/api/health')).status).toBe(200);
+  });
 });
 
 describe('http server', () => {

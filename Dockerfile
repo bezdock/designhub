@@ -18,7 +18,10 @@ RUN pnpm build:review && pnpm --filter @designhub/review build:node
 # The runtime image: Node, the built site and one bundled server file. No node_modules, no source.
 FROM node:22-slim
 WORKDIR /app
-ENV NODE_ENV=production PORT=8787
+ENV NODE_ENV=production PORT=8787 DESIGNHUB_MODE=app
+LABEL org.opencontainers.image.source=https://github.com/bezdock/designhub \
+      org.opencontainers.image.description="DesignHub review app" \
+      org.opencontainers.image.licenses=Apache-2.0
 COPY --from=build /repo/apps/review/dist ./dist
 COPY --from=build /repo/apps/review/dist-node ./dist-node
 USER node

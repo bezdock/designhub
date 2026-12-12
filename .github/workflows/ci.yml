@@ -55,5 +55,7 @@ jobs:
           curl -fs http://localhost:8787/docs/self-hosting | grep -q 'Run with Docker'
           curl -fs http://localhost:8787/setup | grep -q '<div id="root">'
           test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8787/api/auth/login)" = 503
+          test "$(curl -s -o /dev/null -w '%{redirect_url}' http://localhost:8787/)" = http://localhost:8787/?signin
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8787/privacy)" = 404
       - if: always()
         run: docker logs dh || true

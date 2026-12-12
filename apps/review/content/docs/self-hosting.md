@@ -13,7 +13,23 @@ There are two ways to run it. Both serve the same pages and API and use the same
 | Kill switches | Keys in a Workers KV namespace, live within a minute | Environment variables, applied on restart |
 | Needs | A Cloudflare account | Docker, or Node 22 or later, and HTTPS in front |
 
-Either way you need a fork of [bezdock/designhub](https://github.com/bezdock/designhub), or the repo itself, and permission to create a GitHub App for your account or organization.
+You need permission to create a GitHub App for your account or organization. Docker needs no copy of the code: the setup command below uses the published image. Cloudflare Pages builds from a fork of [bezdock/designhub](https://github.com/bezdock/designhub).
+
+A self-hosted install serves only the review app. With `DESIGNHUB_MODE=app`, which the Docker image sets for you, the home page opens the sign-in screen, and the landing page, legal pages, free tools and sitemap aren't served. Nothing on it is indexed by search engines. Docs stay available at `/docs`.
+
+## Quick start with Docker
+
+On the machine that will run it, with Docker and Node 22 or later:
+
+```sh
+npx @bezdock/create-designhub
+```
+
+It asks for the address people will open, then opens a page that creates a private GitHub App through GitHub's own app-creation screen. It generates the session secret, writes `.env` and `compose.yaml` into a `designhub` folder, starts the container and tells you where to install the app. Run it with `--help` for the options, such as `--org` for an organization's app or `--no-start` to only write the files.
+
+If your browser is on another machine, open the page it prints through an SSH tunnel, or paste the address GitHub sends you to after creating the app.
+
+To update later, run `docker compose pull && docker compose up -d` in that folder.
 
 ## Deploy on Cloudflare Pages
 
@@ -31,9 +47,11 @@ Edit `apps/review/wrangler.jsonc` to point at your own KV namespace (binding `FL
 
 Add the secrets under Settings, Variables and Secrets, choosing **Production** and the **Secret** type. Save each one as a Secret, not plain text, since `wrangler.jsonc` manages the plain variables.
 
-## Run with Docker
+For an app-only install, add `"DESIGNHUB_MODE": "app"` and `"DESIGNHUB_URL"` with your address to a `"vars"` block in `wrangler.jsonc`.
 
-The `Dockerfile` at the repository root builds a small image: Node, the built site and one bundled server file.
+## Run with Docker yourself
+
+The image is published as `ghcr.io/bezdock/designhub`, tagged with each release and `latest`. To build it from source instead, use the `Dockerfile` at the repository root: Node, the built site and one bundled server file.
 
 ```sh
 docker build -t designhub --build-arg GITHUB_SHA=$(git rev-parse HEAD) .
@@ -60,6 +78,7 @@ Put it behind a reverse proxy that serves HTTPS (Caddy, nginx, a load balancer),
 | Variable | Value |
 | --- | --- |
 | `DESIGNHUB_URL` | The public address, such as `https://review.example.com`. Sign-in, the GitHub App and the check's links use it |
+| `DESIGNHUB_MODE` | `app` serves only the review app, with no landing or public website pages. The image sets it; set it empty for the full website |
 | `PORT` | The port to listen on. Default `8787` |
 | `GLOBAL_READ_ONLY`, `MAINTENANCE_BANNER`, `DISABLE_NEW_SIGNUPS`, `DISABLE_WEBHOOK_INGEST` | The [kill switches](#running-it), read at start |
 

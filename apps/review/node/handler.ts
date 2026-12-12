@@ -15,7 +15,7 @@ export type NodeEnv = AuthEnv & ReviewEnv & HealthEnv & SiteEnv;
 
 /** The secrets and settings read from the process environment. Nothing else from it reaches the app. */
 export const ENV_KEYS = [
-  'GITHUB_CLIENT_ID', 'GITHUB_CLIENT_SECRET', 'GITHUB_APP_ID', 'GITHUB_APP_PRIVATE_KEY', 'SESSION_SECRET', 'DESIGNHUB_URL',
+  'GITHUB_CLIENT_ID', 'GITHUB_CLIENT_SECRET', 'GITHUB_APP_ID', 'GITHUB_APP_PRIVATE_KEY', 'SESSION_SECRET', 'DESIGNHUB_URL', 'DESIGNHUB_MODE',
 ] as const;
 /** The kill switches, which on Cloudflare live in the FLAGS KV namespace, read from the environment instead. */
 export const FLAG_ENV_KEYS = ['GLOBAL_READ_ONLY', 'MAINTENANCE_BANNER', 'DISABLE_NEW_SIGNUPS', 'DISABLE_WEBHOOK_INGEST'] as const;

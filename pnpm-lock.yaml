@@ -67,6 +67,8 @@ importers:
         specifier: ^8.4.0
         version: 8.4.0(@types/node@22.20.7)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)
 
+  packages/create-designhub: {}
+
   packages/format:
     dependencies:
       apca-w3:
