@@ -238,25 +238,35 @@ function Files() {
   const all = useMemo(() => fixtureFiles().files, []);
   const paths = useMemo(() => Object.keys(all).filter((p) => !p.includes('/reviews/')).sort(), [all]);
   const [open, setOpen] = useState('design/manifest.json');
+  // phones show one pane at a time, so there is a single scroll area
+  const [pane, setPane] = useState<'files' | 'file'>('file');
+  const tab = (k: 'files' | 'file', label: string) => (
+    <button type="button" role="tab" aria-selected={pane === k} onClick={() => setPane(k)}
+      className={`h-10 min-w-0 truncate rounded-control px-3 text-body-sm ${pane === k ? 'bg-raised text-ink shadow-edge ring-1 ring-line' : 'text-ink-muted'} ${k === 'file' ? 'font-mono text-code' : ''}`}>{label}</button>
+  );
   const raw = all[open] ?? '';
   const text = useMemo(() => { if (!open.endsWith('.json')) return raw; try { return JSON.stringify(JSON.parse(raw), null, 2); } catch { return raw; } }, [open, raw]);
   return (
+    <div className="grid min-w-0 gap-3">
+    <div role="tablist" aria-label="Folder view" className="grid grid-cols-2 gap-1 rounded-panel border border-line bg-sunken p-1 md:hidden">
+      {tab('files', 'Files')}{tab('file', open.split('/').at(-1) ?? open)}
+    </div>
     <div className="grid min-w-0 overflow-hidden rounded-sheet border border-line bg-panel shadow-md shadow-edge md:grid-cols-[15rem_1fr]">
-      <ul className="max-h-[26rem] overflow-y-auto border-line py-2 max-md:max-h-48 max-md:border-b md:border-r">
+      <ul className={`border-line py-2 md:max-h-[26rem] md:overflow-y-auto md:border-r ${pane === 'files' ? '' : 'max-md:hidden'}`}>
         {paths.map((p) => {
           const parts = p.split('/');
           const dir = parts.slice(1, -1).join('/');
           return (
             <li key={p}>
-              <button type="button" onClick={() => setOpen(p)} aria-current={open === p ? 'true' : undefined}
-                className={`w-full truncate px-4 py-1 text-left font-mono text-code transition-colors duration-(--motion-duration-fast) ${open === p ? 'bg-selection text-ink' : 'text-ink-muted hover:text-ink'}`}>
+              <button type="button" onClick={() => { setOpen(p); setPane('file'); }} aria-current={open === p ? 'true' : undefined}
+                className={`w-full truncate px-4 py-1 text-left max-md:py-2.5 font-mono text-code transition-colors duration-(--motion-duration-fast) ${open === p ? 'bg-selection text-ink' : 'text-ink-muted hover:text-ink'}`}>
                 {dir && <span className="text-ink-faint">{dir}/</span>}{parts.at(-1)}
               </button>
             </li>
           );
         })}
       </ul>
-      <div className="min-w-0">
+      <div className={`min-w-0 ${pane === 'file' ? '' : 'max-md:hidden'}`}>
         <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-2 font-mono text-code text-ink-faint">
           <span className="truncate">{open}</span><span className="shrink-0">{raw.length.toLocaleString()} bytes</span>
         </div>
@@ -266,6 +276,7 @@ function Files() {
           ))}
         </pre>
       </div>
+    </div>
     </div>
   );
 }
@@ -288,12 +299,14 @@ export function Landing({ signedIn = false }: { signedIn?: boolean }) {
     <div className="min-h-dvh overflow-x-clip">
       <header className="sticky top-0 z-30 border-b border-line bg-canvas/80 backdrop-blur-md">
         <div className="mx-auto flex h-14 max-w-6xl items-center gap-3 px-4 md:px-6">
-          <Mark /><span className="text-title-sm text-ink">DesignHub</span>
-          <nav className="ml-auto flex items-center gap-1 text-body-sm">
-            <a href="#install" className="hidden h-9 items-center rounded-control px-3 text-ink-muted hover:text-ink sm:inline-flex">Install</a>
-            <a href="/docs/" className="inline-flex h-9 items-center rounded-control px-3 text-ink-muted hover:text-ink">Docs</a>
+          <a href="/" className="inline-flex items-center gap-3 text-title-sm text-ink"><Mark size={22} />DesignHub</a>
+          {/* same links, order and sizes as siteHeader() in scripts/docs.mjs */}
+          <nav aria-label="Site" className="ml-auto flex items-center gap-1 text-body-sm">
+            <a href="/docs/" className="inline-flex h-9 items-center rounded-control px-2 text-ink-muted hover:text-ink sm:px-3">Docs</a>
+            <a href="/tools/contrast" className="inline-flex h-9 items-center rounded-control px-2 text-ink-muted hover:text-ink sm:px-3">Tools</a>
             <a href="/app?demo" className="hidden h-9 items-center rounded-control px-3 text-ink-muted hover:text-ink sm:inline-flex">Demo</a>
-            <a href={signedIn ? '/app' : '/app?signin'} className="inline-flex h-9 items-center rounded-control border border-line bg-raised px-3 font-medium text-ink shadow-sm shadow-edge hover:bg-sunken">{signedIn ? 'Open app' : 'Sign in'}</a>
+            <a href="https://github.com/bezdock/designhub" rel="noopener" className="hidden h-9 items-center rounded-control px-3 text-ink-muted hover:text-ink sm:inline-flex">GitHub</a>
+            <a href={signedIn ? '/app' : '/app?signin'} className="ml-2 inline-flex h-9 items-center rounded-control border border-line bg-raised px-2 font-medium text-ink hover:bg-sunken sm:px-3">{signedIn ? 'Open app' : 'Sign in'}</a>
           </nav>
         </div>
       </header>

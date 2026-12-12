@@ -112,7 +112,7 @@ export function TokenPreview({ design, name }: { design: Design; name: string })
         return (
           <figure key={theme} className="rounded-control border border-line p-4 shadow-sm" style={surfaceOf(set, theme === 'dark')}>
             <TokenSample set={set} name={name} />
-            <figcaption className="mt-3 font-mono text-code opacity-80">{theme || 'default'} · {r?.text ?? 'unresolved'}</figcaption>
+            <figcaption className="mt-3 opacity-80"><span className="block text-caption">{theme || 'default'}</span><span className="block truncate font-mono text-code" title={r?.text}>{r?.text ?? 'unresolved'}</span></figcaption>
           </figure>
         );
       })}
