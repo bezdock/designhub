@@ -1,0 +1,52 @@
+{
+  "name": "@bezdock/designhub",
+  "version": "1.0.0",
+  "description": "DesignHub CLI: set up a repo so coding agents follow its design system, validate design/, run the MCP server, or self-host the review app",
+  "type": "module",
+  "bin": {
+    "designhub": "dist/designhub.mjs"
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "license": "Apache-2.0",
+  "author": "Bezdock (https://bezdock.com)",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/bezdock/designhub.git",
+    "directory": "packages/cli"
+  },
+  "homepage": "https://designhub.bezdock.com",
+  "bugs": "https://github.com/bezdock/designhub/issues",
+  "keywords": [
+    "designhub",
+    "design-system",
+    "design-tokens",
+    "dtcg",
+    "claude-code",
+    "mcp",
+    "cursor",
+    "codex",
+    "gemini-cli",
+    "ai-agents",
+    "cli"
+  ],
+  "scripts": {
+    "build": "node build.mjs",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "devDependencies": {
+    "@designhub/format": "workspace:*",
+    "@designhub/mcp": "workspace:*",
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "esbuild": "^0.28.2"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  }
+}

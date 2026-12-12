@@ -1,5 +1,4 @@
-#!/usr/bin/env node
-// npx create-designhub: creates the GitHub App, writes .env and compose.yaml, and starts the container.
+// designhub host: creates the GitHub App, writes .env and compose.yaml, and starts the container.
 import { spawn, spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { existsSync } from 'node:fs';
@@ -75,7 +74,7 @@ async function appCode(url: string, org: string | undefined): Promise<string> {
 async function convert(code: string): Promise<AppCredentials> {
   const res = await fetch(`https://api.github.com/app-manifests/${encodeURIComponent(code)}/conversions`, {
     method: 'POST',
-    headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'create-designhub', 'X-GitHub-Api-Version': '2022-11-28' },
+    headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'designhub-cli', 'X-GitHub-Api-Version': '2022-11-28' },
   });
   const data = (await res.json().catch(() => ({}))) as Partial<AppCredentials> & { message?: string };
   if (!res.ok || !data.client_id || !data.pem || !data.id) throw new Error(`GitHub didn't return the app's keys (${res.status} ${data.message ?? ''}). The code works once and for one hour: run the setup again.`);
@@ -90,8 +89,9 @@ async function healthy(port: number, seconds = 60): Promise<boolean> {
   return false;
 }
 
-async function main() {
-  const opt = parseArgs(process.argv.slice(2));
+/** `designhub host [dir] [options]` */
+export async function host(argv: string[]) {
+  const opt = parseArgs(argv);
   if (opt.help) return void process.stdout.write(HELP);
   const dir = resolve(opt.dir);
   const envPath = resolve(dir, '.env');
@@ -124,8 +124,3 @@ async function main() {
   say(`  ${/^http:/.test(url) ? 2 : 3}. Open ${url} and sign in with GitHub.`);
   if (!opt.start) say(`\nStart it later with: cd ${opt.dir} && docker compose up -d`);
 }
-
-main().catch((e: Error) => {
-  process.stderr.write(`\ncreate-designhub: ${e.message}\n`);
-  process.exit(1);
-});

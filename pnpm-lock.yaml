@@ -82,7 +82,20 @@ importers:
         specifier: ^5.20261129.1
         version: 5.20261129.1
 
-  packages/create-designhub: {}
+  packages/cli:
+    devDependencies:
+      '@designhub/format':
+        specifier: workspace:*
+        version: link:../format
+      '@designhub/mcp':
+        specifier: workspace:*
+        version: link:../mcp
+      '@modelcontextprotocol/sdk':
+        specifier: ^1.32.2
+        version: 1.32.2(zod@4.6.7)
+      esbuild:
+        specifier: ^0.28.2
+        version: 0.28.2
 
   packages/format:
     dependencies:

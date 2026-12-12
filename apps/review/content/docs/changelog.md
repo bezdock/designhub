@@ -1,0 +1,38 @@
+---
+title: Changelog
+description: What changed in DesignHub, newest first. New features in the plugin, CLI, review app and docs, also available as an Atom feed.
+---
+
+Subscribe with the [Atom feed](/changelog.xml). Releases of the plugin and CLI are on [GitHub](https://github.com/bezdock/designhub/releases).
+
+## 2026-12-13
+
+- New CLI on npm, `@bezdock/designhub`. `npx @bezdock/designhub init` sets up a repo in one step: the Claude Code plugin through the project's settings, or Cursor, Codex CLI and Gemini CLI with `--agent`, plus the CI check. It also runs `check`, `build`, `migrate` and the MCP server. See [CLI](/docs/cli).
+- The self-hosting setup moved from `create-designhub` to `designhub host`.
+- New guide: [Convert Tokens Studio and Style Dictionary tokens to DTCG](/docs/migrate-to-dtcg).
+
+## 2026-12-12
+
+- The hosted review app moved to [/app](/app?demo). Old links redirect.
+- Self-host with Docker (`ghcr.io/bezdock/designhub`), Vercel or Cloudflare Pages. See [Self-hosting](/docs/self-hosting).
+- GitHub webhooks with signature checks and a retry queue, and a daily backup of the database to R2.
+- Free tools: an [APCA contrast checker](/tools/contrast) and a [DTCG token checker](/tools/tokens) that converts older token formats.
+- These docs, with a share card for every page.
+- Kill switches, a health check at `/api/health`, structured logs, and privacy, terms and security pages.
+
+## 2026-12-09
+
+- Reviews are batched: queue Approve and Reject, then Submit review writes one commit on the PR branch, and the DesignHub GitHub App posts the **DesignHub review** check. Make it required so an agent can't approve its own work.
+- Sessions use a sealed, HttpOnly cookie, and every page ships a strict content security policy.
+- The CI check also scans the UI files a PR changes, keeps one comment on the PR, and lists every new ignore with its reason.
+- `design_migrate` rewrites deprecated tokens and components. Monorepos list their systems in `designhub.json`. The review app shows each change's blast radius and can embed the PR's preview deployment.
+- Setup for Cursor, Codex CLI and Gemini CLI.
+
+## 2026-12-02
+
+- Apache-2.0 license.
+- The landing page shows the real Claude Code and review app UI.
+
+## 2026-11-30
+
+- First version: the `design/` format with W3C DTCG tokens, the MCP server, the review app, and the Claude Code plugin with its guard hooks and skills.

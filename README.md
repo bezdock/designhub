@@ -14,11 +14,20 @@ Everything lives in each project's own repo under `design/` (tokens, component c
 | MCP server | `packages/mcp` | 9 tools (incl. `design_migrate`), compact text, every reply starts with `rev`. Orient costs ~100 tokens |
 | Review app | `apps/review` | Inbox of `in_review` items across repos, previews in light and dark, PR diff. Approve / Reject queue up; Submit review writes one commit on the PR branch and posts the `DesignHub review` check |
 | Plugin | `plugin/` | MCP server + hooks + skills for Claude Code, bundled (no npm install) |
+| CLI | `packages/cli` | `@bezdock/designhub` on npm: `init`, `check`, `build`, `migrate`, `mcp`, `hook`, `host` |
 | CI | `check/` | GitHub Action: validation, drift, approvals only through the review app |
 
 Spec: [docs/SPEC.md](docs/SPEC.md).
 
 ## Use it in a project
+
+The quickest start, in the repo:
+
+```sh
+npx @bezdock/designhub init
+```
+
+It adds the plugin to the repo's Claude Code settings (or configures Cursor, Codex CLI or Gemini CLI with `--agent`) and writes the CI check. See the [CLI README](packages/cli/README.md) for every command. By hand:
 
 1. In Claude Code: `/plugin marketplace add bezdock/designhub`, then `/plugin install designhub@designhub`.
 2. Ask Claude for UI work. With no `design/` yet, the `designhub-bootstrap` skill proposes one (brand intake, tokens from your existing CSS, contracts), all `in_review`.
@@ -38,7 +47,7 @@ jobs:
       - uses: bezdock/designhub/check@v1
 ```
 
-The job needs `permissions: { contents: read, pull-requests: write }`. On a PR it validates `design/`, checks the UI files the PR changes, and keeps one sticky comment with pending items, violations, new ignores and a Review App link. Set `comment: false` to skip the comment, or `review-url` for a self-hosted app (set one up with `npx @bezdock/create-designhub`, see [Self-hosting](https://designhub.bezdock.com/docs/self-hosting)). Adding `design/generated/** linguist-generated` to `.gitattributes` folds generated files in PR diffs.
+The job needs `permissions: { contents: read, pull-requests: write }`. On a PR it validates `design/`, checks the UI files the PR changes, and keeps one sticky comment with pending items, violations, new ignores and a Review App link. Set `comment: false` to skip the comment, or `review-url` for a self-hosted app (set one up with `npx @bezdock/designhub host`, see [Self-hosting](https://designhub.bezdock.com/docs/self-hosting)). Adding `design/generated/** linguist-generated` to `.gitattributes` folds generated files in PR diffs.
 
 What the plugin enforces while Claude works:
 
@@ -67,13 +76,12 @@ Set a preview URL template in the manifest with `design_propose` (kind `manifest
 
 ### Blast radius and migrations
 
-The review app shows, for a token change, the tokens that alias it in any theme and the components bound to it. The PR comment adds how many UI files use each pending item. When an item is deprecated with `replacedBy`, `design_migrate` (or `node plugin/dist/cli.mjs migrate . --write`) rewrites CSS vars, component names and import paths to the replacement. It is a dry run without `write`.
+The review app shows, for a token change, the tokens that alias it in any theme and the components bound to it. The PR comment adds how many UI files use each pending item. When an item is deprecated with `replacedBy`, `design_migrate` (or `npx @bezdock/designhub migrate . --write`) rewrites CSS vars, component names and import paths to the replacement. It is a dry run without `write`.
 
 ### Cursor, Codex CLI and Gemini CLI
 
 ```sh
-git clone --depth 1 --branch v1 https://github.com/bezdock/designhub ~/.designhub
-node ~/.designhub/plugin/dist/setup.mjs codex    # or cursor, gemini
+npx @bezdock/designhub init --agent codex    # or cursor, gemini
 ```
 
 | Agent | MCP server | Rules | Guard hooks |
@@ -82,7 +90,7 @@ node ~/.designhub/plugin/dist/setup.mjs codex    # or cursor, gemini
 | Gemini CLI | `.gemini/settings.json` | `GEMINI.md` | `.gemini/settings.json`: session start, edits, shell |
 | Cursor | `.cursor/mcp.json` | `.cursor/rules/designhub.mdc` | none; the CI check enforces the same rules |
 
-The config holds absolute paths to your clone, so each developer runs `setup.mjs` once. Add the generated files to `.gitignore` if you prefer.
+The config runs the CLI through `npx`, so it can be committed and works for everyone. With `npm i -g @bezdock/designhub` before `init`, it calls `designhub` directly, which starts the hooks faster. Without npm, `node plugin/dist/setup.mjs codex` from a clone of the `v1` tag writes the same config with absolute paths.
 
 ## Deploy the review app (Cloudflare Pages)
 

@@ -1,9 +1,8 @@
 # Publishes a release: main + the built plugin/dist, tagged vX.Y.Z, with the moving major tag (v1) pointing at it.
 # The marketplace entry and `uses: bezdock/designhub/check@v1` both read that tag, so main never carries build output.
 # It then publishes the self-hosting pieces from that tag: the Docker image to ghcr.io/bezdock/designhub and the
-# setup command to npm as @bezdock/create-designhub with npm trusted publishing (GitHub OIDC, no token). Trusted
-# publishing needs the package to exist on npm with this workflow set as its trusted publisher, so until then the npm
-# job only leaves a notice.
+# CLI to npm as @bezdock/designhub, with the repository secret NPM_TOKEN when it is set, otherwise with npm trusted
+# publishing (GitHub OIDC). Trusted publishing needs the package on npm with this workflow set as its trusted publisher.
 name: release
 on:
   workflow_dispatch:
@@ -101,11 +100,12 @@ jobs:
       id-token: write
     env:
       VERSION: ${{ inputs.version }}
+      NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
     steps:
-      - name: Needs the package on npm
+      - name: Token or trusted publisher
         id: pkg
         run: |
-          if npm view @bezdock/create-designhub name >/dev/null 2>&1; then echo "ok=1" >> "$GITHUB_OUTPUT"; else echo "::notice::@bezdock/create-designhub is not on npm yet. Publish it once by hand and set this workflow as its trusted publisher; later releases publish it."; fi
+          if [ -n "$NODE_AUTH_TOKEN" ] || npm view @bezdock/designhub name >/dev/null 2>&1; then echo "ok=1" >> "$GITHUB_OUTPUT"; else echo "::notice::Add the NPM_TOKEN secret, or publish @bezdock/designhub once and set this workflow as its trusted publisher."; fi
       - uses: actions/checkout@v4
         if: steps.pkg.outputs.ok
         with:
@@ -123,10 +123,11 @@ jobs:
       # Trusted publishing needs npm 11.5.1 or later.
       - if: steps.pkg.outputs.ok
         run: npm install -g npm@latest
-      - name: Publish @bezdock/create-designhub
+      - name: Publish @bezdock/designhub
         if: steps.pkg.outputs.ok
-        working-directory: packages/create-designhub
+        working-directory: packages/cli
         run: |
+          if npm view "@bezdock/designhub@$VERSION" version >/dev/null 2>&1; then echo "::notice::@bezdock/designhub@$VERSION is already on npm"; exit 0; fi
           npm version "$VERSION" --no-git-tag-version --allow-same-version
-          pnpm build
+          pnpm --filter "@bezdock/designhub..." build
           npm publish --provenance --access public

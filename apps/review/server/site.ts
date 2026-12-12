@@ -33,7 +33,7 @@ export const appPath = (env?: SiteEnv) => (appOnly(env) ? '/' : '/app');
 const OLD_APP_LINK = /[?&](?:demo|signin|repo)(?:[=&]|$)/;
 
 /** Pages of the public website that a self-hosted, app-only install doesn't serve. */
-const SITE_ONLY = /^\/(?:privacy|terms|security)(?:\.html)?$|^\/tools(?:\/.*)?$|^\/(?:sitemap\.xml|llms\.txt)$/;
+const SITE_ONLY = /^\/(?:privacy|terms|security)(?:\.html)?$|^\/tools(?:\/.*)?$|^\/(?:sitemap\.xml|llms\.txt|llms-full\.txt)$/;
 const moved = (location: string) => new Response(null, { status: 302, headers: { Location: location, 'Cache-Control': 'no-store' } });
 const notFound = () => new Response('Not found', { status: 404, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'X-Robots-Tag': 'noindex' } });
 

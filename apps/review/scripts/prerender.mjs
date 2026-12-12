@@ -55,8 +55,11 @@ for (const d of docs) writeFileSync(resolve(dir, d.slug === 'index' ? 'dist/docs
 const sitemap = resolve(dir, 'dist/sitemap.xml');
 const today = new Date().toISOString().slice(0, 10);
 const urls = [...docs.map((d) => d.url), ...TOOLS.map((t) => `/tools/${t}`)];
-writeFileSync(sitemap, readFileSync(sitemap, 'utf8').replace('</urlset>', urls.map((u) => `  <url><loc>${SITE}${u}</loc><lastmod>${today}</lastmod></url>\n`).join('') + '</urlset>'));
-console.log(`docs: ${docs.length} pages`);
+writeFileSync(sitemap, readFileSync(sitemap, 'utf8').replace(/(<loc>https:\/\/designhub\.bezdock\.com\/<\/loc><lastmod>)[^<]+/, `$1${today}`).replace('</urlset>', urls.map((u) => `  <url><loc>${SITE}${u}</loc><lastmod>${today}</lastmod></url>\n`).join('') + '</urlset>'));
+const { changelogFeed, llmsFull } = await import('./docs.mjs');
+writeFileSync(resolve(dir, 'dist/changelog.xml'), changelogFeed(resolve(dir, 'content/docs')));
+writeFileSync(resolve(dir, 'dist/llms-full.txt'), llmsFull(resolve(dir, 'content/docs'), docs));
+console.log(`docs: ${docs.length} pages, changelog feed, llms-full.txt`);
 
 // The free tools (vite builds them from tools/*.html) share the docs' header and footer.
 for (const t of TOOLS) {
