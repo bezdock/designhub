@@ -9,6 +9,8 @@ export const ORDER = ['index', 'getting-started', 'design-folder', 'reviewing', 
 
 const esc = (s) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 export const slugify = (s) => s.toLowerCase().replace(/<[^>]+>/g, '').replace(/&[a-z#0-9]+;/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+/** Where a docs page's share card is written by scripts/share-cards.mjs. */
+export const ogImageFor = (slug) => `/og/docs/${slug}.png`;
 export const urlFor = (slug) => (slug === 'index' ? '/docs/' : `/docs/${slug}`);
 
 function frontMatter(src, file) {
@@ -104,7 +106,10 @@ export function renderPage(doc, docs) {
     <meta property="og:title" content="${esc(doc.title)}" />
     <meta property="og:description" content="${esc(doc.description)}" />
     <meta property="og:url" content="${SITE}${doc.url}" />
-    <meta property="og:image" content="${SITE}/og.png" />
+    <meta property="og:image" content="${SITE}${ogImageFor(doc.slug)}" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="${esc(doc.title)}, DesignHub docs" />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="/tokens.css" />
