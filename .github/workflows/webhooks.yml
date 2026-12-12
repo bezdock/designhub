@@ -1,7 +1,7 @@
 name: webhooks
 # Applies D1 migrations and deploys the webhook queue consumer (apps/webhooks) on every change to main.
 # Skips with a notice until the repository secrets CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID are added.
-# The token needs: Account, Workers Scripts Edit, Queues Edit, D1 Edit.
+# The token needs: Account, Workers Scripts Edit, Queues Edit, D1 Edit, Workers R2 Storage Edit.
 on:
   push:
     branches: [main]
@@ -42,6 +42,10 @@ jobs:
           for q in designhub-webhooks designhub-webhooks-dlq; do
             npx --yes wrangler@4 queues info "$q" >/dev/null 2>&1 || npx --yes wrangler@4 queues create "$q"
           done
+      - name: Create the backup bucket (once)
+        if: steps.secrets.outputs.ok == 'true'
+        working-directory: apps/webhooks
+        run: npx --yes wrangler@4 r2 bucket info designhub-backups >/dev/null 2>&1 || npx --yes wrangler@4 r2 bucket create designhub-backups
       - name: Apply D1 migrations (production)
         if: steps.secrets.outputs.ok == 'true'
         working-directory: apps/webhooks

@@ -146,10 +146,25 @@ An app made before webhooks were added has its webhook switched off. To turn it 
 
 Without a queue, a failed event is logged and not retried. With one, a failed event is retried 3 times with growing delays (10, 20, 40 seconds), then kept in a dead-letter queue and in D1 for replay. Queues are included in the Workers free plan (10,000 operations a day, about 3,000 events).
 
-1. Add the repository secrets `CLOUDFLARE_API_TOKEN` (with Workers Scripts, Queues and D1 edit access) and `CLOUDFLARE_ACCOUNT_ID`. The `webhooks` workflow then creates the two queues, applies the D1 migrations and deploys the consumer Worker in `apps/webhooks`. Run it once by hand from the Actions tab.
+1. Add the repository secrets `CLOUDFLARE_API_TOKEN` (with Workers Scripts, Queues, D1 and Workers R2 Storage edit access) and `CLOUDFLARE_ACCOUNT_ID`. The `webhooks` workflow then creates the two queues and the backup bucket, applies the D1 migrations and deploys the consumer Worker in `apps/webhooks`. Run it once by hand from the Actions tab.
 2. Add the producer binding to `apps/review/wrangler.jsonc` as its comment shows, and deploy.
 
 `/api/health` shows `"queue": "ok"` once the binding is live. The consumer logs every event, samples 1 in 100 for traces, logs `errorCode: "webhook_dead_letter"` for an event that failed every retry, and deletes delivery records older than 30 days. The review app logs `errorCode: "github_rate_limit_low"` when a user's GitHub API budget falls below 15%. Alert on both.
+
+### Database backups on Cloudflare
+
+Every day at 03:00 UTC the consumer Worker saves the whole D1 database to the R2 bucket `designhub-backups` as `d1/designhub-YYYY-MM-DD.sql.gz`, and keeps the last 30. R2 must be turned on for your Cloudflare account; at this size it stays inside the free tier. A failed backup logs `errorCode: "backup_failed"`, so alert on it. To run without R2, remove `r2_buckets` from `apps/webhooks/wrangler.jsonc`.
+
+D1's own Time Travel can also roll the database back to any minute in the last 30 days on the Workers Paid plan, or 7 days on Free (`npx wrangler d1 time-travel restore designhub --timestamp <time>`). Use the R2 copies when the database itself is gone, or to load a day into a new database:
+
+```sh
+npx wrangler r2 object get designhub-backups/d1/designhub-2026-12-12.sql.gz --remote --file backup.sql.gz
+gunzip backup.sql.gz
+npx wrangler d1 create designhub-restored
+npx wrangler d1 execute designhub-restored --remote --file backup.sql
+```
+
+Then point the `database_id` in both `wrangler.jsonc` files at the new database and deploy.
 
 ## How it keeps repositories safe
 

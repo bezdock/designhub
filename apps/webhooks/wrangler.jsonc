@@ -9,6 +9,9 @@
 
   "d1_databases": [{ "binding": "DB", "database_name": "designhub", "database_id": "af61c8b4-8881-44e3-9ee5-9051a555bd60", "migrations_dir": "../review/migrations" }],
 
+  // Daily gzipped SQL copy of the database (src/backup.ts), 30 days kept. Remove this to run without R2: backups are then skipped.
+  "r2_buckets": [{ "binding": "BACKUPS", "bucket_name": "designhub-backups" }],
+
   "queues": {
     "consumers": [
       // 3 retries with backoff (src/index.ts), then the message moves to the dead-letter queue.
@@ -18,7 +21,7 @@
     ]
   },
 
-  // Daily at 03:00 UTC: prune deliveries older than 30 days.
+  // Daily at 03:00 UTC: back up D1 to R2, then prune deliveries older than 30 days.
   "triggers": { "crons": ["0 3 * * *"] },
 
   // Logs in full; traces for 1 request in 100.
