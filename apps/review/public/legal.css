@@ -1,14 +1,14 @@
-:root { color-scheme: dark; --canvas: #0E1014; --ink: #EDEFF3; --muted: #A3A9B5; --line: #262A33; }
+/* Uses the design tokens from /tokens.css, which the build copies from design/generated. */
 * { box-sizing: border-box; }
-body { margin: 0; background: var(--canvas); color: var(--ink); font: 16px/1.6 Geist, ui-sans-serif, system-ui, sans-serif; }
-main { max-width: 44rem; margin: 0 auto; padding: 3rem 1.25rem 4rem; }
-header a { color: var(--muted); text-decoration: none; font-size: 0.9rem; }
-h1 { font-size: 2rem; line-height: 1.2; margin: 1.5rem 0 0.25rem; }
-h2 { font-size: 1.15rem; margin: 2.25rem 0 0.5rem; }
-p, li { color: var(--muted); }
-strong { color: var(--ink); font-weight: 500; }
-a { color: var(--ink); }
-code { font: 0.9em "Geist Mono", ui-monospace, monospace; }
-.updated { font-size: 0.9rem; }
-footer { border-top: 1px solid var(--line); margin-top: 3rem; padding-top: 1.25rem; font-size: 0.9rem; display: flex; gap: 1rem; flex-wrap: wrap; }
-footer a { color: var(--muted); }
+body { margin: 0; background: var(--color-canvas); color: var(--color-ink); font: var(--type-body); }
+main { max-width: 44rem; margin: 0 auto; padding: var(--space-12) var(--space-5) var(--space-12); }
+header a { color: var(--color-ink-muted); text-decoration: none; font: var(--type-body-sm); }
+h1 { font: var(--type-display); letter-spacing: var(--type-display-letter-spacing); margin: var(--space-6) 0 var(--space-1); }
+h2 { font: var(--type-title-sm); letter-spacing: var(--type-title-sm-letter-spacing); margin: var(--space-8) 0 var(--space-2); }
+p, li { color: var(--color-ink-muted); }
+strong { color: var(--color-ink); font-weight: 500; }
+a { color: var(--color-ink); }
+code { font: var(--type-code); }
+.updated { font: var(--type-body-sm); }
+footer { border-top: 1px solid var(--color-line); margin-top: var(--space-12); padding-top: var(--space-5); font: var(--type-body-sm); display: flex; gap: var(--space-4); flex-wrap: wrap; }
+footer a { color: var(--color-ink-muted); }

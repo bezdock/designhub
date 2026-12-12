@@ -57,9 +57,9 @@ export function gate(request: Request, flags: Flags): Response | undefined {
 
 const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
-/** The banner markup the middleware puts at the top of every HTML page. Inline styles: the CSP allows them, and no build step is needed. */
+/** The banner markup the middleware puts at the top of every HTML page. Inline styles use the design tokens; the CSP allows them. */
 export const bannerHtml = (text: string) =>
-  `<div id="dh-banner" role="status" style="position:sticky;top:0;z-index:50;padding:8px 16px;text-align:center;font:14px/1.5 system-ui,sans-serif;background:#1A1D24;color:#EDEFF3;border-bottom:1px solid #262A33">${escapeHtml(text)}</div>`;
+  `<div id="dh-banner" role="status" style="position:sticky;top:0;z-index:50;padding:var(--space-2) var(--space-4);text-align:center;font:var(--type-body);background:var(--color-raised);color:var(--color-ink);border-bottom:1px solid var(--color-line)">${escapeHtml(text)}</div>`;
 
 /** Insert the banner right after <body>. Leaves the page as is when there is no banner or no <body>. */
 export async function withBanner(res: Response, text: string | null): Promise<Response> {
