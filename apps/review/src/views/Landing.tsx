@@ -285,7 +285,7 @@ function Copy({ text }: { text: string }) {
   const [done, setDone] = useState(false);
   return (
     <div className="flex min-w-0 items-center gap-3 rounded-panel border border-line bg-panel py-1.5 pr-1.5 pl-4 shadow-edge">
-      <code className="min-w-0 flex-1 truncate font-mono text-code text-ink">{text}</code>
+      <code className="min-w-0 flex-1 py-1 font-mono text-code text-ink [overflow-wrap:anywhere]">{text}</code>
       <button type="button" aria-label={`Copy ${text}`} onClick={() => { void navigator.clipboard?.writeText(text); setDone(true); setTimeout(() => setDone(false), 1500); }}
         className="h-8 shrink-0 rounded-control px-2 text-caption text-ink-muted hover:bg-sunken hover:text-ink">{done ? 'Copied' : 'Copy'}</button>
     </div>
