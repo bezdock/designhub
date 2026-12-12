@@ -1,6 +1,6 @@
 // Renders the landing to HTML and writes it into dist/index.html. Runs after `vite build`.
 import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { dirname, resolve } from 'node:path';
 import { build } from 'vite';
 
 const TOOLS = ['contrast', 'tokens'];
@@ -66,3 +66,23 @@ for (const t of TOOLS) {
   writeFileSync(f, html.replace('<!--dh-header-->', siteHeader('tools')).replace('<!--dh-footer-->', siteFooter()));
 }
 console.log(`tools: ${TOOLS.length} pages`);
+
+// Share cards: one per docs page and tool, with its title, summary and the version.
+const { renderCard } = await import('./share-cards.mjs');
+const { ogImageFor } = await import('./docs.mjs');
+const meta = (html, prop) => new RegExp(`<meta (?:property|name)="${prop}" content="([^"]*)"`).exec(html)?.[1];
+const unesc = (s) => s?.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+const cards = docs.map((d) => ({ file: ogImageFor(d.slug), kicker: 'Docs', title: d.title, description: d.description }));
+for (const t of TOOLS) {
+  const html = readFileSync(resolve(dir, `dist/tools/${t}.html`), 'utf8');
+  const title = unesc(meta(html, 'og:title'));
+  if (!title) throw new Error(`prerender: dist/tools/${t}.html has no og:title`);
+  cards.push({ file: `/og/tools/${t}.png`, kicker: 'Free tool', title, description: unesc(meta(html, 'og:description')) });
+  if (meta(html, 'og:image') !== `${SITE}/og/tools/${t}.png`) throw new Error(`prerender: tools/${t}.html should point og:image at /og/tools/${t}.png`);
+}
+for (const c of cards) {
+  const out = resolve(dir, 'dist', c.file.slice(1));
+  mkdirSync(dirname(out), { recursive: true });
+  writeFileSync(out, await renderCard({ ...c, version: pkg.version }));
+}
+console.log(`share cards: ${cards.length}`);
