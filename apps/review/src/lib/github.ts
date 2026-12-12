@@ -82,19 +82,18 @@ export class GitHubSource implements Source {
     }
     if (!all.length) all = await this.req<Repo[]>('/user/repos?per_page=100&sort=pushed');
     const live = all.filter((r) => !r.archived);
-    const checks = await Promise.all(
-      live.map(async (r): Promise<RepoRef[]> => {
-        const ref: RepoRef = { owner: r.owner.login, repo: r.name, defaultBranch: r.default_branch };
-        const dirs = await this.systems(ref, r.default_branch);
-        if (dirs.length > 1 || dirs[0]) return dirs.map((dir) => ({ ...ref, ...(dir ? { dir } : {}) }));
-        try {
-          await this.req(`/repos/${r.owner.login}/${r.name}/contents/design/manifest.json?ref=${encodeURIComponent(r.default_branch)}`);
-          return [ref];
-        } catch {
-          return [];
-        }
-      }),
-    );
+    // a few at a time: an account with hundreds of repos would otherwise fire hundreds of requests at once
+    const checks = await mapLimit(live, 8, async (r): Promise<RepoRef[]> => {
+      const ref: RepoRef = { owner: r.owner.login, repo: r.name, defaultBranch: r.default_branch };
+      const dirs = await this.systems(ref, r.default_branch);
+      if (dirs.length > 1 || dirs[0]) return dirs.map((dir) => ({ ...ref, ...(dir ? { dir } : {}) }));
+      try {
+        await this.req(`/repos/${r.owner.login}/${r.name}/contents/design/manifest.json?ref=${encodeURIComponent(r.default_branch)}`);
+        return [ref];
+      } catch {
+        return [];
+      }
+    });
     return checks.flat().sort((a, b) => repoKey(a).localeCompare(repoKey(b)));
   }
 
@@ -229,4 +228,18 @@ export function decodeBase64(b64: string): string {
   const bin = atob(b64.replace(/\n/g, ''));
   const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
   return new TextDecoder().decode(bytes);
+}
+
+/** Runs fn over items with at most `limit` calls in flight, keeping the input order. */
+export async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
+  const out: R[] = new Array(items.length);
+  let next = 0;
+  const worker = async () => {
+    while (next < items.length) {
+      const i = next++;
+      out[i] = await fn(items[i] as T);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+  return out;
 }

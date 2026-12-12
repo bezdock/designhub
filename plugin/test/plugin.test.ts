@@ -236,7 +236,7 @@ describe('ci on pull requests', () => {
     expect(pending[0]!.usedIn).toBeGreaterThan(0);
     const body = commentBody({ repo: 'o/r', pr: 3, reviewUrl: 'https://designhub.bezdock.com', pending, vs: [], ignores: [{ path: 'a.css', line: 2, reason: 'why', text: '' }] });
     expect(body.startsWith(COMMENT_MARK)).toBe(true);
-    expect(body).toContain('https://designhub.bezdock.com/?repo=o%2Fr&pr=3');
+    expect(body).toContain('https://designhub.bezdock.com/app?repo=o%2Fr&pr=3');
     expect(body).toContain('`a.css:2` why');
     expect(body).toMatch(/\| component \| `button` \| to review \| \d+ files? \|/);
     const calls: string[] = [];

@@ -123,7 +123,7 @@ export function withUsage(root: string, items: ReviewItem[]): PendingItem[] {
 export const COMMENT_MARK = '<!-- designhub-pr-comment -->';
 
 export function commentBody(o: { repo: string; pr: number; reviewUrl: string; pending: PendingItem[]; vs: Violation[]; ignores: AddedIgnore[] }): string {
-  const link = `${o.reviewUrl.replace(/\/$/, '')}/?repo=${encodeURIComponent(o.repo)}&pr=${o.pr}`;
+  const link = `${o.reviewUrl.replace(/\/$/, '')}/app?repo=${encodeURIComponent(o.repo)}&pr=${o.pr}`;
   const errors = o.vs.filter((v) => v.severity === 'error');
   const margins = o.vs.filter((v) => v.rule === 'contrast-margin');
   const reach = (i: PendingItem) => (i.usedIn === undefined ? '' : `${i.usedIn} file${i.usedIn === 1 ? '' : 's'}${i.reaches ? `, ${i.reaches} linked token${i.reaches === 1 ? '' : 's'}/components` : ''}`);
