@@ -4,6 +4,8 @@ import { APP_VERSION } from './version';
 
 export interface HealthEnv extends FlagsEnv {
   DB?: D1Database;
+  /** Producer binding for webhook messages; without it webhooks are processed inline. */
+  WEBHOOKS?: unknown;
   /** Pages' static assets; dist/version.json is written at build time by scripts/prerender.mjs. */
   ASSETS?: { fetch: (input: string) => Promise<Response> };
 }
@@ -39,7 +41,7 @@ export async function health(env: HealthEnv): Promise<Response> {
     commit: build?.commit ?? null,
     branch: build?.branch ?? null,
     builtAt: build?.builtAt ?? null,
-    checks: { kv, d1 },
+    checks: { kv, d1, queue: env.WEBHOOKS ? 'ok' : 'unbound' },
     readOnly: flags.readOnly,
   };
   return new Response(JSON.stringify(body), { status: healthy ? 200 : 503, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });

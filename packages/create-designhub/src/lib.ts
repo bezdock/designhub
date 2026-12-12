@@ -63,6 +63,9 @@ export function normalizeUrl(input: string): string {
   return u.origin;
 }
 
+/** GitHub refuses webhook addresses it can't reach, so a local install gets the hook switched off. */
+export const isLocal = (url: string) => ['localhost', '127.0.0.1'].includes(new URL(url).hostname);
+
 /** The GitHub App, created on github.com from this manifest: same name and permissions as the /setup page. */
 export function manifest(url: string, redirectUrl: string) {
   return {
@@ -70,9 +73,10 @@ export function manifest(url: string, redirectUrl: string) {
     url,
     redirect_url: redirectUrl,
     callback_urls: [`${url}/api/auth/callback`],
-    hook_attributes: { url, active: false },
+    hook_attributes: isLocal(url) ? { url, active: false } : { url: `${url}/api/webhooks/github`, active: true },
     public: false,
     default_permissions: { contents: 'write', pull_requests: 'write', checks: 'write', metadata: 'read' },
+    default_events: ['push', 'pull_request'],
   };
 }
 
@@ -87,7 +91,7 @@ export function formPage(action: string, body: object): string {
   return `<!doctype html><meta charset="utf-8"><title>Create the DesignHub GitHub App</title>
 <body style="font:16px system-ui;max-width:32rem;margin:4rem auto;padding:0 1rem">
 <h1 style="font-size:1.4rem">Create the DesignHub GitHub App</h1>
-<p>GitHub shows you the app before it's created. It's private, with Contents, Pull requests and Checks write access.</p>
+<p>GitHub shows you the app before it's created. It's private, with Contents, Pull requests and Checks write access, and sends push and pull request events to your install.</p>
 <form method="post" action="${escapeHtml(action)}"><input type="hidden" name="manifest" value="${escapeHtml(JSON.stringify(body))}">
 <button style="font:inherit;padding:.6rem 1rem">Continue on GitHub</button></form>`;
 }
@@ -110,7 +114,7 @@ export function codeFrom(input: string, state: string): string | undefined {
   }
 }
 
-export interface AppCredentials { id: number; slug: string; html_url: string; client_id: string; client_secret: string; pem: string }
+export interface AppCredentials { id: number; slug: string; html_url: string; client_id: string; client_secret: string; pem: string; webhook_secret?: string | null }
 
 export const newSessionSecret = () => randomBytes(48).toString('base64url');
 
@@ -129,6 +133,7 @@ export function envFile(url: string, app: AppCredentials, sessionSecret: string)
     line('GITHUB_APP_ID', String(app.id)),
     line('GITHUB_APP_PRIVATE_KEY', app.pem.trim().replace(/\r?\n/g, '\\n')),
     line('SESSION_SECRET', sessionSecret),
+    line('GITHUB_WEBHOOK_SECRET', app.webhook_secret ?? ''),
     '',
     '# Kill switches, off when empty. Run `docker compose up -d` after a change.',
     'GLOBAL_READ_ONLY=',

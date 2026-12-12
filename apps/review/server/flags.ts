@@ -5,7 +5,7 @@
 //   GLOBAL_READ_ONLY        "1" = no writes to GitHub (review submit, check runs, app setup); reading keeps working
 //   MAINTENANCE_BANNER      any text = shown as a dismissible banner on every page; delete the key to remove it
 //   DISABLE_NEW_SIGNUPS     "1" = new sign-ins are refused; people already signed in stay signed in
-//   DISABLE_WEBHOOK_INGEST  "1" = webhooks are acknowledged and dropped (webhooks arrive in Phase 2)
+//   DISABLE_WEBHOOK_INGEST  "1" = webhooks are acknowledged and dropped (server/webhook.ts)
 //
 // If KV cannot be read, every switch is treated as off, so a KV outage never takes the app down.
 

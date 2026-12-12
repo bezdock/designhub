@@ -97,7 +97,7 @@ root directory `apps/review`, framework None, build command `cd ../.. && pnpm in
 
 `apps/review/wrangler.jsonc` holds the bindings. Production (`main`) uses the `designhub-flags` KV namespace and the `designhub` D1 database; every other branch is the Pages `preview` environment, with `designhub-flags-staging` and `designhub-staging`. Secrets are set per environment in the dashboard.
 
-- **Staging:** deploy the `staging` branch, add `staging.designhub.bezdock.com` as its custom domain, and put it behind Cloudflare Access. Create a separate GitHub App ("DesignHub (Staging)") through `https://staging.designhub.bezdock.com/setup` and add its five values to the Preview environment.
+- **Staging:** deploy the `staging` branch, add `staging.designhub.bezdock.com` as its custom domain, and put it behind Cloudflare Access. Create a separate GitHub App ("DesignHub (Staging)") through `https://staging.designhub.bezdock.com/setup` and add its values to the Preview environment.
 - **Kill switches:** keys in the FLAGS KV namespace, picked up everywhere within 60 seconds. `GLOBAL_READ_ONLY=1` pauses all writes to GitHub, `MAINTENANCE_BANNER=<text>` shows a notice on every page, `DISABLE_NEW_SIGNUPS=1` pauses sign-in for people not already signed in, `DISABLE_WEBHOOK_INGEST=1` drops webhooks (Phase 2). Delete the key to turn it off.
 - **Health:** `GET /api/health` returns the deployed version and commit and whether KV and D1 answer (503 if one fails). Point an uptime monitor at it.
 - **Logs:** every `/api/` request writes one JSON line (`requestId`, `route`, `httpStatus`, `durationMs`, `errorCode`); browser crashes arrive as `errorCode: "client_error"`. Cookies, tokens, query strings and bodies are never logged.

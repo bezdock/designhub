@@ -1,0 +1,52 @@
+name: webhooks
+# Applies D1 migrations and deploys the webhook queue consumer (apps/webhooks) on every change to main.
+# Skips with a notice until the repository secrets CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID are added.
+# The token needs: Account, Workers Scripts Edit, Queues Edit, D1 Edit.
+on:
+  push:
+    branches: [main]
+    paths: ['apps/webhooks/**', 'apps/review/migrations/**', 'apps/review/server/events.ts', '.github/workflows/webhooks.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency: webhooks-deploy
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - name: Cloudflare secrets present
+        id: secrets
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::notice::Add CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID to deploy the webhook consumer."
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v4
+        if: steps.secrets.outputs.ok == 'true'
+      - uses: actions/setup-node@v4
+        if: steps.secrets.outputs.ok == 'true'
+        with:
+          node-version: 22
+      - name: Create the queues (once; an existing queue is left as it is)
+        if: steps.secrets.outputs.ok == 'true'
+        working-directory: apps/webhooks
+        run: |
+          for q in designhub-webhooks designhub-webhooks-dlq; do
+            npx --yes wrangler@4 queues info "$q" >/dev/null 2>&1 || npx --yes wrangler@4 queues create "$q"
+          done
+      - name: Apply D1 migrations (production)
+        if: steps.secrets.outputs.ok == 'true'
+        working-directory: apps/webhooks
+        run: npx --yes wrangler@4 d1 migrations apply designhub --remote
+      - name: Deploy the consumer
+        if: steps.secrets.outputs.ok == 'true'
+        working-directory: apps/webhooks
+        run: npx --yes wrangler@4 deploy
