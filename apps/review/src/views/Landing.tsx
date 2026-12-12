@@ -208,7 +208,7 @@ function Flow() {
             <Icon name={playing ? 'pause' : 'play'} size={16} />
           </button>
         </div>
-        <div className={`grid h-[27rem] md:h-[34rem] ${showReview ? 'md:grid-cols-[2fr_3fr]' : 'md:grid-cols-[1fr_1fr]'}`}>
+        <div className={`grid h-[23rem] sm:h-[27rem] md:h-[34rem] ${showReview ? 'md:grid-cols-[2fr_3fr]' : 'md:grid-cols-[1fr_1fr]'}`}>
           <div className={`min-h-0 bg-sunken md:block md:border-r md:border-line ${showReview ? 'max-md:hidden' : ''}`}><Terminal t={t} /></div>
           <div className={`min-h-0 ${showReview ? '' : 'max-md:hidden'}`}><Review t={t} story={story} /></div>
         </div>
@@ -238,33 +238,45 @@ function Files() {
   const all = useMemo(() => fixtureFiles().files, []);
   const paths = useMemo(() => Object.keys(all).filter((p) => !p.includes('/reviews/')).sort(), [all]);
   const [open, setOpen] = useState('design/manifest.json');
-  const text = all[open] ?? '';
+  // phones show one pane at a time, so there is a single scroll area
+  const [pane, setPane] = useState<'files' | 'file'>('file');
+  const tab = (k: 'files' | 'file', label: string) => (
+    <button type="button" role="tab" aria-selected={pane === k} onClick={() => setPane(k)}
+      className={`h-10 min-w-0 truncate rounded-control px-3 text-body-sm ${pane === k ? 'bg-raised text-ink shadow-edge ring-1 ring-line' : 'text-ink-muted'} ${k === 'file' ? 'font-mono text-code' : ''}`}>{label}</button>
+  );
+  const raw = all[open] ?? '';
+  const text = useMemo(() => { if (!open.endsWith('.json')) return raw; try { return JSON.stringify(JSON.parse(raw), null, 2); } catch { return raw; } }, [open, raw]);
   return (
+    <div className="grid min-w-0 gap-3">
+    <div role="tablist" aria-label="Folder view" className="grid grid-cols-2 gap-1 rounded-panel border border-line bg-sunken p-1 md:hidden">
+      {tab('files', 'Files')}{tab('file', open.split('/').at(-1) ?? open)}
+    </div>
     <div className="grid min-w-0 overflow-hidden rounded-sheet border border-line bg-panel shadow-md shadow-edge md:grid-cols-[15rem_1fr]">
-      <ul className="max-h-[26rem] overflow-y-auto border-line py-2 max-md:max-h-48 max-md:border-b md:border-r">
+      <ul className={`border-line py-2 md:max-h-[26rem] md:overflow-y-auto md:border-r ${pane === 'files' ? '' : 'max-md:hidden'}`}>
         {paths.map((p) => {
           const parts = p.split('/');
           const dir = parts.slice(1, -1).join('/');
           return (
             <li key={p}>
-              <button type="button" onClick={() => setOpen(p)} aria-current={open === p ? 'true' : undefined}
-                className={`w-full truncate px-4 py-1 text-left font-mono text-code transition-colors duration-(--motion-duration-fast) ${open === p ? 'bg-selection text-ink' : 'text-ink-muted hover:text-ink'}`}>
+              <button type="button" onClick={() => { setOpen(p); setPane('file'); }} aria-current={open === p ? 'true' : undefined}
+                className={`w-full truncate px-4 py-1 text-left max-md:py-2.5 font-mono text-code transition-colors duration-(--motion-duration-fast) ${open === p ? 'bg-selection text-ink' : 'text-ink-muted hover:text-ink'}`}>
                 {dir && <span className="text-ink-faint">{dir}/</span>}{parts.at(-1)}
               </button>
             </li>
           );
         })}
       </ul>
-      <div className="min-w-0">
+      <div className={`min-w-0 ${pane === 'file' ? '' : 'max-md:hidden'}`}>
         <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-2 font-mono text-code text-ink-faint">
-          <span className="truncate">{open}</span><span className="shrink-0">{text.length.toLocaleString()} bytes</span>
+          <span className="truncate">{open}</span><span className="shrink-0">{raw.length.toLocaleString()} bytes</span>
         </div>
-        <pre className="max-h-[23.5rem] overflow-auto py-3 font-mono text-code leading-relaxed">
+        <pre className="max-h-[23.5rem] max-md:max-h-80 overflow-auto py-3 font-mono text-code leading-relaxed">
           {text.split('\n').slice(0, 160).map((l, i) => (
-            <div key={i} className="flex"><span className="w-10 shrink-0 pr-3 text-right text-ink-faint select-none">{i + 1}</span><span className="pr-4 whitespace-pre-wrap break-all text-ink">{l}</span></div>
+            <div key={i} className="flex"><span className="w-10 shrink-0 pr-3 text-right text-ink-faint select-none">{i + 1}</span><span className="pr-4 whitespace-pre text-ink">{l}</span></div>
           ))}
         </pre>
       </div>
+    </div>
     </div>
   );
 }
@@ -287,12 +299,14 @@ export function Landing({ signedIn = false }: { signedIn?: boolean }) {
     <div className="min-h-dvh overflow-x-clip">
       <header className="sticky top-0 z-30 border-b border-line bg-canvas/80 backdrop-blur-md">
         <div className="mx-auto flex h-14 max-w-6xl items-center gap-3 px-4 md:px-6">
-          <Mark /><span className="text-title-sm text-ink">DesignHub</span>
-          <nav className="ml-auto flex items-center gap-1 text-body-sm">
-            <a href="#install" className="hidden h-9 items-center rounded-control px-3 text-ink-muted hover:text-ink sm:inline-flex">Install</a>
-            <a href="/docs/" className="hidden h-9 items-center rounded-control px-3 text-ink-muted hover:text-ink sm:inline-flex">Docs</a>
+          <a href="/" className="inline-flex items-center gap-3 text-title-sm text-ink"><Mark size={22} />DesignHub</a>
+          {/* same links, order and sizes as siteHeader() in scripts/docs.mjs */}
+          <nav aria-label="Site" className="ml-auto flex items-center gap-1 text-body-sm">
+            <a href="/docs/" className="inline-flex h-9 items-center rounded-control px-2 text-ink-muted hover:text-ink sm:px-3">Docs</a>
+            <a href="/tools/contrast" className="inline-flex h-9 items-center rounded-control px-2 text-ink-muted hover:text-ink sm:px-3">Tools</a>
             <a href="/app?demo" className="hidden h-9 items-center rounded-control px-3 text-ink-muted hover:text-ink sm:inline-flex">Demo</a>
-            <a href={signedIn ? '/app' : '/app?signin'} className="inline-flex h-9 items-center rounded-control border border-line bg-raised px-3 font-medium text-ink shadow-sm shadow-edge hover:bg-sunken">{signedIn ? 'Open app' : 'Sign in'}</a>
+            <a href="https://github.com/bezdock/designhub" rel="noopener" className="hidden h-9 items-center rounded-control px-3 text-ink-muted hover:text-ink sm:inline-flex">GitHub</a>
+            <a href={signedIn ? '/app' : '/app?signin'} className="ml-2 inline-flex h-9 items-center rounded-control border border-line bg-raised px-2 font-medium text-ink hover:bg-sunken sm:px-3">{signedIn ? 'Open app' : 'Sign in'}</a>
           </nav>
         </div>
       </header>
@@ -314,7 +328,7 @@ export function Landing({ signedIn = false }: { signedIn?: boolean }) {
         <section className="border-t border-line">
           <div className="mx-auto max-w-6xl px-4 py-16 md:px-6 md:py-24">
             <h2 className="max-w-xl text-title text-ink">What it checks, so you don't have to.</h2>
-            <p className="mt-3 max-w-xl text-body text-ink-muted">Each part of DesignHub does one job. These are small and they loop; hover the flow above to pause it.</p>
+            <p className="mt-3 max-w-xl text-body text-ink-muted">Each part of DesignHub does one job. These are small and they loop while they're on screen.</p>
             <div className="mt-10"><Tiles /></div>
           </div>
         </section>
@@ -335,7 +349,7 @@ export function Landing({ signedIn = false }: { signedIn?: boolean }) {
             <div className="flex flex-wrap items-end justify-between gap-4">
               <div className="max-w-xl">
                 <h2 className="text-title text-ink">Review the real thing.</h2>
-                <p className="mt-3 text-body text-ink-muted">Every proposal renders as the design itself, in each theme, with contrast measured. Approve, or reject with a note; each decision is a commit on the agent's pull request. Below is the app, running on sample data.</p>
+                <p className="mt-3 text-body text-ink-muted">Every proposal renders as the design itself, in each theme, with contrast measured. Approve, or reject with a note; each decision is a commit on the agent's pull request.<span className="max-md:hidden"> Below is the app, running on sample data.</span></p>
               </div>
               <span className="font-mono text-code text-ink-faint max-md:hidden">j k move · a approve · r reject</span>
             </div>
@@ -366,14 +380,18 @@ export function Landing({ signedIn = false }: { signedIn?: boolean }) {
       <footer className="mx-auto max-w-6xl px-4 md:px-6">
         <div className="flex flex-col items-start gap-x-6 gap-y-3 border-t border-line pt-6 pb-9 text-body text-ink-muted sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
           <span>&copy; 2026 Bezdock&trade;. All rights reserved.</span>
-          <nav aria-label="Legal" className="flex flex-wrap gap-x-4 gap-y-2">
-            <a href="/docs/" className="hover:text-ink">Docs</a>
-            <a href="/tools/contrast" className="hover:text-ink">Contrast checker</a>
-            <a href="/tools/tokens" className="hover:text-ink">Token checker</a>
-            <a href="/privacy" className="hover:text-ink">Privacy</a>
-            <a href="/terms" className="hover:text-ink">Terms</a>
-            <a href="/security" className="hover:text-ink">Security</a>
-          </nav>
+          <div className="grid grid-cols-2 gap-x-8 gap-y-2 sm:flex sm:gap-x-4">
+            <nav aria-label="Product" className="grid content-start gap-2 sm:flex sm:gap-x-4">
+              <a href="/docs/" className="hover:text-ink">Docs</a>
+              <a href="/tools/contrast" className="hover:text-ink">Contrast checker</a>
+              <a href="/tools/tokens" className="hover:text-ink">Token checker</a>
+            </nav>
+            <nav aria-label="Legal" className="grid content-start gap-2 sm:flex sm:gap-x-4">
+              <a href="/privacy" className="hover:text-ink">Privacy</a>
+              <a href="/terms" className="hover:text-ink">Terms</a>
+              <a href="/security" className="hover:text-ink">Security</a>
+            </nav>
+          </div>
           <span className="inline-flex items-center gap-[0.35em]">DesignHub is a tool by <BezdockLockup className="text-title-sm" /></span>
         </div>
       </footer>

@@ -112,7 +112,7 @@ export function TokenPreview({ design, name }: { design: Design; name: string })
         return (
           <figure key={theme} className="rounded-control border border-line p-4 shadow-sm" style={surfaceOf(set, theme === 'dark')}>
             <TokenSample set={set} name={name} />
-            <figcaption className="mt-3 font-mono text-code opacity-80">{theme || 'default'} · {r?.text ?? 'unresolved'}</figcaption>
+            <figcaption className="mt-3 opacity-80"><span className="block text-caption">{theme || 'default'}</span><span className="block truncate font-mono text-code" title={r?.text}>{r?.text ?? 'unresolved'}</span></figcaption>
           </figure>
         );
       })}
@@ -327,7 +327,7 @@ export function Thumb({ design, item, size = 'md' }: { design: Design; item: Rev
       const cell = m.cell(m.variants[0], m.states[0]!);
       return (
         <span className={box} style={surfaceOf(set, false)}>
-          <span className={`origin-center ${size === 'lg' ? 'scale-75' : 'scale-[0.4]'}`}><Cell design={design} cell={cell} /></span>
+          <span className={`flex shrink-0 origin-center justify-center [&>*]:max-w-full [&>*]:overflow-hidden ${size === 'lg' ? 'w-[133%] scale-75' : 'w-[250%] scale-[0.4]'}`}><Cell design={design} cell={cell} /></span>
         </span>
       );
     }

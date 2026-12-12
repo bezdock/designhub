@@ -49,18 +49,13 @@ export function Detail(p: DetailProps) {
   return (
     <article ref={top} aria-label={`${KIND_LABEL[item.kind]} ${item.name}`} className="min-w-0 pb-28 md:pb-10">
       {/* phone: back to the list, where you are in the queue, previous and next */}
-      <div className="sticky top-0 z-20 flex h-14 items-center gap-2 border-b border-line bg-canvas/80 px-2 backdrop-blur-md md:hidden">
+      <div className="sticky top-0 z-20 flex h-14 items-center gap-1 border-b border-line bg-canvas/80 px-2 backdrop-blur-md md:hidden">
         <button type="button" onClick={p.onBack} className="inline-flex h-11 items-center gap-1 rounded-control pr-2 text-body-sm font-medium text-ink">
           <Icon name="back" />Inbox
         </button>
-        <div className="flex min-w-0 flex-1 items-center gap-1" aria-label={`${p.position + 1} of ${p.total}`}>
-          {p.total <= 16
-            ? Array.from({ length: p.total }, (_, i) => <span key={i} className={`h-1 flex-1 rounded-full ${i === p.position ? 'bg-accent' : i < p.position ? 'bg-ink-faint' : 'bg-line'}`} />)
-            : <span className="h-1 flex-1 overflow-hidden rounded-full bg-line"><span className="block h-full bg-accent" style={{ width: `${((p.position + 1) / p.total) * 100}%` }} /></span>}
-        </div>
-        <span className="w-10 text-center font-mono text-code text-ink-muted">{p.position + 1}/{p.total}</span>
-        <button type="button" aria-label="Previous item" disabled={p.position <= 0} onClick={() => p.onMove(-1)} className="inline-flex size-10 items-center justify-center rounded-control text-ink disabled:opacity-30"><Icon name="up" /></button>
-        <button type="button" aria-label="Next item" disabled={p.position >= p.total - 1} onClick={() => p.onMove(1)} className="inline-flex size-10 items-center justify-center rounded-control text-ink disabled:opacity-30"><Icon name="down" /></button>
+        <span className="ml-auto pr-1 text-body-sm text-ink-muted"><span className="text-ink">{p.position + 1}</span> of {p.total}</span>
+        <button type="button" aria-label="Previous item" disabled={p.position <= 0} onClick={() => p.onMove(-1)} className="inline-flex size-11 items-center justify-center rounded-control text-ink disabled:opacity-30"><Icon name="up" /></button>
+        <button type="button" aria-label="Next item" disabled={p.position >= p.total - 1} onClick={() => p.onMove(1)} className="inline-flex size-11 items-center justify-center rounded-control text-ink disabled:opacity-30"><Icon name="down" /></button>
       </div>
 
       {/* phone: the item is a card you can swipe; desktop: a sticky header */}

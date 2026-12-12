@@ -26,6 +26,8 @@ button:hover, .button-quiet:hover, .file-button:hover { border-color: var(--colo
 
 .pair { display: grid; grid-template-columns: 1fr auto 1fr; align-items: end; gap: var(--space-4); }
 .pair .help { grid-column: 1 / -1; }
+.pair .swap { justify-self: center; width: 2.5rem; height: 2.5rem; padding: 0; justify-content: center; border-radius: var(--radius-control); color: var(--color-ink-muted); }
+.pair .swap:hover { color: var(--color-ink); }
 .color-input { display: flex; gap: var(--space-2); }
 input[type="color"] { flex: none; width: var(--space-12); height: auto; padding: 0; border: 1px solid var(--color-line-strong); border-radius: var(--radius-control); background: none; cursor: pointer; }
 
@@ -53,7 +55,9 @@ td.fail::before, .summary.fail::before { content: "✕ "; }
 .about { margin-top: var(--space-12); padding-top: var(--space-4); border-top: 1px solid var(--color-line); }
 
 @media (max-width: 40rem) {
-  .pair { grid-template-columns: 1fr; }
-  .scores { grid-template-columns: 1fr; }
+  .pair { grid-template-columns: 1fr; gap: var(--space-2); }
+  .pair .swap svg { transform: rotate(90deg); }
+  .scores { gap: var(--space-3); }
+  .scores strong { font: var(--type-title); letter-spacing: var(--type-title-letter-spacing); }
   .tool { padding: var(--space-6) var(--space-4) var(--space-12); }
 }

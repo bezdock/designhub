@@ -74,3 +74,6 @@
 .dh-late { animation: dh-late calc(var(--motion-duration-slow) * 4) steps(1, end) both; }
 @keyframes dh-late { from { visibility: hidden; } }
 @media (prefers-reduced-motion: reduce) { .dh-mark-piece { animation: none; } }
+
+/* code inside landing tiles: wrap at spaces, never mid-token */
+.dh-code .min-w-0 { white-space: pre-wrap; overflow-wrap: normal; word-break: normal; }
