@@ -6,6 +6,7 @@
 
 - `/plugin marketplace add bezdock/designhub`
 - `/plugin install designhub@designhub`
+- CI check: `uses: bezdock/designhub/check@v1`
 
 ## Docs
 
@@ -15,7 +16,7 @@
 - [Reviewing changes](https://designhub.bezdock.com/docs/reviewing): the review app, keyboard shortcuts, deprecation and migration, preview deployments
 - [Agent rules](https://designhub.bezdock.com/docs/agents): what the plugin enforces, the MCP tools, ignores, Cursor, Codex CLI and Gemini CLI
 - [CI check](https://designhub.bezdock.com/docs/ci): the GitHub Action and its inputs
-- [Self-hosting](https://designhub.bezdock.com/docs/self-hosting): run the review app on Cloudflare Pages
+- [Self-hosting](https://designhub.bezdock.com/docs/self-hosting): run your own review app with Docker, Vercel or Cloudflare Pages
 
 ## Free tools
 
@@ -25,7 +26,8 @@
 ## Pages
 
 - [Landing](https://designhub.bezdock.com/): what DesignHub does, with an animated walkthrough
-- [Demo](https://designhub.bezdock.com/?demo): the review app on sample data
+- [Review app](https://designhub.bezdock.com/app): sign in with GitHub and review design changes on pull requests
+- [Demo](https://designhub.bezdock.com/app?demo): the review app on sample data
 - [Privacy](https://designhub.bezdock.com/privacy): what the hosted app keeps (no account database; the GitHub token stays in an encrypted cookie)
 - [Terms](https://designhub.bezdock.com/terms): terms for the hosted app; the code is Apache-2.0
 - [Security](https://designhub.bezdock.com/security): how to report a vulnerability and how the app protects repositories
