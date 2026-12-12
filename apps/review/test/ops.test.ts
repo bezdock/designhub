@@ -113,7 +113,7 @@ describe('/api/health', () => {
     const res = await call({ FLAGS: kv({}), DB: d1(), ASSETS: assets });
     expect(res.status).toBe(200);
     expect(res.headers.get('Cache-Control')).toBe('no-store');
-    expect(await res.json()).toEqual({ status: 'ok', version: '0.1.0', commit: 'abc123', branch: 'main', builtAt: '2026-12-12T00:00:00Z', checks: { kv: 'ok', d1: 'ok' }, readOnly: false });
+    expect(await res.json()).toEqual({ status: 'ok', version: '0.1.0', commit: 'abc123', branch: 'main', builtAt: '2026-12-12T00:00:00Z', checks: { kv: 'ok', d1: 'ok', queue: 'unbound' }, readOnly: false });
   });
   it('is 503 when a bound dependency fails, and fine when nothing is bound', async () => {
     const bad = await call({ FLAGS: kv({}), DB: d1(true) });

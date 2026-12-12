@@ -9,13 +9,14 @@ import { proxy } from '../server/proxy';
 import { recheck, type ReviewEnv, submit } from '../server/review';
 import { currentSession, json } from '../server/session';
 import { site, type SiteEnv } from '../server/site';
+import { ingest, type WebhookEnv } from '../server/webhook';
 import { staticSite } from './static';
 
-export type NodeEnv = AuthEnv & ReviewEnv & HealthEnv & SiteEnv;
+export type NodeEnv = AuthEnv & ReviewEnv & HealthEnv & SiteEnv & WebhookEnv;
 
 /** The secrets and settings read from the process environment. Nothing else from it reaches the app. */
 export const ENV_KEYS = [
-  'GITHUB_CLIENT_ID', 'GITHUB_CLIENT_SECRET', 'GITHUB_APP_ID', 'GITHUB_APP_PRIVATE_KEY', 'SESSION_SECRET', 'DESIGNHUB_URL', 'DESIGNHUB_MODE',
+  'GITHUB_CLIENT_ID', 'GITHUB_CLIENT_SECRET', 'GITHUB_APP_ID', 'GITHUB_APP_PRIVATE_KEY', 'SESSION_SECRET', 'GITHUB_WEBHOOK_SECRET', 'DESIGNHUB_URL', 'DESIGNHUB_MODE',
 ] as const;
 /** The kill switches, which on Cloudflare live in the FLAGS KV namespace, read from the environment instead. */
 export const FLAG_ENV_KEYS = ['GLOBAL_READ_ONLY', 'MAINTENANCE_BANNER', 'DISABLE_NEW_SIGNUPS', 'DISABLE_WEBHOOK_INGEST'] as const;
@@ -53,6 +54,7 @@ export const ROUTES: Record<string, Partial<Record<string, Route>>> = {
   '/api/review/submit': { POST: (request, env) => submit(request, env) },
   '/api/review/check': { POST: (request, env) => recheck(request, env) },
   '/api/setup/convert': { POST: (request, env) => convert(request, env) },
+  '/api/webhooks/github': { POST: (request, env) => ingest(request, env) },
 };
 
 function route(request: Request, env: NodeEnv): Promise<Response> | Response | undefined {

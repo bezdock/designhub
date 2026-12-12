@@ -2,7 +2,13 @@ import { useEffect, useState } from 'react';
 import { Button } from '../ui/Button';
 import { Mark } from '../ui/Icon';
 
-interface Created { id: number; slug: string; html_url: string; client_id: string; client_secret: string; pem: string }
+interface Created { id: number; slug: string; html_url: string; client_id: string; client_secret: string; pem: string; webhook_secret?: string | null }
+
+/** GitHub refuses webhook addresses it can't reach, so a local install gets the hook switched off. */
+const hookFor = (origin: string) => {
+  const local = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
+  return local ? { url: origin, active: false } : { url: `${origin}/api/webhooks/github`, active: true };
+};
 
 /** One-click GitHub App creation via the manifest flow, then the two values to paste into Cloudflare. */
 export function Setup() {
@@ -25,9 +31,10 @@ export function Setup() {
     url: origin,
     redirect_url: `${origin}/setup`,
     callback_urls: [`${origin}/api/auth/callback`],
-    hook_attributes: { url: origin, active: false },
+    hook_attributes: hookFor(origin),
     public: false,
     default_permissions: { contents: 'write', pull_requests: 'write', checks: 'write', metadata: 'read' },
+    default_events: ['push', 'pull_request'],
   };
   const action = org.trim() ? `https://github.com/organizations/${encodeURIComponent(org.trim())}/settings/apps/new` : 'https://github.com/settings/apps/new';
 
@@ -52,9 +59,10 @@ export function Setup() {
               <dt>GITHUB_CLIENT_SECRET</dt><dd className="break-all select-all">{created.client_secret}</dd>
               <dt>GITHUB_APP_ID</dt><dd className="break-all select-all">{created.id}</dd>
               <dt>GITHUB_APP_PRIVATE_KEY</dt><dd><pre className="max-h-32 overflow-auto break-all whitespace-pre-wrap select-all">{created.pem}</pre></dd>
+              {created.webhook_secret && <><dt>GITHUB_WEBHOOK_SECRET</dt><dd className="break-all select-all">{created.webhook_secret}</dd></>}
               <dt>SESSION_SECRET</dt><dd className="text-ink-muted">any random string of 32+ characters</dd>
             </dl>
-            <p className="mt-1 text-body-sm text-ink-muted">Store the secrets as encrypted. The client secret and private key are shown only once.</p>
+            <p className="mt-1 text-body-sm text-ink-muted">Store the secrets as encrypted. The client secret, private key and webhook secret are shown only once.</p>
           </li>
           <li>Redeploy on Cloudflare, or restart the container, so they apply.</li>
           <li><a className="underline" href={`${created.html_url}/installations/new`}>Install the app</a> on the repos that have a design/ folder.</li>

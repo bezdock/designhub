@@ -9,7 +9,7 @@
 
   // Runtime kill switches (GLOBAL_READ_ONLY, MAINTENANCE_BANNER, DISABLE_NEW_SIGNUPS, DISABLE_WEBHOOK_INGEST). See server/flags.ts.
   "kv_namespaces": [{ "binding": "FLAGS", "id": "797689c6569a4b278ae1d46005f921d0" }],
-  // Reserved for tenants, installations and the audit log (Phase 2). /api/health checks it is reachable.
+  // Installations, webhook deliveries and dead letters (migrations/). /api/health checks it is reachable.
   "d1_databases": [{ "binding": "DB", "database_name": "designhub", "database_id": "af61c8b4-8881-44e3-9ee5-9051a555bd60" }],
 
   "env": {
@@ -19,4 +19,7 @@
     }
   }
   // R2 (backups, exports) is added in Phase 2, once R2 is enabled on the account.
+  // Webhook queue: once the designhub-webhooks queue exists (see apps/webhooks/wrangler.jsonc), add
+  //   "queues": { "producers": [{ "binding": "WEBHOOKS", "queue": "designhub-webhooks" }] }
+  // at the top level. Until then /api/webhooks/github processes each event right after answering, without retries.
 }

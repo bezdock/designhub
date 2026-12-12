@@ -70,6 +70,6 @@ export async function convert(request: Request, env: AuthEnv): Promise<Response>
   });
   const data = (await res.json()) as Record<string, unknown>;
   if (!res.ok) return json({ error: data.message ?? 'conversion failed' }, res.status);
-  const { id, slug, html_url, client_id, client_secret, pem } = data;
-  return json({ id, slug, html_url, client_id, client_secret, pem });
+  const { id, slug, html_url, client_id, client_secret, pem, webhook_secret } = data;
+  return json({ id, slug, html_url, client_id, client_secret, pem, webhook_secret: webhook_secret ?? null });
 }

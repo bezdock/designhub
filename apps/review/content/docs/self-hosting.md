@@ -82,7 +82,7 @@ Put it behind a reverse proxy that serves HTTPS (Caddy, nginx, a load balancer),
 | `PORT` | The port to listen on. Default `8787` |
 | `GLOBAL_READ_ONLY`, `MAINTENANCE_BANNER`, `DISABLE_NEW_SIGNUPS`, `DISABLE_WEBHOOK_INGEST` | The [kill switches](#running-it), read at start |
 
-The server reads only these variables and the five secrets below; nothing else in its environment reaches the app. On start it logs one line saying whether sign-in is ready and which secrets are missing.
+The server reads only these variables and the secrets below; nothing else in its environment reaches the app. On start it logs one line saying whether sign-in is ready and which secrets are missing.
 
 ## Create the GitHub App
 
@@ -104,11 +104,32 @@ The server reads only these variables and the five secrets below; nothing else i
    | `GITHUB_APP_ID` | From the setup page |
    | `GITHUB_APP_PRIVATE_KEY` | From the setup page |
    | `SESSION_SECRET` | Any random string of 32 characters or more, such as the output of `openssl rand -base64 48` |
+   | `GITHUB_WEBHOOK_SECRET` | From the setup page. Not shown for a `localhost` install, because GitHub can't send webhooks there |
 
 3. Redeploy on Cloudflare, or restart the container. `/setup` closes once `GITHUB_CLIENT_ID` is set.
 4. Install the app on the repositories that have `design/`, then sign in.
 
 Point the CI check's `review-url` input at your deployment so the PR comment links there.
+
+## Webhooks
+
+The app sends `push`, `pull_request` and installation events to `/api/webhooks/github`. DesignHub uses them to keep track of where the app is installed and which pushes changed `design/`.
+
+- Each delivery's `X-Hub-Signature-256` is checked against `GITHUB_WEBHOOK_SECRET`. Anything unsigned or wrongly signed gets 401.
+- Each `X-GitHub-Delivery` is accepted once, so redeliveries are dropped.
+- GitHub gets `202` straight away. The event is processed after the response.
+- Only the fields DesignHub needs are kept: never commit messages, author emails or file contents.
+
+An app made before webhooks were added has its webhook switched off. To turn it on, open the app's settings on GitHub, tick **Active** under Webhook, set the URL to `https://<your-deployment>/api/webhooks/github`, set a secret, and subscribe to **Push** and **Pull request** events. Then add the same secret as `GITHUB_WEBHOOK_SECRET`.
+
+### Queue and retries on Cloudflare
+
+Without a queue, a failed event is logged and not retried. With one, a failed event is retried 3 times with growing delays (10, 20, 40 seconds), then kept in a dead-letter queue and in D1 for replay. Queues are included in the Workers free plan (10,000 operations a day, about 3,000 events).
+
+1. Add the repository secrets `CLOUDFLARE_API_TOKEN` (with Workers Scripts, Queues and D1 edit access) and `CLOUDFLARE_ACCOUNT_ID`. The `webhooks` workflow then creates the two queues, applies the D1 migrations and deploys the consumer Worker in `apps/webhooks`. Run it once by hand from the Actions tab.
+2. Add the producer binding to `apps/review/wrangler.jsonc` as its comment shows, and deploy.
+
+`/api/health` shows `"queue": "ok"` once the binding is live. The consumer logs every event, samples 1 in 100 for traces, logs `errorCode: "webhook_dead_letter"` for an event that failed every retry, and deletes delivery records older than 30 days. The review app logs `errorCode: "github_rate_limit_low"` when a user's GitHub API budget falls below 15%. Alert on both.
 
 ## How it keeps repositories safe
 
@@ -121,7 +142,7 @@ Point the CI check's `review-url` input at your deployment so the PR comment lin
 
 | Tool | How |
 | --- | --- |
-| Health | `GET /api/health` returns the deployed version and commit and whether KV and D1 respond, with status 503 if one fails. Point an uptime monitor at it. The Docker image also uses it as its health check. |
+| Health | `GET /api/health` returns the deployed version and commit, whether KV and D1 respond and whether the webhook queue is bound, with status 503 if one fails. Point an uptime monitor at it. The Docker image also uses it as its health check. |
 | Logs | Every `/api/` request writes one JSON line with `requestId`, `route`, `httpStatus`, `durationMs` and `errorCode`. Browser crashes arrive with `errorCode: "client_error"`. Cookies, tokens, query strings and bodies are never logged. |
 | Kill switches | On Cloudflare, keys in the `FLAGS` KV namespace, picked up within a minute. With Docker, environment variables of the same names, applied on restart. Delete a key or variable to turn it off. |
 
@@ -134,4 +155,4 @@ Point the CI check's `review-url` input at your deployment so the PR comment lin
 
 ## Staging
 
-On Cloudflare, every branch other than `main` deploys to the Pages preview environment, which has its own bindings in `wrangler.jsonc`. For a stable staging site, deploy a `staging` branch, give it a custom domain behind Cloudflare Access, create a second GitHub App through that domain's `/setup`, and add its five values to the preview environment. With Docker, run a second container with its own `DESIGNHUB_URL`, GitHub App and `.env`.
+On Cloudflare, every branch other than `main` deploys to the Pages preview environment, which has its own bindings in `wrangler.jsonc`. For a stable staging site, deploy a `staging` branch, give it a custom domain behind Cloudflare Access, create a second GitHub App through that domain's `/setup`, and add its values to the preview environment. With Docker, run a second container with its own `DESIGNHUB_URL`, GitHub App and `.env`.

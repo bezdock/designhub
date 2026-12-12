@@ -1,0 +1,26 @@
+// The webhook queue consumer. A separate Worker, because Pages Functions can only send to a queue, not read from one.
+// Deployed by .github/workflows/webhooks.yml. Before the first deploy, create both queues once:
+//   npx wrangler queues create designhub-webhooks && npx wrangler queues create designhub-webhooks-dlq
+{
+  "name": "designhub-webhooks",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-01",
+  "workers_dev": false,
+
+  "d1_databases": [{ "binding": "DB", "database_name": "designhub", "database_id": "af61c8b4-8881-44e3-9ee5-9051a555bd60", "migrations_dir": "../review/migrations" }],
+
+  "queues": {
+    "consumers": [
+      // 3 retries with backoff (src/index.ts), then the message moves to the dead-letter queue.
+      { "queue": "designhub-webhooks", "max_batch_size": 10, "max_batch_timeout": 5, "max_retries": 3, "dead_letter_queue": "designhub-webhooks-dlq" },
+      // Dead letters are recorded in D1 for inspection and replay, and logged as errorCode webhook_dead_letter to alert on.
+      { "queue": "designhub-webhooks-dlq", "max_batch_size": 10, "max_retries": 3 }
+    ]
+  },
+
+  // Daily at 03:00 UTC: prune deliveries older than 30 days.
+  "triggers": { "crons": ["0 3 * * *"] },
+
+  // Logs in full; traces for 1 request in 100.
+  "observability": { "enabled": true, "logs": { "enabled": true }, "traces": { "enabled": true, "head_sampling_rate": 0.01 } }
+}
