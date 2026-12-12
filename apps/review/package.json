@@ -6,9 +6,11 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -p tsconfig.json --noEmit && vite build && node scripts/prerender.mjs",
-    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p functions/tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p functions/tsconfig.json && tsc -p node/tsconfig.json",
     "preview": "vite preview --port 4317 --strictPort",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "build:node": "node scripts/build-node.mjs",
+    "start": "node dist-node/server.mjs"
   },
   "dependencies": {
     "@designhub/format": "workspace:*",
@@ -23,6 +25,7 @@
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
     "@vitejs/plugin-react": "^6.3.0",
+    "esbuild": "^0.28.2",
     "marked": "^16.4.2",
     "tailwindcss": "^4.3.5",
     "vite": "^8.4.0"

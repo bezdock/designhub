@@ -6,9 +6,10 @@ import { type DecisionInput, prepareReview, ReviewError } from '../src/lib/revie
 import type { RepoRef, Target } from '../src/lib/source';
 import type { AppEnv } from './app';
 import { postReviewCheck } from './check';
+import type { SiteEnv } from './site';
 import { currentSession, json, sameOrigin, type SessionEnv } from './session';
 
-export type ReviewEnv = SessionEnv & AppEnv;
+export type ReviewEnv = SessionEnv & AppEnv & SiteEnv;
 const NAME = /^[\w.-]{1,100}$/;
 
 interface SubmitBody { target?: Partial<Target> & { repo?: Partial<RepoRef> }; expectedSha?: string; decisions?: DecisionInput[] }
