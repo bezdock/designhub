@@ -127,6 +127,7 @@ jobs:
         if: steps.pkg.outputs.ok
         working-directory: packages/cli
         run: |
+          if npm view "@bezdock/designhub@$VERSION" version >/dev/null 2>&1; then echo "::notice::@bezdock/designhub@$VERSION is already on npm"; exit 0; fi
           npm version "$VERSION" --no-git-tag-version --allow-same-version
           pnpm --filter "@bezdock/designhub..." build
           npm publish --provenance --access public
