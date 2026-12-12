@@ -1,0 +1,62 @@
+/* /docs pages. Uses the design tokens from /tokens.css. */
+* { box-sizing: border-box; }
+html { scroll-padding-top: var(--space-12); }
+body { margin: 0; background: var(--color-canvas); color: var(--color-ink); font: var(--type-body); }
+a { color: var(--color-ink); }
+.skip { position: absolute; left: var(--space-4); top: calc(-1 * var(--space-12)); padding: var(--space-2) var(--space-3); background: var(--color-raised); border-radius: var(--radius-control); }
+.skip:focus { top: var(--space-2); }
+:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+
+.top { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; gap: var(--space-5); padding: var(--space-3) var(--space-6); background: var(--color-canvas); border-bottom: 1px solid var(--color-line); font: var(--type-body-sm); }
+.top a { color: var(--color-ink-muted); text-decoration: none; }
+.top a:hover, .top a[aria-current] { color: var(--color-ink); }
+.top .brand { color: var(--color-ink); font: var(--type-title-sm); margin-right: auto; }
+
+.layout { display: grid; grid-template-columns: 14rem minmax(0, 46rem); gap: var(--space-12); max-width: 72rem; margin: 0 auto; padding: var(--space-8) var(--space-6) var(--space-12); }
+.side { position: sticky; top: var(--space-12); align-self: start; }
+.side ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-1); }
+.side a { display: block; padding: var(--space-2) var(--space-3); border-radius: var(--radius-control); color: var(--color-ink-muted); text-decoration: none; font: var(--type-body-sm); }
+.side a:hover { color: var(--color-ink); background: var(--color-sunken); }
+.side a[aria-current] { color: var(--color-ink); background: var(--color-raised); }
+
+article h1 { font: var(--type-display); letter-spacing: var(--type-display-letter-spacing); margin: 0 0 var(--space-6); }
+article h2 { font: var(--type-title); letter-spacing: var(--type-title-letter-spacing); margin: var(--space-12) 0 var(--space-3); }
+article h3 { font: var(--type-title-sm); letter-spacing: var(--type-title-sm-letter-spacing); margin: var(--space-8) 0 var(--space-2); }
+article .anchor { color: inherit; text-decoration: none; }
+article .anchor:hover { text-decoration: underline; text-decoration-color: var(--color-line-strong); }
+article p, article li { color: var(--color-ink-muted); }
+article strong { color: var(--color-ink); font-weight: 600; }
+article ul, article ol { padding-left: var(--space-5); }
+article li + li { margin-top: var(--space-1); }
+article code { font: var(--type-code); background: var(--color-sunken); padding: 0 var(--space-1); border-radius: var(--radius-sm); color: var(--color-ink); }
+article pre { overflow-x: auto; padding: var(--space-4); background: var(--color-sunken); border: 1px solid var(--color-line); border-radius: var(--radius-md); }
+article pre code { padding: 0; background: none; }
+
+.table { overflow-x: auto; margin: var(--space-4) 0; }
+table { width: 100%; border-collapse: collapse; font: var(--type-body-sm); }
+th, td { text-align: left; vertical-align: top; padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--color-line); }
+th { color: var(--color-ink); font-weight: 600; }
+td { color: var(--color-ink-muted); }
+
+.toc { margin: 0 0 var(--space-8); padding: var(--space-4); border: 1px solid var(--color-line); border-radius: var(--radius-md); }
+.toc p { margin: 0 0 var(--space-2); color: var(--color-ink); font: var(--type-body-sm); font-weight: 600; }
+.toc ul { margin: 0; padding-left: var(--space-5); font: var(--type-body-sm); }
+
+.pager { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-4); margin-top: var(--space-12); }
+.pager a { display: grid; gap: var(--space-1); padding: var(--space-4); border: 1px solid var(--color-line); border-radius: var(--radius-md); text-decoration: none; }
+.pager a:hover { border-color: var(--color-line-strong); }
+.pager span { color: var(--color-ink-faint); font: var(--type-caption); }
+.pager .next { text-align: right; }
+.edit { margin-top: var(--space-6); font: var(--type-body-sm); }
+.edit a { color: var(--color-ink-muted); }
+
+footer { display: flex; flex-wrap: wrap; gap: var(--space-4); max-width: 72rem; margin: 0 auto; padding: var(--space-6); border-top: 1px solid var(--color-line); color: var(--color-ink-muted); font: var(--type-body-sm); }
+footer span { margin-right: auto; }
+footer a { color: var(--color-ink-muted); }
+
+@media (max-width: 52rem) {
+  .layout { grid-template-columns: minmax(0, 1fr); gap: var(--space-6); padding-top: var(--space-6); }
+  .side { position: static; }
+  .side ul { display: flex; flex-wrap: wrap; }
+  .top { gap: var(--space-4); padding: var(--space-3) var(--space-4); }
+}

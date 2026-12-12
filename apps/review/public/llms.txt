@@ -7,6 +7,16 @@
 - `/plugin marketplace add bezdock/designhub`
 - `/plugin install designhub@designhub`
 
+## Docs
+
+- [Overview](https://designhub.bezdock.com/docs/): how the pieces fit
+- [Getting started](https://designhub.bezdock.com/docs/getting-started): install the plugin, bootstrap a design system, review it, add the CI check
+- [The design folder](https://designhub.bezdock.com/docs/design-folder): manifest, W3C DTCG tokens, contrast pairs, status, component contracts, icon rules, flows, monorepos
+- [Reviewing changes](https://designhub.bezdock.com/docs/reviewing): the review app, keyboard shortcuts, deprecation and migration, preview deployments
+- [Agent rules](https://designhub.bezdock.com/docs/agents): what the plugin enforces, the MCP tools, ignores, Cursor, Codex CLI and Gemini CLI
+- [CI check](https://designhub.bezdock.com/docs/ci): the GitHub Action and its inputs
+- [Self-hosting](https://designhub.bezdock.com/docs/self-hosting): run the review app on Cloudflare Pages
+
 ## Pages
 
 - [Landing](https://designhub.bezdock.com/): what DesignHub does, with an animated walkthrough

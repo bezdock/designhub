@@ -1,5 +1,5 @@
 // Renders the landing to HTML and writes it into dist/index.html. Runs after `vite build`.
-import { copyFileSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { build } from 'vite';
 
@@ -43,3 +43,13 @@ writeFileSync(resolve(dir, 'dist/version.json'), JSON.stringify({
 
 // The static legal pages (/privacy, /terms, /security) style themselves with the design tokens.
 copyFileSync(resolve(dir, '../../design/generated/tokens.css'), resolve(dir, 'dist/tokens.css'));
+
+// Static /docs pages from content/docs, listed in the sitemap.
+const { loadDocs, renderPage, SITE } = await import('./docs.mjs');
+const docs = loadDocs(resolve(dir, 'content/docs'));
+mkdirSync(resolve(dir, 'dist/docs'), { recursive: true });
+for (const d of docs) writeFileSync(resolve(dir, d.slug === 'index' ? 'dist/docs/index.html' : `dist/docs/${d.slug}.html`), renderPage(d, docs));
+const sitemap = resolve(dir, 'dist/sitemap.xml');
+const today = new Date().toISOString().slice(0, 10);
+writeFileSync(sitemap, readFileSync(sitemap, 'utf8').replace('</urlset>', docs.map((d) => `  <url><loc>${SITE}${d.url}</loc><lastmod>${today}</lastmod></url>\n`).join('') + '</urlset>'));
+console.log(`docs: ${docs.length} pages`);

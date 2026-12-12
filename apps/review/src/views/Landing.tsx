@@ -290,6 +290,7 @@ export function Landing({ onSignIn }: { onSignIn: () => void }) {
           <Mark /><span className="text-title-sm text-ink">DesignHub</span>
           <nav className="ml-auto flex items-center gap-1 text-body-sm">
             <a href="#install" className="hidden h-9 items-center rounded-control px-3 text-ink-muted hover:text-ink sm:inline-flex">Install</a>
+            <a href="/docs/" className="hidden h-9 items-center rounded-control px-3 text-ink-muted hover:text-ink sm:inline-flex">Docs</a>
             <a href="/?demo" className="hidden h-9 items-center rounded-control px-3 text-ink-muted hover:text-ink sm:inline-flex">Demo</a>
             <button type="button" onClick={onSignIn} className="inline-flex h-9 items-center rounded-control border border-line bg-raised px-3 font-medium text-ink shadow-sm shadow-edge hover:bg-sunken">Sign in</button>
           </nav>
@@ -366,6 +367,7 @@ export function Landing({ onSignIn }: { onSignIn: () => void }) {
         <div className="flex flex-col items-start gap-x-6 gap-y-3 border-t border-line pt-6 pb-9 text-body text-ink-muted sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
           <span>&copy; 2026 Bezdock&trade;. All rights reserved.</span>
           <nav aria-label="Legal" className="flex gap-4">
+            <a href="/docs/" className="hover:text-ink">Docs</a>
             <a href="/privacy" className="hover:text-ink">Privacy</a>
             <a href="/terms" className="hover:text-ink">Terms</a>
             <a href="/security" className="hover:text-ink">Security</a>
