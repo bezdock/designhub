@@ -3,6 +3,8 @@ import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'no
 import { resolve } from 'node:path';
 import { build } from 'vite';
 
+const TOOLS = ['contrast', 'tokens'];
+
 const dir = resolve(import.meta.dirname, '..');
 const out = resolve(dir, 'dist-ssr');
 await build({ root: dir, logLevel: 'warn', build: { ssr: 'src/prerender.tsx', outDir: out, emptyOutDir: true, sourcemap: false } });
@@ -22,7 +24,8 @@ const manifest = JSON.parse(readFileSync(resolve(dir, 'dist/.vite/manifest.json'
 const seen = new Set();
 const walk = (key) => { const c = manifest[key]; if (!c || seen.has(c.file)) return; seen.add(c.file); (c.imports ?? []).forEach(walk); };
 walk('src/views/Landing.tsx');
-const entry = Object.values(manifest).find((c) => c.isEntry)?.file;
+const entry = manifest['index.html']?.file;
+if (!entry) throw new Error('prerender: index.html is not in the build manifest');
 const preload = [...seen].filter((f) => f !== entry).map((f) => `<link rel="modulepreload" crossorigin href="/${f}">`).join('');
 rmSync(resolve(dir, 'dist/.vite'), { recursive: true, force: true });
 // Inline the stylesheet: one fewer round trip before first paint (it is ~13 KB compressed).
@@ -45,11 +48,21 @@ writeFileSync(resolve(dir, 'dist/version.json'), JSON.stringify({
 copyFileSync(resolve(dir, '../../design/generated/tokens.css'), resolve(dir, 'dist/tokens.css'));
 
 // Static /docs pages from content/docs, listed in the sitemap.
-const { loadDocs, renderPage, SITE } = await import('./docs.mjs');
+const { loadDocs, renderPage, SITE, siteHeader, siteFooter } = await import('./docs.mjs');
 const docs = loadDocs(resolve(dir, 'content/docs'));
 mkdirSync(resolve(dir, 'dist/docs'), { recursive: true });
 for (const d of docs) writeFileSync(resolve(dir, d.slug === 'index' ? 'dist/docs/index.html' : `dist/docs/${d.slug}.html`), renderPage(d, docs));
 const sitemap = resolve(dir, 'dist/sitemap.xml');
 const today = new Date().toISOString().slice(0, 10);
-writeFileSync(sitemap, readFileSync(sitemap, 'utf8').replace('</urlset>', docs.map((d) => `  <url><loc>${SITE}${d.url}</loc><lastmod>${today}</lastmod></url>\n`).join('') + '</urlset>'));
+const urls = [...docs.map((d) => d.url), ...TOOLS.map((t) => `/tools/${t}`)];
+writeFileSync(sitemap, readFileSync(sitemap, 'utf8').replace('</urlset>', urls.map((u) => `  <url><loc>${SITE}${u}</loc><lastmod>${today}</lastmod></url>\n`).join('') + '</urlset>'));
 console.log(`docs: ${docs.length} pages`);
+
+// The free tools (vite builds them from tools/*.html) share the docs' header and footer.
+for (const t of TOOLS) {
+  const f = resolve(dir, `dist/tools/${t}.html`);
+  const html = readFileSync(f, 'utf8');
+  if (!html.includes('<!--dh-header-->') || !html.includes('<!--dh-footer-->')) throw new Error(`prerender: tools/${t}.html is missing its header or footer marker`);
+  writeFileSync(f, html.replace('<!--dh-header-->', siteHeader('tools')).replace('<!--dh-footer-->', siteFooter()));
+}
+console.log(`tools: ${TOOLS.length} pages`);

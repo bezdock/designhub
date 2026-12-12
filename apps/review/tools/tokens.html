@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <title>DTCG token checker and converter · DesignHub</title>
+    <meta name="description" content="Free W3C DTCG token checker. Paste a token file to find spec problems, and convert Tokens Studio or Style Dictionary tokens to DTCG 2025.10." />
+    <link rel="canonical" href="https://designhub.bezdock.com/tools/tokens" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="DTCG token checker and converter" />
+    <meta property="og:description" content="Paste a design token file to check it against the W3C DTCG format and convert older formats. Free, no sign-up, runs in your browser." />
+    <meta property="og:url" content="https://designhub.bezdock.com/tools/tokens" />
+    <meta property="og:image" content="https://designhub.bezdock.com/og.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/tokens.css" />
+    <link rel="stylesheet" href="/docs.css" />
+    <link rel="stylesheet" href="/tools.css" />
+    <script type="module" src="/src/tools/tokens.ts"></script>
+  </head>
+  <body>
+    <a class="skip" href="#content">Skip to content</a>
+    <!--dh-header-->
+    <main id="content" class="tool">
+      <nav class="tabs" aria-label="Tools">
+        <a href="/tools/contrast">Contrast checker</a>
+        <a href="/tools/tokens" aria-current="page">Token checker</a>
+      </nav>
+      <h1>DTCG token checker</h1>
+      <p class="lede">Paste a design token file to check it against the W3C Design Tokens format (DTCG 2025.10). Files from Tokens Studio, Style Dictionary or an early DTCG draft are converted for you, with a list of what changed. Your file stays in your browser.</p>
+      <noscript><p class="notice">This checker needs JavaScript. The rules it uses are under What it checks, below.</p></noscript>
+
+      <form class="tokens" id="tokens-form" autocomplete="off">
+        <label for="input">Token file (JSON)</label>
+        <textarea id="input" spellcheck="false" rows="14" placeholder='{ "color": { "$type": "color", "brand": { "$value": "#3366ff" } } }'></textarea>
+        <div class="row">
+          <button type="submit" class="button">Check</button>
+          <label class="file-button">Open a file<input type="file" id="file" accept=".json,application/json" /></label>
+          <button type="button" id="example">Try a Tokens Studio example</button>
+        </div>
+      </form>
+
+      <section class="result" aria-live="polite" id="result" hidden>
+        <p class="summary" id="summary"></p>
+        <div id="problems-box" hidden>
+          <h2>Problems</h2>
+          <ul class="list" id="problems"></ul>
+        </div>
+        <div id="changes-box" hidden>
+          <h2>What the converter changed</h2>
+          <ul class="list" id="changes"></ul>
+        </div>
+        <div id="notes-box" hidden>
+          <h2>What it couldn't convert</h2>
+          <ul class="list" id="notes"></ul>
+        </div>
+        <div id="output-box" hidden>
+          <h2>Converted file</h2>
+          <pre class="output"><code id="output"></code></pre>
+          <p class="actions">
+            <button type="button" class="button" id="copy">Copy</button>
+            <a class="button-quiet" id="download" download="tokens.json" href="#">Download</a>
+            <a class="button-quiet" id="to-demo" href="/?demo">Review it in the demo</a>
+          </p>
+          <p class="help" id="too-big" hidden>This file is too large to open in the demo from a link. Download it and add it to a repo's design/tokens folder instead.</p>
+        </div>
+      </section>
+
+      <section class="about">
+        <h2 id="what-it-checks">What it checks</h2>
+        <ul>
+          <li>Every token has a <code>$value</code> and a <code>$type</code>, set on the token or on a group above it.</li>
+          <li>Each value has the shape its type needs: colors as color objects, sizes in px or rem, durations in ms or s, typography and shadows with the right fields.</li>
+          <li>References like <code>{color.brand}</code> point to a token that exists, of the same type, with no loops.</li>
+          <li>Group and token names are lowercase kebab-case, which DesignHub needs to make CSS variables from them.</li>
+        </ul>
+        <p>Colors in a space other than oklch get a warning, not an error. DesignHub stores colors in oklch so that light and dark themes can be tuned by lightness.</p>
+        <p>In a DesignHub repo the same checks run on every pull request, along with contrast in every theme. See <a href="/docs/design-folder#tokens">Tokens</a> in the docs.</p>
+      </section>
+    </main>
+    <!--dh-footer-->
+  </body>
+</html>

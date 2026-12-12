@@ -2,7 +2,7 @@
 
 Design systems your coding agents follow. Claude agents create, update and follow a project's design system. You only view and approve.
 
-[Site](https://designhub.bezdock.com) · [Docs](https://designhub.bezdock.com/docs/) · [Live demo](https://designhub.bezdock.com/?demo) · Apache-2.0 · by [Bezdock](https://bezdock.com)
+[Site](https://designhub.bezdock.com) · [Docs](https://designhub.bezdock.com/docs/) · [Live demo](https://designhub.bezdock.com/?demo) · [Contrast checker](https://designhub.bezdock.com/tools/contrast) · [Token checker](https://designhub.bezdock.com/tools/tokens) · Apache-2.0 · by [Bezdock](https://bezdock.com)
 
 ![DesignHub](apps/review/public/og.png)
 

@@ -9,9 +9,9 @@ export const CANONICAL = 'designhub.bezdock.com';
 const ALIASES = new Set(['dh.bezdock.com', 'designhub-7j9.pages.dev']);
 
 /** Public pages search engines may index, on the canonical domain only. */
-export const INDEXABLE_PATHS = new Set(['/', '/privacy', '/terms', '/security']);
+export const INDEXABLE_PATHS = new Set(['/', '/privacy', '/terms', '/security', '/tools/contrast', '/tools/tokens']);
 
-/** Only the signed-out landing, the legal pages and /docs/* on the canonical domain are for search engines. The review app (?demo, ?signin, /setup,
+/** Only the signed-out landing, the legal pages, the free tools and /docs/* on the canonical domain are for search engines. The review app (?demo, ?signin, /setup,
  *  any other path), staging and preview deploys serve the same HTML, so they are marked noindex. */
 export const indexable = (url: URL) =>
   url.hostname === CANONICAL && (INDEXABLE_PATHS.has(url.pathname) || /^\/docs\/([a-z0-9-]+)?$/.test(url.pathname))

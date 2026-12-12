@@ -17,6 +17,11 @@
 - [CI check](https://designhub.bezdock.com/docs/ci): the GitHub Action and its inputs
 - [Self-hosting](https://designhub.bezdock.com/docs/self-hosting): run the review app on Cloudflare Pages
 
+## Free tools
+
+- [APCA contrast checker](https://designhub.bezdock.com/tools/contrast): APCA Lc and WCAG 2 ratio for a text and background color, pass or fail for body text, large text and icons
+- [DTCG token checker](https://designhub.bezdock.com/tools/tokens): check a token file against W3C DTCG 2025.10 and convert Tokens Studio or Style Dictionary tokens
+
 ## Pages
 
 - [Landing](https://designhub.bezdock.com/): what DesignHub does, with an animated walkthrough

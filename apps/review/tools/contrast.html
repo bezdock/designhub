@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <title>APCA contrast checker · DesignHub</title>
+    <meta name="description" content="Free APCA contrast checker. Enter a text and background color to get the Lc value and the WCAG 2 ratio, with pass or fail for body text, large text and icons." />
+    <link rel="canonical" href="https://designhub.bezdock.com/tools/contrast" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="APCA contrast checker" />
+    <meta property="og:description" content="Check text and background colors with APCA and WCAG 2 at once. Free, no sign-up, runs in your browser." />
+    <meta property="og:url" content="https://designhub.bezdock.com/tools/contrast" />
+    <meta property="og:image" content="https://designhub.bezdock.com/og.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/tokens.css" />
+    <link rel="stylesheet" href="/docs.css" />
+    <link rel="stylesheet" href="/tools.css" />
+    <script type="module" src="/src/tools/contrast.ts"></script>
+  </head>
+  <body>
+    <a class="skip" href="#content">Skip to content</a>
+    <!--dh-header-->
+    <main id="content" class="tool">
+      <nav class="tabs" aria-label="Tools">
+        <a href="/tools/contrast" aria-current="page">Contrast checker</a>
+        <a href="/tools/tokens">Token checker</a>
+      </nav>
+      <h1>APCA contrast checker</h1>
+      <p class="lede">Enter a text color and a background color. You get the APCA Lc value, the WCAG 2 ratio, and whether the pair is readable for body text, large text and icons. It runs in your browser and needs no sign-up.</p>
+      <noscript><p class="notice">This checker needs JavaScript. The rules it uses are under How it's measured, below.</p></noscript>
+
+      <form class="pair" id="pair" autocomplete="off">
+        <div class="field">
+          <label for="fg">Text color</label>
+          <div class="color-input">
+            <input type="color" id="fg-pick" aria-label="Pick the text color" value="#e6e8ec" />
+            <input type="text" id="fg" name="text" value="#e6e8ec" spellcheck="false" aria-describedby="color-help" />
+          </div>
+        </div>
+        <button type="button" class="swap" id="swap">Swap</button>
+        <div class="field">
+          <label for="bg">Background color</label>
+          <div class="color-input">
+            <input type="color" id="bg-pick" aria-label="Pick the background color" value="#0e1014" />
+            <input type="text" id="bg" name="bg" value="#0e1014" spellcheck="false" aria-describedby="color-help" />
+          </div>
+        </div>
+        <p class="help" id="color-help">Any CSS color works: hex, rgb(), hsl(), oklch() or a name. A see-through text color is blended onto the background first.</p>
+      </form>
+
+      <section class="result" aria-live="polite" id="result" hidden>
+        <div class="preview" id="preview">
+          <p class="preview-large">Readable at a glance</p>
+          <p class="preview-body">Body text at a normal size, the way most of a page is read. If this line is hard to read here, it will be hard to read in your product too.</p>
+        </div>
+        <div class="scores">
+          <div><span class="label">APCA</span><strong id="lc">Lc 0</strong><span class="sub" id="polarity"></span></div>
+          <div><span class="label">WCAG 2</span><strong id="wcag">1:1</strong><span class="sub">contrast ratio</span></div>
+        </div>
+        <div class="table">
+          <table>
+            <thead><tr><th scope="col">Used for</th><th scope="col">Needs</th><th scope="col">Result</th></tr></thead>
+            <tbody id="rows"></tbody>
+          </table>
+        </div>
+        <p class="actions"><a class="button" id="to-demo" href="/?demo">Check this pair in the demo</a></p>
+      </section>
+      <p class="error" id="error" role="alert" hidden></p>
+
+      <section class="about">
+        <h2 id="how">How it's measured</h2>
+        <p>APCA, the Accessible Perceptual Contrast Algorithm, scores how readable text is on a background as an Lc value from 0 to about 106. Unlike the WCAG 2 ratio, it tells dark text on light apart from light text on dark, and it tracks how people actually see thin, small text.</p>
+        <p>DesignHub asks for both, so a pair that passes here also passes the WCAG 2 checks that audits still use:</p>
+        <ul>
+          <li><strong>Body text:</strong> Lc 60 and 4.5:1</li>
+          <li><strong>Large text</strong> (24px, or 18.66px bold): Lc 45 and 3:1</li>
+          <li><strong>Icons, borders and focus rings:</strong> Lc 30 and 3:1</li>
+        </ul>
+        <p>In a DesignHub repo you list these pairs once in your token file, and every change is checked in every theme. See <a href="/docs/design-folder#contrast-pairs">Contrast pairs</a> in the docs.</p>
+      </section>
+    </main>
+    <!--dh-footer-->
+  </body>
+</html>

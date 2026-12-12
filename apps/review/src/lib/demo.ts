@@ -1,3 +1,4 @@
+import { asImportedFile, IMPORT_PATH } from './importLink';
 import { type DecisionInput, prepareReview, type SubmitResult } from './review';
 import type { CommitResult, RepoRef, Snapshot, Source, Target } from './source';
 
@@ -62,10 +63,13 @@ export class DemoSource implements Source {
   private seq = 0;
   private heads: Record<string, string> = {};
 
-  constructor() {
+  /** `imported`: a token file handed over from one of the free tools; it joins the sample pull request. */
+  constructor(opts: { imported?: Record<string, unknown> } = {}) {
     const { files, paths } = fixtureFiles();
     this.paths = paths;
-    this.branches = { main: files, 'agent/ledger-badges': demoHead(files) };
+    const head = demoHead(files);
+    if (opts.imported) head[IMPORT_PATH] = `${JSON.stringify(asImportedFile(opts.imported), null, 2)}\n`;
+    this.branches = { main: files, 'agent/ledger-badges': head };
   }
 
   async user() { return { login: 'reviewer' }; }
