@@ -104,7 +104,11 @@ export async function processEvent(env: EventsEnv, m: WebhookMessage): Promise<v
 export async function deadLetter(env: EventsEnv, m: WebhookMessage): Promise<void> {
   if (!env.DB) return;
   await env.DB.batch([
-    env.DB.prepare('INSERT OR IGNORE INTO dead_letters (delivery_id, event, message, failed_at) VALUES (?, ?, ?, ?)').bind(m.delivery, m.event, JSON.stringify(m), now()),
+    // A replayed delivery that fails again shows up as a fresh dead letter.
+    env.DB.prepare(
+      'INSERT INTO dead_letters (delivery_id, event, message, failed_at) VALUES (?, ?, ?, ?) ' +
+        'ON CONFLICT(delivery_id) DO UPDATE SET message = excluded.message, failed_at = excluded.failed_at, replayed_at = NULL',
+    ).bind(m.delivery, m.event, JSON.stringify(m), now()),
     env.DB.prepare("UPDATE webhook_deliveries SET status = 'failed' WHERE delivery_id = ?").bind(m.delivery),
   ]);
 }

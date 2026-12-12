@@ -32,6 +32,16 @@ describe('queue consumer', () => {
     expect(rows('SELECT delivery_id, event FROM dead_letters')).toEqual([{ delivery_id: 'p1', event: 'push' }]);
   });
 
+  it('shows a replayed delivery that fails again as a fresh dead letter', async () => {
+    const { d1, rows } = fakeD1();
+    await handleBatch(batch(DLQ, [message(ev, 4)]), { DB: d1 });
+    await d1.prepare("UPDATE dead_letters SET replayed_at = '2026-12-12T00:00:00.000Z', failed_at = '2026-12-11T00:00:00.000Z'").run();
+    await handleBatch(batch(DLQ, [message(ev, 4)]), { DB: d1 });
+    const [row] = rows('SELECT replayed_at, failed_at FROM dead_letters') as { replayed_at: string | null; failed_at: string }[];
+    expect(row.replayed_at).toBeNull();
+    expect(row.failed_at > '2026-12-11T00:00:00.000Z').toBe(true);
+  });
+
   it('acks messages it cannot read instead of retrying them', async () => {
     const { d1 } = fakeD1();
     const m = message({ nope: true });
