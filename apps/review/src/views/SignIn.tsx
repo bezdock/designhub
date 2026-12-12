@@ -9,7 +9,9 @@ export function SignIn({ error }: { error?: string }) {
         <p className="mt-2 text-body text-ink-muted">Agents propose tokens, components, icons and flows. You approve or reject each one here; a submitted review is one commit on the pull request, and you merge on GitHub.</p>
         {error && (
           <p role="alert" className="mt-4 rounded-control border border-reject px-3 py-2 text-body-sm text-status-deprecated">
-            {error === 'signins_paused' ? <>Sign-in is paused for maintenance. Please try again in a few minutes.</> : <>Sign-in failed: {error === 'not_configured' ? <>the GitHub App is not set up yet. <a className="underline" href="/setup">Set it up</a>.</> : error}</>}
+            {error === 'signins_paused' ? <>Sign-in is paused for maintenance. Please try again in a few minutes.</>
+              : error === 'session_secret' ? <>Sign-in isn't set up on this server yet: its SESSION_SECRET is missing or shorter than 32 characters. <a className="underline" href="/docs/self-hosting#create-the-github-app">See how to set it</a>.</>
+              : <>Sign-in failed: {error === 'not_configured' ? <>the GitHub App is not set up yet. <a className="underline" href="/setup">Set it up</a>.</> : error}</>}
           </p>
         )}
         <a href="/api/auth/login" className="mt-8 flex h-11 items-center justify-center rounded-control bg-ink text-body font-medium text-canvas hover:opacity-90">Sign in with GitHub</a>

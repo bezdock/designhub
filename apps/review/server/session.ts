@@ -28,8 +28,11 @@ const enc = new TextEncoder();
 const b64url = (b: Uint8Array) => btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const unb64url = (s: string) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
 
+/** SESSION_SECRET is set and long enough to seal sessions with. */
+export const sessionSecretOk = (env: SessionEnv) => (env.SESSION_SECRET?.length ?? 0) >= 32;
+
 async function key(env: SessionEnv): Promise<CryptoKey> {
-  if (!env.SESSION_SECRET || env.SESSION_SECRET.length < 32) throw new Error('SESSION_SECRET is not set (32+ characters)');
+  if (!sessionSecretOk(env)) throw new Error('SESSION_SECRET is not set (32+ characters)');
   const raw = await crypto.subtle.digest('SHA-256', enc.encode(`designhub-session:${env.SESSION_SECRET}`));
   return crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['encrypt', 'decrypt']);
 }
