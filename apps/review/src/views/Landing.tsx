@@ -365,6 +365,11 @@ export function Landing({ onSignIn }: { onSignIn: () => void }) {
       <footer className="mx-auto max-w-6xl px-4 md:px-6">
         <div className="flex flex-col items-start gap-x-6 gap-y-3 border-t border-line pt-6 pb-9 text-body text-ink-muted sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
           <span>&copy; 2026 Bezdock&trade;. All rights reserved.</span>
+          <nav aria-label="Legal" className="flex gap-4">
+            <a href="/privacy" className="hover:text-ink">Privacy</a>
+            <a href="/terms" className="hover:text-ink">Terms</a>
+            <a href="/security" className="hover:text-ink">Security</a>
+          </nav>
           <span className="inline-flex items-center gap-[0.35em]">DesignHub is a tool by <BezdockLockup className="text-title-sm" /></span>
         </div>
       </footer>

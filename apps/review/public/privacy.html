@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Privacy · DesignHub</title>
+    <meta name="description" content="What the hosted DesignHub review app at designhub.bezdock.com collects, where it goes and how long it is kept." />
+    <link rel="canonical" href="https://designhub.bezdock.com/privacy" />
+    <meta name="theme-color" content="#0E1014" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/legal.css" />
+  </head>
+  <body>
+    <main>
+      <header><a href="/">&larr; DesignHub</a></header>
+      <h1>Privacy</h1>
+      <p class="updated">Last updated December 12, 2026</p>
+      <p>This page covers the hosted DesignHub review app at <strong>designhub.bezdock.com</strong>, run by Bezdock. The DesignHub plugin, MCP server and CLI run on your own machine and send nothing to us.</p>
+
+      <h2>What we keep</h2>
+      <p><strong>No account database.</strong> We do not store your repositories, your design files or a profile of you on our servers. Your repository contents pass through our edge functions on their way between GitHub and your browser and are not kept.</p>
+
+      <h2>Sign-in with GitHub</h2>
+      <p>You sign in through the DesignHub GitHub App. GitHub gives us a short-lived token that can act only on the repositories where you installed the app. We encrypt that token (AES-GCM) into a cookie in your browser. It is never written to our storage, never sent to your page's JavaScript and never put in a URL. Signing out deletes the cookie. You can also revoke the app at any time in GitHub, under Settings, Applications.</p>
+
+      <h2>Cookies and browser storage</h2>
+      <ul>
+        <li><code>__Host-dh_session</code>: your encrypted sign-in, HttpOnly, until you sign out or it expires.</li>
+        <li><code>dh_in</code>: says that a session exists, so the page can skip the landing. It holds no personal data.</li>
+        <li><code>dh_state</code>: protects the sign-in round trip, deleted after 10 minutes.</li>
+        <li>Session storage remembers that you dismissed a maintenance notice, for that tab only.</li>
+      </ul>
+      <p>We use no advertising or tracking cookies.</p>
+
+      <h2>Logs and crash reports</h2>
+      <p>For each request to our API we log the path, the status, how long it took and a request ID. We never log cookies, tokens, query strings or file contents, and we remove anything that looks like a credential from error messages. If the page crashes, your browser sends us the error message, the stack trace, the page path and your browser's user agent. Logs are kept by Cloudflare for no more than 7 days.</p>
+
+      <h2>Who else is involved</h2>
+      <ul>
+        <li><strong>Cloudflare</strong> hosts the app and its logs, and sees your IP address as part of serving it.</li>
+        <li><strong>GitHub</strong> handles sign-in and holds your repositories; what you approve is committed there under your name.</li>
+        <li><strong>Google Fonts</strong> serves the typefaces, so Google sees your IP address when the fonts load.</li>
+      </ul>
+
+      <h2>Your choices</h2>
+      <p>Use the demo at <a href="/?demo">/?demo</a> without signing in. Sign out to delete your session. To ask a question about your data, open an issue on <a href="https://github.com/bezdock/designhub/issues">github.com/bezdock/designhub</a>.</p>
+
+      <h2>Changes</h2>
+      <p>When paid plans and team workspaces arrive, we will store more (for example billing status and workspace members). We will update this page before that happens and change the date above.</p>
+      <footer>
+        <span>&copy; 2026 Bezdock&trade;</span>
+        <a href="/privacy">Privacy</a>
+        <a href="/terms">Terms</a>
+        <a href="/security">Security</a>
+        <a href="https://github.com/bezdock/designhub">Source</a>
+      </footer>
+    </main>
+  </body>
+</html>

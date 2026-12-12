@@ -30,3 +30,13 @@ const cssLink = /<link rel="stylesheet" crossorigin href="\/(assets\/[^"]+\.css)
 const styled = cssLink ? page.replace(cssLink[0], () => `<style>${readFileSync(resolve(dir, 'dist', cssLink[1]), 'utf8')}</style>`) : page;
 writeFileSync(file, styled.replace('</head>', `${preload}</head>`).replace(marker, `<div id="root">${html}</div><template id="dh-shell">${shell}</template><template id="dh-signin">${signin}</template>${guard}`));
 console.log(`prerendered landing: ${(html.length / 1024).toFixed(0)} KB of HTML`);
+
+// What is deployed, for /api/health. Pages sets CF_PAGES_COMMIT_SHA and CF_PAGES_BRANCH during the build.
+const pkg = JSON.parse(readFileSync(resolve(dir, 'package.json'), 'utf8'));
+const env = process.env;
+writeFileSync(resolve(dir, 'dist/version.json'), JSON.stringify({
+  version: pkg.version,
+  commit: env.CF_PAGES_COMMIT_SHA ?? env.GITHUB_SHA ?? null,
+  branch: env.CF_PAGES_BRANCH ?? env.GITHUB_REF_NAME ?? null,
+  builtAt: new Date().toISOString(),
+}));

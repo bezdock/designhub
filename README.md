@@ -93,6 +93,15 @@ root directory `apps/review`, framework None, build command `cd ../.. && pnpm in
 2. Add the values it shows to the Pages project (Settings, Variables and Secrets): `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `GITHUB_APP_ID`, `GITHUB_APP_PRIVATE_KEY`, plus `SESSION_SECRET` (any random 32+ characters). Redeploy. `/setup` closes once `GITHUB_CLIENT_ID` is set.
 3. Install the app on the repos that have `design/`, and sign in. `/?demo` works without any setup and never writes to GitHub.
 
+### Environments and operations
+
+`apps/review/wrangler.jsonc` holds the bindings. Production (`main`) uses the `designhub-flags` KV namespace and the `designhub` D1 database; every other branch is the Pages `preview` environment, with `designhub-flags-staging` and `designhub-staging`. Secrets are set per environment in the dashboard.
+
+- **Staging:** deploy the `staging` branch, add `staging.designhub.bezdock.com` as its custom domain, and put it behind Cloudflare Access. Create a separate GitHub App ("DesignHub (Staging)") through `https://staging.designhub.bezdock.com/setup` and add its five values to the Preview environment.
+- **Kill switches:** keys in the FLAGS KV namespace, picked up everywhere within 60 seconds. `GLOBAL_READ_ONLY=1` pauses all writes to GitHub, `MAINTENANCE_BANNER=<text>` shows a notice on every page, `DISABLE_NEW_SIGNUPS=1` pauses sign-in for people not already signed in, `DISABLE_WEBHOOK_INGEST=1` drops webhooks (Phase 2). Delete the key to turn it off.
+- **Health:** `GET /api/health` returns the deployed version and commit and whether KV and D1 answer (503 if one fails). Point an uptime monitor at it.
+- **Logs:** every `/api/` request writes one JSON line (`requestId`, `route`, `httpStatus`, `durationMs`, `errorCode`); browser crashes arrive as `errorCode: "client_error"`. Cookies, tokens, query strings and bodies are never logged.
+
 Security model: the GitHub user token stays in an AES-GCM sealed, HttpOnly cookie; the browser reads GitHub through a read-only proxy (`/api/github/*`) and writes only through `/api/review/submit`. Pages ship a `script-src 'self'` CSP.
 
 Keys: `j` / `k` move, `a` approve, `r` reject (note inline, `⌘↵` to queue), `u` undo, `A` approve all without problems, `s` submit review, `1`-`5` switch views.

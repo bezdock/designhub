@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Security · DesignHub</title>
+    <meta name="description" content="How DesignHub protects your repositories and sign-in, and how to report a vulnerability." />
+    <link rel="canonical" href="https://designhub.bezdock.com/security" />
+    <meta name="theme-color" content="#0E1014" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/legal.css" />
+  </head>
+  <body>
+    <main>
+      <header><a href="/">&larr; DesignHub</a></header>
+      <h1>Security</h1>
+      <p class="updated">Last updated December 12, 2026</p>
+
+      <h2>Report a vulnerability</h2>
+      <p>Please report security issues privately through <a href="https://github.com/bezdock/designhub/security/advisories/new">GitHub's private vulnerability reporting</a> for <code>bezdock/designhub</code>, not in a public issue. Include the steps to reproduce and what an attacker could do. We will confirm we received it, keep you updated, and credit you when the fix ships unless you would rather stay anonymous.</p>
+      <p>We will not pursue anyone who reports in good faith, stays within their own accounts and test repositories, does not access or change other people's data, and gives us a reasonable time to fix the issue before telling anyone else.</p>
+
+      <h2>In scope</h2>
+      <ul>
+        <li>The hosted review app at designhub.bezdock.com and its API under <code>/api/</code>.</li>
+        <li>The DesignHub plugin, MCP server, CLI and GitHub Action in <code>bezdock/designhub</code>.</li>
+      </ul>
+      <p>Out of scope: denial of service, social engineering, reports from automated scanners with no working proof, and issues in GitHub or Cloudflare themselves (report those to them).</p>
+
+      <h2>How the app protects you</h2>
+      <ul>
+        <li>Your GitHub token is encrypted into an HttpOnly cookie and never reaches the page's JavaScript or our storage.</li>
+        <li>The browser reads GitHub through a read-only proxy. The only write is submitting a review, which commits to the pull request you are reviewing.</li>
+        <li>Approvals are recorded as check runs that only the DesignHub GitHub App can create, so an agent cannot fake one.</li>
+        <li>Pages are served with a strict Content Security Policy (<code>script-src 'self'</code>), HSTS and frame protection.</li>
+        <li>Logs never contain cookies, tokens, query strings or file contents.</li>
+        <li>Staging runs on separate infrastructure with its own GitHub App, behind Cloudflare Access.</li>
+      </ul>
+      <p>Machine-readable contact details are in <a href="/.well-known/security.txt">/.well-known/security.txt</a>.</p>
+      <footer>
+        <span>&copy; 2026 Bezdock&trade;</span>
+        <a href="/privacy">Privacy</a>
+        <a href="/terms">Terms</a>
+        <a href="/security">Security</a>
+        <a href="https://github.com/bezdock/designhub">Source</a>
+      </footer>
+    </main>
+  </body>
+</html>

@@ -11,3 +11,7 @@
 
 - [Landing](https://designhub.bezdock.com/): what DesignHub does, with an animated walkthrough
 - [Demo](https://designhub.bezdock.com/?demo): the review app on sample data
+- [Privacy](https://designhub.bezdock.com/privacy): what the hosted app keeps (no account database; the GitHub token stays in an encrypted cookie)
+- [Terms](https://designhub.bezdock.com/terms): terms for the hosted app; the code is Apache-2.0
+- [Security](https://designhub.bezdock.com/security): how to report a vulnerability and how the app protects repositories
+- [Health](https://designhub.bezdock.com/api/health): deployed version and dependency status, as JSON
