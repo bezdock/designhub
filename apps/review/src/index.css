@@ -76,5 +76,4 @@
 @media (prefers-reduced-motion: reduce) { .dh-mark-piece { animation: none; } }
 
 /* code inside landing tiles: whole lines that scroll sideways, never broken mid-token */
-.dh-code { overflow-x: auto; scrollbar-width: none; }
-.dh-code .min-w-0 { flex: none; white-space: pre; overflow-wrap: normal; }
+.dh-code .min-w-0 { white-space: pre-wrap; overflow-wrap: normal; word-break: normal; }
