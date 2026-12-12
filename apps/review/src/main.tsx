@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client';
 import './index.css';
 import { ErrorBoundary } from './ErrorBoundary';
 import { wireMaintenanceBanner } from './lib/banner';
-import { isLandingRoute } from './lib/route';
+import { isLandingRoute, signedIn } from './lib/route';
 import { watchErrors } from './lib/telemetry';
 
 watchErrors();
@@ -13,7 +13,7 @@ const root = createRoot(document.getElementById('root')!);
 const show = (node: React.ReactNode) => root.render(<StrictMode><ErrorBoundary>{node}</ErrorBoundary></StrictMode>);
 
 if (isLandingRoute()) {
-  void import('./views/Landing').then(({ Landing }) => show(<Landing onSignIn={() => location.assign('/?signin')} />));
+  void import('./views/Landing').then(({ Landing }) => show(<Landing signedIn={signedIn()} />));
   // Once the landing is idle, fetch the app's code so Sign in and the demo open instantly.
   const later = (f: () => void) => ('requestIdleCallback' in window ? requestIdleCallback(f, { timeout: 4000 }) : setTimeout(f, 2000));
   addEventListener('load', () => later(() => void import('./App')), { once: true });

@@ -2,7 +2,7 @@
 
 Design systems your coding agents follow. Claude agents create, update and follow a project's design system. You only view and approve.
 
-[Site](https://designhub.bezdock.com) · [Docs](https://designhub.bezdock.com/docs/) · [Live demo](https://designhub.bezdock.com/?demo) · [Contrast checker](https://designhub.bezdock.com/tools/contrast) · [Token checker](https://designhub.bezdock.com/tools/tokens) · Apache-2.0 · by [Bezdock](https://bezdock.com)
+[Site](https://designhub.bezdock.com) · [Docs](https://designhub.bezdock.com/docs/) · [Live demo](https://designhub.bezdock.com/app?demo) · [Contrast checker](https://designhub.bezdock.com/tools/contrast) · [Token checker](https://designhub.bezdock.com/tools/tokens) · Apache-2.0 · by [Bezdock](https://bezdock.com)
 
 ![DesignHub](apps/review/public/og.png)
 
@@ -91,7 +91,7 @@ root directory `apps/review`, framework None, build command `cd ../.. && pnpm in
 
 1. Open `https://<deployment>/setup`, press Create GitHub App (pre-filled: private, Contents + Pull requests + Checks write).
 2. Add the values it shows to the Pages project (Settings, Variables and Secrets): `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `GITHUB_APP_ID`, `GITHUB_APP_PRIVATE_KEY`, plus `SESSION_SECRET` (any random 32+ characters). Redeploy. `/setup` closes once `GITHUB_CLIENT_ID` is set.
-3. Install the app on the repos that have `design/`, and sign in. `/?demo` works without any setup and never writes to GitHub.
+3. Install the app on the repos that have `design/`, and sign in at `/app` (or `/` on a self-hosted install). `/app?demo` works without any setup and never writes to GitHub.
 
 ### Deploy on Vercel instead
 
@@ -116,7 +116,7 @@ Keys: `j` / `k` move, `a` approve, `r` reject (note inline, `⌘↵` to queue), 
 pnpm install
 pnpm test        # build + unit tests (format, MCP incl. token budgets and stdio e2e, review app, plugin hooks/CI)
 pnpm e2e         # Playwright on the review app in demo mode
-pnpm --filter @designhub/review dev   # http://localhost:4317/?demo
+pnpm --filter @designhub/review dev   # http://localhost:4317/app?demo
 node packages/format/dist/cli.js check fixtures/sample
 ```
 

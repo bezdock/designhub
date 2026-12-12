@@ -8,7 +8,7 @@ test.beforeEach(async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
-  await page.goto('/?demo');
+  await page.goto('/app?demo');
   await expect(page.getByRole('option', { selected: true })).toHaveCount(1);
   test.info().annotations.push({ type: 'errors', description: JSON.stringify(errors) });
   expect(errors).toEqual([]);

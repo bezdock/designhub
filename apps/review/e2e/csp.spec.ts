@@ -5,7 +5,7 @@ import { expect, test } from '@playwright/test';
 // The production CSP from public/_headers, applied here because the preview server does not read _headers.
 const csp = /Content-Security-Policy: (.+)/.exec(readFileSync(resolve(import.meta.dirname, '../public/_headers'), 'utf8'))![1]!;
 
-for (const path of ['/', '/?demo', '/?signin', '/setup']) {
+for (const path of ['/', '/app?demo', '/app?signin', '/setup']) {
   test(`runs under the strict CSP: ${path}`, async ({ page }) => {
     expect(csp).toContain("script-src 'self'");
     const violations: string[] = [];
@@ -64,7 +64,7 @@ test.describe('free tools under the strict CSP', () => {
     await page.locator('#fg').fill('#111111');
     await expect(page.locator('#rows tr').first()).toContainText('Pass');
     await page.getByRole('link', { name: 'Check this pair in the demo' }).click();
-    await expect(page).toHaveURL(/\/\?demo#import=/);
+    await expect(page).toHaveURL(/\/app\?demo#import=/);
     await page.waitForFunction(() => !!(window as unknown as { __designhubDemo?: unknown }).__designhubDemo);
     await page.waitForLoadState('networkidle');
     expect(errors).toEqual([]);

@@ -8,7 +8,7 @@ When an agent proposes a token, component, icon or flow, it waits in the review 
 
 ## Sign in
 
-Press **Sign in** and approve the DesignHub GitHub App. The app asks to be installed on the repositories you want to review; it only sees those. If you'd rather look first, the [demo](/?demo) runs on sample data with no sign-in and never writes to GitHub.
+Press **Sign in** and approve the DesignHub GitHub App. The app asks to be installed on the repositories you want to review; it only sees those. If you'd rather look first, the [demo](/app?demo) runs on sample data with no sign-in and never writes to GitHub.
 
 ## The inbox
 

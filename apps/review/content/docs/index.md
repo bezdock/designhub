@@ -28,4 +28,4 @@ Nothing about your design system is stored by DesignHub. The repo is the source 
 - [CI check](/docs/ci): the GitHub Action, its inputs and the PR comment.
 - [Self-hosting](/docs/self-hosting): run your own review app on Cloudflare Pages.
 
-Want to look around first? The [live demo](/?demo) runs the review app on sample data and never writes to GitHub.
+Want to look around first? The [live demo](/app?demo) runs the review app on sample data and never writes to GitHub.

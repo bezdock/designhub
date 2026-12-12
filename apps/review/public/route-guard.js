@@ -4,7 +4,8 @@
 (function () {
   var q = new URLSearchParams(location.search), h = new URLSearchParams(location.hash.slice(1));
   var signedIn = /(?:^|;\s*)dh_in=1/.test(document.cookie);
-  if (location.pathname === '/' && !q.has('demo') && !q.has('signin') && !q.has('repo') && !h.has('auth_error') && !signedIn) return;
+  var appRoot = document.documentElement.hasAttribute('data-dh-app-root');
+  if (location.pathname === '/' && !appRoot && !q.has('demo') && !q.has('signin') && !q.has('repo') && !h.has('auth_error')) return;
   var r = document.getElementById('root');
   var si = (q.has('signin') || h.has('auth_error')) && !signedIn;
   var tpl = document.getElementById(si ? 'dh-signin' : 'dh-shell');

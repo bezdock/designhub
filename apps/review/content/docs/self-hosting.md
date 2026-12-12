@@ -16,7 +16,7 @@ There are three ways to run it. All serve the same pages and API and use the sam
 
 You need permission to create a GitHub App for your account or organization. Docker needs no copy of the code: the setup command below uses the published image. Cloudflare Pages and Vercel build from a fork of [bezdock/designhub](https://github.com/bezdock/designhub).
 
-A self-hosted install serves only the review app. With `DESIGNHUB_MODE=app`, which the Docker image and the Vercel deploy set for you, the home page opens the sign-in screen, and the landing page, legal pages, free tools and sitemap aren't served. Nothing on it is indexed by search engines. Docs stay available at `/docs`.
+A self-hosted install serves only the review app. With `DESIGNHUB_MODE=app`, which the Docker image and the Vercel deploy set for you, the home page opens the sign-in screen, and the landing page, legal pages, free tools and sitemap aren't served. Nothing on it is indexed by search engines. Docs stay available at `/docs`. The app itself lives at `/`, and links to `/app` go there too. With the full website (`DESIGNHUB_MODE` empty or `site`), the landing page is at `/` and the app moves to `/app`, as on designhub.bezdock.com; old links such as `/?demo` and `/?repo=…&pr=…` redirect to it.
 
 ## Quick start with Docker
 

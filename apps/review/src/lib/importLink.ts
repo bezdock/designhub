@@ -18,10 +18,10 @@ function fromBase64Url(s: string): string {
   return new TextDecoder().decode(Uint8Array.from(bin, (c) => c.charCodeAt(0)));
 }
 
-/** `/?demo#import=…`, or undefined when the file is too large for a link. */
+/** `/app?demo#import=…`, or undefined when the file is too large for a link. */
 export function importLink(json: Record<string, unknown>): string | undefined {
   const enc = toBase64Url(JSON.stringify(json));
-  return enc.length > MAX_IMPORT_CHARS ? undefined : `/?demo#import=${enc}`;
+  return enc.length > MAX_IMPORT_CHARS ? undefined : `/app?demo#import=${enc}`;
 }
 
 /** The token file in a URL fragment, when there is a valid one. */

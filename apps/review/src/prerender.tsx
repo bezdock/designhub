@@ -4,7 +4,7 @@ import { AppShell } from './views/Shell';
 import { SignIn } from './views/SignIn';
 
 /** Build-time HTML for the landing, so it paints before any JS runs. */
-export const render = () => renderToString(<Landing onSignIn={() => {}} />);
+export const render = () => renderToString(<Landing />);
 /** Build-time HTML for the app frame, shown on other routes while the app's code loads. */
 export const renderShell = () => renderToString(<AppShell />);
 /** Build-time HTML for the sign-in page. */

@@ -34,7 +34,7 @@ function Tile({ title, body, children, className = '' }: { title: string; body: 
   );
 }
 
-/* The demo pull request (the same data /?demo opens), parsed once with the real format library. */
+/* The demo pull request (the same data /app?demo opens), parsed once with the real format library. */
 let cache: { design: Design; items: ReviewItem[] } | undefined;
 function demo() {
   if (!cache) {
@@ -184,7 +184,7 @@ function PhoneViz() {
   return (
     <div className="h-56 w-40 translate-y-10 overflow-hidden rounded-sheet border border-line-strong bg-canvas p-1 shadow-lg">
       <div className="h-full overflow-hidden rounded-panel">
-        <iframe src="/?demo" title="DesignHub Review at phone width" loading="lazy" tabIndex={-1} aria-hidden className="pointer-events-none h-[52rem] w-[24rem] origin-top-left scale-[0.4]" />{/* designhub-ignore: a fixed phone viewport, scaled into the tile */}
+        <iframe src="/app?demo" title="DesignHub Review at phone width" loading="lazy" tabIndex={-1} aria-hidden className="pointer-events-none h-[52rem] w-[24rem] origin-top-left scale-[0.4]" />{/* designhub-ignore: a fixed phone viewport, scaled into the tile */}
       </div>
     </div>
   );

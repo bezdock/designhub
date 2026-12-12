@@ -15,7 +15,7 @@ export function SignIn({ error }: { error?: string }) {
           </p>
         )}
         <a href="/api/auth/login" className="mt-8 flex h-11 items-center justify-center rounded-control bg-ink text-body font-medium text-canvas hover:opacity-90">Sign in with GitHub</a>
-        <a href="/?demo" className="mt-3 flex h-11 items-center justify-center rounded-control border border-line-strong bg-panel text-body font-medium text-ink hover:bg-sunken">Try the demo</a>
+        <a href="?demo" className="mt-3 flex h-11 items-center justify-center rounded-control border border-line-strong bg-panel text-body font-medium text-ink hover:bg-sunken">Try the demo</a>
         <p className="mt-2 text-center text-caption text-ink-muted">The demo uses a sample repo and never writes to GitHub.</p>
         <p className="mt-6 text-body-sm text-ink-muted">Setting up your own install? <a href="/setup" className="text-ink">Set up sign-in</a></p>
       </div>

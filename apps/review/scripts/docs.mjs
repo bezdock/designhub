@@ -63,7 +63,7 @@ export function siteHeader(current) {
       <a class="brand" href="/">DesignHub</a>
       <a href="/docs/"${cur('docs')}>Docs</a>
       <a href="/tools/contrast"${cur('tools')}>Tools</a>
-      <a href="/?demo">Demo</a>
+      <a href="/app?demo">Demo</a>
       <a href="https://github.com/bezdock/designhub" rel="noopener">GitHub</a>
     </header>`;
 }
