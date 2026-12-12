@@ -1,5 +1,5 @@
 // GitHub sign-in and app setup, as Cloudflare Pages Functions handlers.
-import { clearCookies, fromToken, json, sameOrigin, type SessionEnv, sessionCookies, type TokenResponse } from './session';
+import { clearCookies, fromToken, json, sameOrigin, type SessionEnv, sessionCookies, sessionSecretOk, type TokenResponse } from './session';
 
 export type AuthEnv = SessionEnv;
 
@@ -10,6 +10,8 @@ const stateAttrs = 'Path=/api/auth; HttpOnly; Secure; SameSite=Lax';
 export function login(request: Request, env: AuthEnv): Response {
   if (!env.GITHUB_CLIENT_ID) return new Response('GitHub App not configured yet. Open /setup to create it.', { status: 503 });
   const url = new URL(request.url);
+  // Without a usable SESSION_SECRET the callback could not keep the session, so say so before the GitHub round trip.
+  if (!sessionSecretOk(env)) return failed(url.origin, 'session_secret');
   const state = crypto.randomUUID();
   const auth = new URL('https://github.com/login/oauth/authorize');
   auth.searchParams.set('client_id', env.GITHUB_CLIENT_ID);
@@ -32,13 +34,14 @@ export async function callback(request: Request, env: AuthEnv): Promise<Response
   const state = url.searchParams.get('state');
   const cookie = new RegExp(`(?:^|;\\s*)${STATE}=([^;]+)`).exec(request.headers.get('Cookie') ?? '')?.[1];
   if (!code || !state || state !== cookie) return failed(url.origin, 'state');
-  if (!env.GITHUB_CLIENT_ID || !env.GITHUB_CLIENT_SECRET || !env.SESSION_SECRET) return failed(url.origin, 'not_configured');
+  if (!env.GITHUB_CLIENT_ID || !env.GITHUB_CLIENT_SECRET) return failed(url.origin, 'not_configured');
+  if (!sessionSecretOk(env)) return failed(url.origin, 'session_secret');
   const res = await fetch('https://github.com/login/oauth/access_token', {
     method: 'POST',
     headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'User-Agent': 'designhub-review' },
     body: JSON.stringify({ client_id: env.GITHUB_CLIENT_ID, client_secret: env.GITHUB_CLIENT_SECRET, code, redirect_uri: `${url.origin}/api/auth/callback` }),
   });
-  const data = (await res.json()) as TokenResponse;
+  const data = (await res.json().catch(() => ({}))) as TokenResponse;
   if (!data.access_token) return failed(url.origin, data.error ?? 'exchange_failed');
   const user = await fetch('https://api.github.com/user', { headers: { Authorization: `Bearer ${data.access_token}`, Accept: 'application/vnd.github+json', 'User-Agent': 'designhub-review' } });
   if (!user.ok) return failed(url.origin, 'user_lookup');

@@ -33,6 +33,24 @@ describe('sign-in', () => {
   it('login explains when the app is not configured', async () => {
     expect((await call(cfLogin, ctx('https://x/api/auth/login', {}, {}))).status).toBe(503);
   });
+  it('login stops before GitHub when SESSION_SECRET is missing or too short', async () => {
+    for (const SESSION_SECRET of [undefined, 'x'.repeat(30)]) {
+      const res = await call(cfLogin, ctx('https://x/api/auth/login', {}, { ...env, SESSION_SECRET }));
+      expect(res.headers.get('Location')).toBe('https://x/?signin#auth_error=session_secret');
+    }
+  });
+  it('callback explains a short SESSION_SECRET instead of failing with a server error', async () => {
+    const spy = vi.spyOn(globalThis, 'fetch');
+    const res = await call(cfCallback, ctx('https://x/api/auth/callback?code=c&state=a', { cookie: 'dh_state=a' }, { ...env, SESSION_SECRET: 'x'.repeat(30) }));
+    expect(res.status).toBe(302);
+    expect(res.headers.get('Location')).toBe('https://x/?signin#auth_error=session_secret');
+    expect(spy).not.toHaveBeenCalled();
+  });
+  it('callback reports a token exchange that does not return JSON', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(new Response('<html>bad gateway</html>', { status: 502 }));
+    const res = await call(cfCallback, ctx('https://x/api/auth/callback?code=c&state=a', { cookie: 'dh_state=a' }));
+    expect(res.headers.get('Location')).toBe('https://x/?signin#auth_error=exchange_failed');
+  });
   it('callback rejects a state mismatch without calling GitHub', async () => {
     const spy = vi.spyOn(globalThis, 'fetch');
     const res = await call(cfCallback, ctx('https://x/api/auth/callback?code=c&state=a', { cookie: 'dh_state=b' }));
