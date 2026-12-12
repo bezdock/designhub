@@ -3,6 +3,10 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { Marked } from 'marked';
 
+/** The DesignHub mark, same paths as src/ui/Icon.tsx. */
+const MARK_BASE = 'M6 2h12a4 4 0 0 1 4 4v.5H2V6a4 4 0 0 1 4-4ZM2 8.5h9V22H8a6 6 0 0 1-6-6Z';
+const MARK_PIECE = 'M14.5 10h7.5L14.5 19.5Z';
+
 export const SITE = 'https://designhub.bezdock.com';
 /** Sidebar order. Each slug is a file in content/docs; index is /docs/. */
 export const ORDER = ['index', 'getting-started', 'design-folder', 'reviewing', 'agents', 'ci', 'self-hosting'];
@@ -59,23 +63,23 @@ export function loadDocs(dir) {
 /** The bar at the top of the docs and tools pages. `current` is 'docs' or 'tools'. */
 export function siteHeader(current) {
   const cur = (k) => (k === current ? ' aria-current="page"' : '');
-  return `<header class="top">
-      <a class="brand" href="/">DesignHub</a>
-      <a href="/docs/"${cur('docs')}>Docs</a>
-      <a href="/tools/contrast"${cur('tools')}>Tools</a>
-      <a href="/app?demo">Demo</a>
-      <a href="https://github.com/bezdock/designhub" rel="noopener">GitHub</a>
-    </header>`;
+  return `<header class="top"><div class="top-in">
+      <a class="brand" href="/"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24"><path d="${MARK_BASE}"/><path d="${MARK_PIECE}"/></svg>DesignHub</a>
+      <nav aria-label="Site">
+        <a href="/docs/"${cur('docs')}>Docs</a>
+        <a href="/tools/contrast"${cur('tools')}>Tools</a>
+        <a class="wide" href="/app?demo">Demo</a>
+        <a class="wide" href="https://github.com/bezdock/designhub" rel="noopener">GitHub</a>
+        <a class="signin" href="/app?signin">Sign in</a>
+      </nav>
+    </div></header>`;
 }
 
 export function siteFooter() {
   return `<footer>
       <span>&copy; 2026 Bezdock&trade;</span>
-      <a href="/tools/contrast">Contrast checker</a>
-      <a href="/tools/tokens">Token checker</a>
-      <a href="/privacy">Privacy</a>
-      <a href="/terms">Terms</a>
-      <a href="/security">Security</a>
+      <nav aria-label="Product"><a href="/docs/">Docs</a><a href="/tools/contrast">Contrast checker</a><a href="/tools/tokens">Token checker</a></nav>
+      <nav aria-label="Legal"><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/security">Security</a></nav>
     </footer>`;
 }
 
@@ -84,9 +88,11 @@ export function renderPage(doc, docs) {
   const prev = docs[i - 1];
   const next = docs[i + 1];
   const nav = docs.map((d) => `<li><a href="${d.url}"${d === doc ? ' aria-current="page"' : ''}>${esc(d.nav)}</a></li>`).join('');
-  const toc = doc.headings.length > 2
-    ? `<nav class="toc" aria-label="On this page"><p>On this page</p><ul>${doc.headings.map((h) => `<li><a href="#${h.id}">${h.text}</a></li>`).join('')}</ul></nav>`
-    : '';
+  const links = `<ul>${doc.headings.map((h) => `<li><a href="#${h.id}">${h.text}</a></li>`).join('')}</ul>`;
+  const many = doc.headings.length > 2;
+  // Phones and laptops: a closed disclosure above the text. Wide screens: a sticky rail to the right.
+  const toc = many ? `<details class="toc"><summary>On this page</summary>${links}</details>` : '';
+  const rail = many ? `<aside class="rail"><nav aria-label="On this page"><p>On this page</p>${links}</nav></aside>` : '';
   const pager = [
     prev ? `<a class="prev" href="${prev.url}"><span>Previous</span>${esc(prev.nav)}</a>` : '<span></span>',
     next ? `<a class="next" href="${next.url}"><span>Next</span>${esc(next.nav)}</a>` : '<span></span>',
@@ -114,6 +120,7 @@ export function renderPage(doc, docs) {
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="/tokens.css" />
     <link rel="stylesheet" href="/docs.css" />
+    <script src="/docs.js" defer></script>
     <script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>
   </head>
   <body>
@@ -130,6 +137,7 @@ export function renderPage(doc, docs) {
         <nav class="pager" aria-label="More docs">${pager}</nav>
         <p class="edit"><a href="https://github.com/bezdock/designhub/edit/main/apps/review/content/docs/${doc.slug}.md" rel="noopener">Suggest a change to this page</a></p>
       </main>
+      ${rail}
     </div>
     ${siteFooter()}
   </body>

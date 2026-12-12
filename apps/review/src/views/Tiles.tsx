@@ -2,6 +2,7 @@ import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { pairContrast, pairParts, parseDesign, type ReviewItem, reviewItems } from '@designhub/format/core';
 import { fixtureFiles, demoHead } from '../lib/demo';
 import { type Design, hex, resolveCss, themeSets } from '../lib/model';
+import { Icon } from '../ui/Icon';
 import { ItemRow } from '../ui/ItemRow';
 import { SafeSvg } from '../ui/SafeSvg';
 import { Out, Screen, Tool } from './Cli';
@@ -22,13 +23,13 @@ function useStep(n: number, ms: number) {
   return i;
 }
 
-function Tile({ title, body, children, className = '' }: { title: string; body: string; children: ReactNode; className?: string }) {
+function Tile({ title, body, touch, children, className = '', label }: { title: string; body: string; touch?: string; children: ReactNode; className?: string; label?: string }) {
   return (
-    <article className={`flex flex-col overflow-hidden rounded-sheet border border-line bg-panel shadow-edge ${className}`}>
-      <div className="dh-canvas relative flex h-48 items-center justify-center overflow-hidden border-b border-line">{children}</div>
+    <article aria-roledescription="slide" aria-label={label} className={`flex flex-col overflow-hidden rounded-sheet border border-line bg-panel shadow-edge max-md:w-[85%] max-md:shrink-0 max-md:snap-center ${className}`}>
+      <div className="dh-canvas relative flex h-48 items-center-safe justify-center-safe overflow-hidden border-b border-line">{children}</div>
       <div className="p-5">
         <h3 className="text-title-sm text-ink">{title}</h3>
-        <p className="mt-1.5 text-body-sm text-ink-muted">{body}</p>
+        <p className="mt-1.5 text-body-sm text-ink-muted">{touch ? <><span className="pointer-coarse:hidden">{body}</span><span className="pointer-fine:hidden">{touch}</span></> : body}</p>
       </div>
     </article>
   );
@@ -73,7 +74,7 @@ function ContrastViz() {
 /* 2. the PreToolUse hook, as Claude Code shows it */
 function HookViz() {
   return (
-    <div className="w-[min(24rem,92%)] rounded-panel border border-line bg-sunken p-3 shadow-md">
+    <div className="dh-code w-[min(24rem,92%)] rounded-panel border border-line bg-sunken p-3 shadow-md">
       <Screen>
         <Tool name="Update" args="page.tsx" tone="err">
           <Out className="text-reject">{story.hook.map((l) => <div key={l}>{l.replace(`${PAGE} (new text):1 `, '')}</div>)}</Out>
@@ -157,11 +158,12 @@ function KeysViz() {
           </div>
         ))}
       </ul>
-      <div className="flex justify-center gap-1.5">
+      <div className="flex justify-center gap-1.5 pointer-coarse:hidden">
         {['j', 'k', 'a', 'r'].map((k) => (
           <kbd key={k} className={`inline-flex size-8 items-center justify-center rounded-control border font-mono text-code transition-all duration-(--motion-duration-fast) ${KEYS[step] === k ? 'translate-y-px border-ink bg-ink text-canvas' : 'border-line bg-raised text-ink-muted shadow-sm'}`}>{k}</kbd>
         ))}
       </div>
+      <p className="text-center font-mono text-code text-ink-muted pointer-fine:hidden">{KEYS[step] === 'a' ? 'swipe right · approve' : KEYS[step] === 'r' ? 'swipe left · reject' : 'tap a card to open it'}</p>
     </div>
   );
 }
@@ -171,7 +173,7 @@ function GitViz() {
   const { items } = demo();
   const log = items.slice(0, 3).map((it, k) => `${['7c0e4a1', '2b9f6d3', 'e58a0c7'][k]} design: ${k === 1 ? 'reject' : 'approve'} ${it.kind} ${it.name}`);
   return (
-    <div className="w-[min(24rem,92%)] rounded-panel border border-line bg-sunken p-3 shadow-md">
+    <div className="dh-code w-[min(24rem,92%)] rounded-panel border border-line bg-sunken p-3 shadow-md">
       <Screen>
         <Tool name="Bash" args="git log --oneline -3"><Out>{log.map((l) => <div key={l}>{l}</div>)}</Out></Tool>
       </Screen>
@@ -190,9 +192,23 @@ function PhoneViz() {
   );
 }
 
+const TILES: { title: string; body: string; touch?: string; span: 2 | 3; viz: () => ReactNode }[] = [
+  { span: 3, title: 'Contrast is measured, not guessed', body: "Every declared color pair is checked with APCA and WCAG in each theme before a proposal reaches you. These rows are the review app's, for the sample repo.", viz: () => <ContrastViz /> },
+  { span: 3, title: 'Raw values bounce', body: 'Hooks check each edit before it is written and answer with the token to use, in one line, so the agent fixes it on its own.', viz: () => <HookViz /> },
+  { span: 2, title: 'Both themes, always', body: "A proposed badge, rendered from its contract on the system's own light and dark surfaces.", viz: () => <ThemeViz /> },
+  { span: 2, title: 'Icons on the grid', body: 'SVGs are checked for viewBox, stroke and size, then previewed at 16, 20 and 24px in each theme.', viz: () => <IconsViz /> },
+  { span: 2, title: 'Flows you can follow', body: 'Screens, states and the events between them are a graph, linked to the files that implement them.', viz: () => <FlowViz /> },
+  { span: 2, title: 'Keyboard first', body: 'j and k move, a approves, r rejects with a note. No modals.', touch: 'On a keyboard, j and k move, a approves and r rejects. On a phone, you swipe.', viz: () => <KeysViz /> },
+  { span: 2, title: 'Every decision is a commit', body: "Approvals land on the agent's pull request with generated CSS kept in sync. You merge.", viz: () => <GitViz /> },
+  { span: 2, title: 'Review on your phone', body: 'The same app, live here on sample data. Each proposal is a card: swipe right to approve, left to reject.', viz: () => <PhoneViz /> },
+];
+
+/** Bento grid from md up; below that, one swipeable row with a marker per tile. */
 export function Tiles() {
   const ref = useRef<HTMLDivElement>(null);
   const [live, setLive] = useState(false);
+  const [at, setAt] = useState(0);
+  const [said, setSaid] = useState('');
   useEffect(() => {
     const el = ref.current;
     if (!el || typeof IntersectionObserver === 'undefined') { setLive(true); return; }
@@ -200,16 +216,50 @@ export function Tiles() {
     io.observe(el);
     return () => io.disconnect();
   }, []);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const nearest = () => {
+      const mid = el.scrollLeft + el.clientWidth / 2;
+      let best = 0, d = Infinity;
+      [...el.children].forEach((c, i) => { const x = (c as HTMLElement).offsetLeft + (c as HTMLElement).offsetWidth / 2; if (Math.abs(x - mid) < d) { d = Math.abs(x - mid); best = i; } });
+      return best;
+    };
+    let timer = 0;
+    const settle = () => { const i = nearest(); setAt(i); setSaid(`${i + 1} of ${TILES.length}: ${TILES[i]!.title}`); };
+    const onScroll = () => { clearTimeout(timer); timer = window.setTimeout(settle, 120); };
+    const native = 'onscrollend' in window;
+    el.addEventListener(native ? 'scrollend' : 'scroll', native ? settle : onScroll);
+    return () => { clearTimeout(timer); el.removeEventListener(native ? 'scrollend' : 'scroll', native ? settle : onScroll); };
+  }, []);
+  const go = (i: number) => {
+    const el = ref.current;
+    const c = el?.children[(i + TILES.length) % TILES.length] as HTMLElement | undefined;
+    if (!el || !c) return;
+    el.scrollTo({ left: c.offsetLeft - (el.clientWidth - c.offsetWidth) / 2, behavior: calm() ? 'auto' : 'smooth' });
+  };
   return (
-    <div ref={ref} data-live={live || undefined} className="dh-tiles grid gap-4 md:grid-cols-6">
-      <Tile className="md:col-span-3" title="Contrast is measured, not guessed" body="Every declared color pair is checked with APCA and WCAG in each theme before a proposal reaches you. These rows are the review app's, for the sample repo."><ContrastViz /></Tile>
-      <Tile className="md:col-span-3" title="Raw values bounce" body="Hooks check each edit before it is written and answer with the token to use, in one line, so the agent fixes it on its own."><HookViz /></Tile>
-      <Tile className="md:col-span-2" title="Both themes, always" body="A proposed badge, rendered from its contract on the system's own light and dark surfaces."><ThemeViz /></Tile>
-      <Tile className="md:col-span-2" title="Icons on the grid" body="SVGs are checked for viewBox, stroke and size, then previewed at 16, 20 and 24px in each theme."><IconsViz /></Tile>
-      <Tile className="md:col-span-2" title="Flows you can follow" body="Screens, states and the events between them are a graph, linked to the files that implement them."><FlowViz /></Tile>
-      <Tile className="md:col-span-2" title="Keyboard first" body="j and k move, a approves, r rejects with a note. No modals."><KeysViz /></Tile>
-      <Tile className="md:col-span-2" title="Every decision is a commit" body="Approvals land on the agent's pull request with generated CSS kept in sync. You merge."><GitViz /></Tile>
-      <Tile className="md:col-span-2" title="Review on your phone" body="The same app, live here on sample data. Each proposal is a card: swipe right to approve, left to reject."><PhoneViz /></Tile>
-    </div>
+    <section aria-roledescription="carousel" aria-label="What DesignHub checks">
+      <div ref={ref} data-live={live || undefined} tabIndex={-1}
+        className="dh-tiles grid gap-4 md:grid-cols-6 max-md:-mx-4 max-md:flex max-md:snap-x max-md:snap-mandatory max-md:overflow-x-auto max-md:overscroll-x-contain max-md:px-[7.5%] max-md:[scrollbar-width:none]">
+        {TILES.map((x, i) => (
+          <Tile key={x.title} label={`${i + 1} of ${TILES.length}`} className={x.span === 3 ? 'md:col-span-3' : 'md:col-span-2'} title={x.title}
+            body={x.body} touch={x.touch}>{x.viz()}</Tile>
+        ))}
+      </div>
+      <div className="mt-4 flex items-center justify-center gap-1 md:hidden">
+        <button type="button" onClick={() => go(at - 1)} aria-label="Previous" className="inline-flex size-10 items-center justify-center rounded-control text-ink-muted [touch-action:manipulation] hover:bg-sunken hover:text-ink"><Icon name="back" size={16} /></button>
+        <nav aria-label="Choose a feature" className="flex items-center">
+          {TILES.map((x, i) => (
+            <button key={x.title} type="button" onClick={() => go(i)} aria-label={x.title} aria-current={at === i || undefined}
+              className="group inline-flex h-10 w-6 items-center justify-center [touch-action:manipulation]">
+              <span className={`block h-1.5 rounded-full transition-all duration-(--motion-duration-fast) ${at === i ? 'w-4 bg-ink' : 'w-1.5 bg-line-strong group-hover:bg-ink-muted'}`} />
+            </button>
+          ))}
+        </nav>
+        <button type="button" onClick={() => go(at + 1)} aria-label="Next" className="inline-flex size-10 items-center justify-center rounded-control text-ink-muted [touch-action:manipulation] hover:bg-sunken hover:text-ink"><Icon name="back" size={16} className="rotate-180" /></button>
+      </div>
+      <p className="sr-only" role="status" aria-live="polite">{said}</p>
+    </section>
   );
 }

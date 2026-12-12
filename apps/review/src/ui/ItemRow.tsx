@@ -17,7 +17,7 @@ export function ItemRow({ item, selected, change, errors, thumb, queued, onSelec
       onClick={onSelect}
       className={`group relative mx-2 flex cursor-pointer items-center gap-3 rounded-control px-2 py-2 transition-colors duration-(--motion-duration-fast) ${selected ? 'bg-selection shadow-edge' : 'hover:bg-sunken'}`}
     >
-      {selected && <span aria-hidden className="absolute inset-y-3 -left-2 w-0.5 rounded-full bg-accent" />}
+      {selected && <span aria-hidden className="absolute inset-y-3 left-0.5 w-0.5 rounded-full bg-accent pointer-coarse:hidden" />}
       {thumb}
       <span className="min-w-0 flex-1">
         <span className="block truncate font-mono text-body-sm font-medium text-ink">{item.name}</span>

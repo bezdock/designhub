@@ -327,7 +327,7 @@ export function Thumb({ design, item, size = 'md' }: { design: Design; item: Rev
       const cell = m.cell(m.variants[0], m.states[0]!);
       return (
         <span className={box} style={surfaceOf(set, false)}>
-          <span className={`origin-center ${size === 'lg' ? 'scale-75' : 'scale-[0.4]'}`}><Cell design={design} cell={cell} /></span>
+          <span className={`flex shrink-0 origin-center justify-center [&>*]:max-w-full [&>*]:overflow-hidden ${size === 'lg' ? 'w-[133%] scale-75' : 'w-[250%] scale-[0.4]'}`}><Cell design={design} cell={cell} /></span>
         </span>
       );
     }
