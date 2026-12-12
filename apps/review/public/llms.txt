@@ -17,7 +17,11 @@
 - [Reviewing changes](https://designhub.bezdock.com/docs/reviewing): the review app, keyboard shortcuts, deprecation and migration, preview deployments
 - [Agent rules](https://designhub.bezdock.com/docs/agents): what the plugin enforces, the MCP tools, ignores, Cursor, Codex CLI and Gemini CLI
 - [CI check](https://designhub.bezdock.com/docs/ci): the GitHub Action and its inputs
+- [CLI](https://designhub.bezdock.com/docs/cli): `npx @bezdock/designhub init`, check, build, migrate, mcp and host
 - [Self-hosting](https://designhub.bezdock.com/docs/self-hosting): run your own review app with Docker, Vercel or Cloudflare Pages
+- [Convert tokens to DTCG](https://designhub.bezdock.com/docs/migrate-to-dtcg): move Tokens Studio or Style Dictionary tokens to W3C DTCG 2025.10
+- [Changelog](https://designhub.bezdock.com/docs/changelog): what changed, also as an Atom feed at /changelog.xml
+- [All docs in one file](https://designhub.bezdock.com/llms-full.txt)
 
 ## Free tools
 

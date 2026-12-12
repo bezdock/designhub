@@ -9,7 +9,7 @@ const MARK_PIECE = 'M14.5 10h7.5L14.5 19.5Z';
 
 export const SITE = 'https://designhub.bezdock.com';
 /** Sidebar order. Each slug is a file in content/docs; index is /docs/. */
-export const ORDER = ['index', 'getting-started', 'design-folder', 'reviewing', 'agents', 'ci', 'self-hosting'];
+export const ORDER = ['index', 'getting-started', 'design-folder', 'reviewing', 'agents', 'ci', 'cli', 'self-hosting', 'migrate-to-dtcg', 'changelog'];
 
 const esc = (s) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 export const slugify = (s) => s.toLowerCase().replace(/<[^>]+>/g, '').replace(/&[a-z#0-9]+;/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
@@ -98,7 +98,11 @@ export function renderPage(doc, docs) {
     next ? `<a class="next" href="${next.url}"><span>Next</span>${esc(next.nav)}</a>` : '<span></span>',
   ].join('');
   const title = doc.slug === 'index' ? 'Docs · DesignHub' : `${doc.title} · DesignHub docs`;
-  const ld = { '@context': 'https://schema.org', '@type': 'TechArticle', headline: doc.title, description: doc.description, url: SITE + doc.url, publisher: { '@type': 'Organization', name: 'Bezdock' } };
+  const crumbs = [{ name: 'DesignHub', url: `${SITE}/` }, { name: 'Docs', url: `${SITE}/docs/` }, ...(doc.slug === 'index' ? [] : [{ name: doc.nav, url: SITE + doc.url }])];
+  const ld = { '@context': 'https://schema.org', '@graph': [
+    { '@type': 'TechArticle', headline: doc.title, description: doc.description, url: SITE + doc.url, inLanguage: 'en', isPartOf: { '@id': `${SITE}/#site` }, publisher: { '@type': 'Organization', name: 'Bezdock', url: 'https://bezdock.com/' } },
+    { '@type': 'BreadcrumbList', itemListElement: crumbs.map((c, i) => ({ '@type': 'ListItem', position: i + 1, name: c.name, item: c.url })) },
+  ] };
   return `<!doctype html>
 <html lang="en" data-theme="dark">
   <head>
@@ -118,6 +122,7 @@ export function renderPage(doc, docs) {
     <meta property="og:image:alt" content="${esc(doc.title)}, DesignHub docs" />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="alternate" type="application/atom+xml" title="DesignHub changelog" href="/changelog.xml" />
     <link rel="stylesheet" href="/tokens.css" />
     <link rel="stylesheet" href="/docs.css" />
     <script src="/docs.js" defer></script>
@@ -143,4 +148,43 @@ export function renderPage(doc, docs) {
   </body>
 </html>
 `;
+}
+
+/** The Atom feed at /changelog.xml: one entry per `## YYYY-MM-DD` section of changelog.md. */
+export function changelogFeed(dir) {
+  const { body } = frontMatter(readFileSync(resolve(dir, 'changelog.md'), 'utf8'), 'changelog.md');
+  const sections = body.split(/^## /m).slice(1).map((s) => {
+    const nl = s.indexOf('\n');
+    return { date: s.slice(0, nl).trim(), md: s.slice(nl + 1).trim() };
+  });
+  for (const s of sections) if (!/^\d{4}-\d{2}-\d{2}$/.test(s.date)) throw new Error(`changelog.md: heading "${s.date}" is not a date`);
+  const abs = (html) => html.replace(/href="\//g, `href="${SITE}/`);
+  const entries = sections.map((s) => `  <entry>
+    <title>DesignHub changes, ${s.date}</title>
+    <id>${SITE}/docs/changelog#${s.date}</id>
+    <link href="${SITE}/docs/changelog#${s.date}" />
+    <updated>${s.date}T00:00:00Z</updated>
+    <content type="html">${esc(abs(new Marked({ gfm: true }).parse(s.md)))}</content>
+  </entry>`);
+  return `<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <title>DesignHub changelog</title>
+  <subtitle>Design systems your coding agents follow.</subtitle>
+  <id>${SITE}/changelog.xml</id>
+  <link rel="self" href="${SITE}/changelog.xml" />
+  <link href="${SITE}/docs/changelog" />
+  <updated>${sections[0]?.date ?? '2026-01-01'}T00:00:00Z</updated>
+  <author><name>Bezdock</name><uri>https://bezdock.com/</uri></author>
+${entries.join('\n')}
+</feed>
+`;
+}
+
+/** /llms-full.txt: every docs page as markdown, for AI assistants and answer engines. */
+export function llmsFull(dir, docs) {
+  const pages = docs.map((d) => {
+    const { body } = frontMatter(readFileSync(resolve(dir, `${d.slug}.md`), 'utf8'), d.slug);
+    return `# ${d.title}\n\nURL: ${SITE}${d.url}\n\n${body.trim()}\n`;
+  });
+  return `# DesignHub docs\n\n> Design systems your coding agents follow. Every page of ${SITE}/docs/ in one file.\n\n${pages.join('\n---\n\n')}`;
 }

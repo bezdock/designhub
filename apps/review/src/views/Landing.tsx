@@ -371,6 +371,8 @@ export function Landing({ signedIn = false }: { signedIn?: boolean }) {
               <Copy text="/plugin install designhub@designhub" />
               <p className="mt-2 text-body-sm text-ink-muted">Then add the CI check, so approvals only count when they come from the review app:</p>
               <Copy text="uses: bezdock/designhub/check@v1" />
+              <p className="mt-2 text-body-sm text-ink-muted">Or do both for the whole team in one step. Commit what it writes; Cursor, Codex CLI and Gemini CLI work with <code className="whitespace-nowrap font-mono text-code text-ink">--agent</code>.</p>
+              <Copy text="npx @bezdock/designhub init" />
             </div>
           </div>
         </section>
