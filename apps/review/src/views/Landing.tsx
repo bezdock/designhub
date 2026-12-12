@@ -284,8 +284,8 @@ function Files() {
 function Copy({ text }: { text: string }) {
   const [done, setDone] = useState(false);
   return (
-    <div className="flex items-center gap-3 rounded-panel border border-line bg-panel py-1.5 pr-1.5 pl-4 shadow-edge">
-      <code className="min-w-0 flex-1 truncate font-mono text-code text-ink">{text}</code>
+    <div className="flex min-w-0 items-center gap-3 rounded-panel border border-line bg-panel py-1.5 pr-1.5 pl-4 shadow-edge">
+      <code className="min-w-0 flex-1 py-1 font-mono text-code text-ink [overflow-wrap:anywhere]">{text}</code>
       <button type="button" aria-label={`Copy ${text}`} onClick={() => { void navigator.clipboard?.writeText(text); setDone(true); setTimeout(() => setDone(false), 1500); }}
         className="h-8 shrink-0 rounded-control px-2 text-caption text-ink-muted hover:bg-sunken hover:text-ink">{done ? 'Copied' : 'Copy'}</button>
     </div>
@@ -361,12 +361,12 @@ export function Landing({ signedIn = false }: { signedIn?: boolean }) {
         </section>
 
         <section id="install" className="border-t border-line">
-          <div className="mx-auto grid max-w-6xl gap-10 px-4 py-16 md:grid-cols-[1fr_2fr] md:px-6 md:py-24">
+          <div className="mx-auto grid max-w-6xl grid-cols-1 gap-10 px-4 py-16 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] md:px-6 md:py-24">
             <div>
               <h2 className="text-title text-ink">Install</h2>
               <p className="mt-3 text-body text-ink-muted">A Claude Code plugin: the MCP server, the hooks and two skills. With no <code className="font-mono text-code text-ink">design/</code> yet, Claude proposes one from your existing CSS.</p>
             </div>
-            <div className="grid min-w-0 content-start gap-3">
+            <div className="grid min-w-0 grid-cols-1 content-start gap-3">
               <Copy text="/plugin marketplace add bezdock/designhub" />
               <Copy text="/plugin install designhub@designhub" />
               <p className="mt-2 text-body-sm text-ink-muted">Then add the CI check, so approvals only count when they come from the review app:</p>
