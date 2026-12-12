@@ -1,6 +1,9 @@
 // Bundles the MCP server, hooks, CLI and CI checker into self-contained files.
 // dist/ is not on main: the release workflow commits it on the vX.Y.Z tag and moves v1, which the marketplace and check@v1 read.
+import { readFileSync } from 'node:fs';
 import { build } from 'esbuild';
+
+const { version } = JSON.parse(readFileSync(new URL('.claude-plugin/plugin.json', import.meta.url), 'utf8'));
 
 const banner = { js: "import { createRequire as __cr } from 'node:module'; const require = __cr(import.meta.url);" };
 const entries = {
@@ -23,5 +26,6 @@ await build({
   minify: true,
   legalComments: 'none',
   banner,
+  define: { DESIGNHUB_VERSION: JSON.stringify(version) },
   logLevel: 'warning',
 });

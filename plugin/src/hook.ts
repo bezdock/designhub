@@ -91,7 +91,7 @@ export function preEdit(i: HookInput): unknown {
   if (hasErrors(vs)) {
     return { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: `Use design tokens, not raw values:\n${list(vs)}` } };
   }
-  return { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'allow', additionalContext: `DesignHub warnings:\n${list(vs)}` } };
+  return { hookSpecificOutput: { hookEventName: 'PreToolUse', additionalContext: `DesignHub warnings:\n${list(vs)}` } };
 }
 
 interface ImpeccableFinding { file?: string; path?: string; line?: number; rule?: string; id?: string; ruleId?: string; message?: string; description?: string }

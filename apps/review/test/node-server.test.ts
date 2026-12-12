@@ -14,7 +14,7 @@ beforeEach(() => {
   vi.spyOn(console, 'log').mockImplementation(() => {});
   dist = mkdtempSync(join(tmpdir(), 'dh-dist-'));
   const put = (p: string, body: string) => { mkdirSync(join(dist, p, '..'), { recursive: true }); writeFileSync(join(dist, p), body); };
-  put('index.html', '<html><body>app</body></html>');
+  put('index.html', '<html><head><script src="/route-guard.js"></script></head><body>app</body></html>');
   put('docs/index.html', '<html><body>docs home</body></html>');
   put('docs/self-hosting.html', '<html><body>self-hosting</body></html>');
   put('assets/app.js', 'console.log(1)');
@@ -60,6 +60,15 @@ describe('static files like Cloudflare Pages', () => {
     expect([r.status, r.headers.get('Location')]).toEqual([302, 'https://review.example.com/tools/contrast?x=1']);
     expect(parseHeaders('# c\n/a\n  K: v: w\n')).toEqual([{ pattern: /^\/a$/, headers: [['K', 'v: w']] }]);
     expect(parseRedirects('/a /b\n/c /d 301')).toEqual([{ from: '/a', to: '/b', status: 302 }, { from: '/c', to: '/d', status: 301 }]);
+  });
+  it('answers unknown pages with a 404 page instead of the app', async () => {
+    const get = await app();
+    for (const p of ['/nope', '/docs/nope', '/app/extra']) {
+      const r = await get(p);
+      expect(r.status, p).toBe(404);
+      expect(await r.text()).toContain('Page not found');
+    }
+    for (const p of ['/', '/app?demo', '/setup', '/docs/self-hosting']) expect((await get(p)).status, p).toBe(200);
   });
   it('refuses writes to static paths', async () => {
     expect((await (await app())('/docs/', { method: 'POST' })).status).toBe(405);

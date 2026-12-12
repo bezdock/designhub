@@ -256,3 +256,16 @@ describe('contrast pairs', () => {
     expect(contrastMargins(loadDesign(FIXTURE)).map((v) => v.msg)).toContain('color.focus on color.surface.default [dark]: Lc 30.2, within 5 of the 30 minimum');
   });
 });
+
+describe('build on a repo without design/', () => {
+  it('passes its own check after one run', async () => {
+    const { mkdtempSync } = await import('node:fs');
+    const { tmpdir } = await import('node:os');
+    const { join } = await import('node:path');
+    const { buildDesign, checkPaths } = await import('../src/index.js');
+    const dir = mkdtempSync(join(tmpdir(), 'designhub-empty-'));
+    buildDesign(dir);
+    expect(checkPaths(dir)).toEqual([]);
+    expect(buildDesign(dir).changed).toEqual([]);
+  });
+});

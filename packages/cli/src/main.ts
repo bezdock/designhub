@@ -24,10 +24,52 @@ Docs: https://designhub.bezdock.com/docs/
 
 const say = (s: string) => process.stdout.write(`${s}\n`);
 
+/** `designhub <command> --help` for the commands without a module of their own. */
+const COMMAND_HELP: Record<string, string> = {
+  check: `Validate design/, and UI files when you name them.
+
+Usage: designhub check [root] [files...]
+
+  root       The repo root, with design/ in it. Default: the current folder.
+  files      UI files to check for raw colors, sizes, spacing, radii and durations.
+
+Prints one line per problem with the token to use instead. Exits 1 on errors.
+`,
+  build: `Regenerate design/manifest.json and design/generated/.
+
+Usage: designhub build [root]
+
+  root       The repo root, with design/ in it. Default: the current folder.
+
+Writes the CSS variables, Tailwind theme, tokens.ts and DESIGN.md from the approved items.
+`,
+  migrate: `Rewrite deprecated tokens and components to their replacements.
+
+Usage: designhub migrate [root] [files...] [--write]
+
+  root       The repo root, with design/ in it. Default: the current folder.
+  files      Only these files. Default: every UI file in the repo.
+  --write    Change the files. Without it, a dry run that lists the edits.
+`,
+  mcp: `Run the DesignHub MCP server over stdio, for agents without the plugin.
+
+Usage: designhub mcp [--root <dir>]
+
+  --root     The repo root, with design/ in it. Default: DESIGNHUB_ROOT, CLAUDE_PROJECT_DIR or the current folder.
+`,
+  hook: `Run a guard hook. init writes these for Codex CLI and Gemini CLI; you don't run them by hand.
+
+Usage: designhub hook <event> --agent=<claude|codex|gemini>
+
+  event      session-start, pre-edit, post-edit, pre-bash, post-bash or stop. Reads the agent's hook JSON on stdin.
+`,
+};
+
 async function run(argv: string[]) {
   const [cmd, ...args] = argv;
   // `designhub help init` and `designhub init --help` both work.
   if (cmd === 'help' && args[0]) return run([args[0], '--help']);
+  if (cmd && COMMAND_HELP[cmd] && (args.includes('--help') || args.includes('-h'))) return void process.stdout.write(COMMAND_HELP[cmd]);
   switch (cmd) {
     case undefined: case 'help': case '-h': case '--help': return void process.stdout.write(HELP);
     case '-v': case '--version': return say(version);
@@ -48,7 +90,6 @@ async function run(argv: string[]) {
       return;
     }
     case 'check': case 'build': case 'migrate': {
-      if (args.includes('--help') || args.includes('-h')) return void process.stdout.write(HELP);
       const { buildDesign, checkPaths, migrateCode, formatViolation, hasErrors } = await import('@designhub/format');
       const write = args.includes('--write');
       const rest = args.filter((a) => a !== '--write');

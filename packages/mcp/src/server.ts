@@ -4,7 +4,9 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import * as r from './render.js';
 
-export const VERSION = '0.1.0';
+declare const DESIGNHUB_VERSION: string | undefined;
+/** The release, set by the plugin and CLI bundles at build time. */
+export const VERSION = typeof DESIGNHUB_VERSION === 'string' ? DESIGNHUB_VERSION : '0.0.0-dev';
 
 /** Stateless: every call re-reads design/ from the working tree. */
 export function createServer(repoRoot: string): McpServer {
