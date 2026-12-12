@@ -278,7 +278,7 @@ export function App() {
         <div className="mx-auto w-full max-w-md px-4 py-12" role="alert">
           <h1 className="text-title-sm text-ink">Could not load design folders</h1>
           <p className="mt-1 text-body text-status-deprecated">{error}</p>
-          {source.mode === 'github' && <Button className="mt-4" onClick={() => { void signOut().then(() => location.assign('/?signin')); }}>Sign in again</Button>}
+          {source.mode === 'github' && <Button className="mt-4" onClick={() => { void signOut().then(() => location.assign('?signin')); }}>Sign in again</Button>}
         </div>
       )}
 

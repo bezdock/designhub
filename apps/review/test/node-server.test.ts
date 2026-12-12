@@ -42,7 +42,7 @@ describe('static files like Cloudflare Pages', () => {
   });
   it('gives the app shell for any other path, so the app can route it', async () => {
     const get = await app();
-    for (const p of ['/', '/?demo', '/setup', '/anything/else']) expect(await (await get(p)).text(), p).toContain('app');
+    for (const p of ['/', '/app?demo', '/setup', '/anything/else']) expect(await (await get(p)).text(), p).toContain('app');
   });
   it('never serves a file outside dist', async () => {
     const get = await app();
@@ -82,7 +82,7 @@ describe('routes', () => {
   });
   it('stop sign-in before GitHub when SESSION_SECRET is missing', async () => {
     const res = await (await app({ GITHUB_CLIENT_ID: 'Iv23x' }))('/api/auth/login');
-    expect(res.headers.get('Location')).toBe('https://review.example.com/?signin#auth_error=session_secret');
+    expect(res.headers.get('Location')).toBe('https://review.example.com/app?signin#auth_error=session_secret');
   });
 });
 
@@ -103,7 +103,7 @@ describe('environment', () => {
     expect(siteUrl({ DESIGNHUB_URL: 'https://review.example.com/' })).toBe('https://review.example.com');
     const get = await app({ DESIGNHUB_URL: 'https://review.example.com' });
     expect((await get('/')).headers.get('X-Robots-Tag')).toBeNull();
-    expect((await get('/?demo')).headers.get('X-Robots-Tag')).toBe('noindex');
+    expect((await get('/app?demo')).headers.get('X-Robots-Tag')).toBe('noindex');
     const handle = await createHandler({ dist, env: envFrom({ DESIGNHUB_URL: 'https://review.example.com' }, dist) });
     expect((await handle(new Request('https://designhub-7j9.pages.dev/'))).status).toBe(200);
   });
@@ -120,6 +120,22 @@ describe('environment', () => {
     expect(docs.status).toBe(200);
     expect(docs.headers.get('X-Robots-Tag')).toBe('noindex');
     expect((await get('/api/health')).status).toBe(200);
+    // The app lives at / here: /app goes back to it, and the page is marked so a signed-in visitor gets the app, not the landing.
+    const moved = await get('/app?repo=a/b&pr=1');
+    expect([moved.status, moved.headers.get('Location')]).toEqual([302, '/?repo=a/b&pr=1']);
+    expect(await (await get('/?demo')).text()).toContain('<html data-dh-app-root>');
+  });
+  it('keeps the review app at /app on the public site, and sends old app links there', async () => {
+    const get = await app({ DESIGNHUB_URL: 'https://review.example.com' });
+    for (const [from, to] of [['/?demo', '/app?demo'], ['/?signin', '/app?signin'], ['/?repo=a/b&pr=3', '/app?repo=a/b&pr=3'], ['/app', '/app?signin']]) {
+      const res = await get(from);
+      expect([res.status, res.headers.get('Location')], from).toEqual([302, to]);
+    }
+    expect((await get('/?utm_source=x')).status).toBe(200);
+    expect((await get('/?demo_mode=x')).status).toBe(200);
+    const signedIn = await get('/app', { headers: { Cookie: 'dh_in=1' } });
+    expect(signedIn.status).toBe(200);
+    expect(await signedIn.text()).not.toContain('data-dh-app-root');
   });
 });
 

@@ -10,7 +10,7 @@ pnpm test        # build + unit tests
 pnpm e2e         # review app end-to-end tests (Playwright)
 ```
 
-Node 22 and pnpm 10 are required. `pnpm --filter @designhub/review dev` runs the review app locally; `/?demo` works without any GitHub setup.
+Node 22 and pnpm 10 are required. `pnpm --filter @designhub/review dev` runs the review app locally; `/app?demo` works without any GitHub setup.
 
 ## Pull requests
 

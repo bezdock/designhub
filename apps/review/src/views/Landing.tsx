@@ -282,7 +282,7 @@ function Copy({ text }: { text: string }) {
 
 /* ---------- page ---------- */
 
-export function Landing({ onSignIn }: { onSignIn: () => void }) {
+export function Landing({ signedIn = false }: { signedIn?: boolean }) {
   return (
     <div className="min-h-dvh overflow-x-clip">
       <header className="sticky top-0 z-30 border-b border-line bg-canvas/80 backdrop-blur-md">
@@ -291,8 +291,8 @@ export function Landing({ onSignIn }: { onSignIn: () => void }) {
           <nav className="ml-auto flex items-center gap-1 text-body-sm">
             <a href="#install" className="hidden h-9 items-center rounded-control px-3 text-ink-muted hover:text-ink sm:inline-flex">Install</a>
             <a href="/docs/" className="hidden h-9 items-center rounded-control px-3 text-ink-muted hover:text-ink sm:inline-flex">Docs</a>
-            <a href="/?demo" className="hidden h-9 items-center rounded-control px-3 text-ink-muted hover:text-ink sm:inline-flex">Demo</a>
-            <button type="button" onClick={onSignIn} className="inline-flex h-9 items-center rounded-control border border-line bg-raised px-3 font-medium text-ink shadow-sm shadow-edge hover:bg-sunken">Sign in</button>
+            <a href="/app?demo" className="hidden h-9 items-center rounded-control px-3 text-ink-muted hover:text-ink sm:inline-flex">Demo</a>
+            <a href={signedIn ? '/app' : '/app?signin'} className="inline-flex h-9 items-center rounded-control border border-line bg-raised px-3 font-medium text-ink shadow-sm shadow-edge hover:bg-sunken">{signedIn ? 'Open app' : 'Sign in'}</a>
           </nav>
         </div>
       </header>
@@ -304,7 +304,7 @@ export function Landing({ onSignIn }: { onSignIn: () => void }) {
             DesignHub keeps tokens, components, icons and flows as files in your repo. Claude Code reads them before it writes UI, is stopped when it hardcodes a value, and proposes changes that you approve by looking at them.
           </p>
           <div className="mt-7 flex flex-wrap gap-3">
-            <a href="/?demo" className="inline-flex h-11 items-center rounded-control bg-ink px-5 text-body font-medium text-canvas hover:opacity-90">Open the demo</a>
+            <a href="/app?demo" className="inline-flex h-11 items-center rounded-control bg-ink px-5 text-body font-medium text-canvas hover:opacity-90">Open the demo</a>
             <a href="#install" className="inline-flex h-11 items-center rounded-control border border-line bg-raised px-5 text-body font-medium text-ink shadow-sm shadow-edge hover:bg-sunken">Install the plugin</a>
           </div>
           <div className="mt-12 md:mt-16"><Flow /></div>
@@ -340,9 +340,9 @@ export function Landing({ onSignIn }: { onSignIn: () => void }) {
               <span className="font-mono text-code text-ink-faint max-md:hidden">j k move · a approve · r reject</span>
             </div>
             <div className="mt-8 overflow-hidden rounded-sheet border border-line shadow-lg shadow-edge max-md:hidden">
-              <iframe src="/?demo" title="DesignHub Review, sample data" loading="lazy" className="block h-[42rem] w-full bg-canvas" />
+              <iframe src="/app?demo" title="DesignHub Review, sample data" loading="lazy" className="block h-[42rem] w-full bg-canvas" />
             </div>
-            <a href="/?demo" className="mt-6 inline-flex h-11 items-center rounded-control bg-ink px-5 text-body font-medium text-canvas md:hidden">Open the demo</a>
+            <a href="/app?demo" className="mt-6 inline-flex h-11 items-center rounded-control bg-ink px-5 text-body font-medium text-canvas md:hidden">Open the demo</a>
           </div>
         </section>
 

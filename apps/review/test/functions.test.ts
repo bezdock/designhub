@@ -36,25 +36,25 @@ describe('sign-in', () => {
   it('login stops before GitHub when SESSION_SECRET is missing or too short', async () => {
     for (const SESSION_SECRET of [undefined, 'x'.repeat(30)]) {
       const res = await call(cfLogin, ctx('https://x/api/auth/login', {}, { ...env, SESSION_SECRET }));
-      expect(res.headers.get('Location')).toBe('https://x/?signin#auth_error=session_secret');
+      expect(res.headers.get('Location')).toBe('https://x/app?signin#auth_error=session_secret');
     }
   });
   it('callback explains a short SESSION_SECRET instead of failing with a server error', async () => {
     const spy = vi.spyOn(globalThis, 'fetch');
     const res = await call(cfCallback, ctx('https://x/api/auth/callback?code=c&state=a', { cookie: 'dh_state=a' }, { ...env, SESSION_SECRET: 'x'.repeat(30) }));
     expect(res.status).toBe(302);
-    expect(res.headers.get('Location')).toBe('https://x/?signin#auth_error=session_secret');
+    expect(res.headers.get('Location')).toBe('https://x/app?signin#auth_error=session_secret');
     expect(spy).not.toHaveBeenCalled();
   });
   it('callback reports a token exchange that does not return JSON', async () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(new Response('<html>bad gateway</html>', { status: 502 }));
     const res = await call(cfCallback, ctx('https://x/api/auth/callback?code=c&state=a', { cookie: 'dh_state=a' }));
-    expect(res.headers.get('Location')).toBe('https://x/?signin#auth_error=exchange_failed');
+    expect(res.headers.get('Location')).toBe('https://x/app?signin#auth_error=exchange_failed');
   });
   it('callback rejects a state mismatch without calling GitHub', async () => {
     const spy = vi.spyOn(globalThis, 'fetch');
     const res = await call(cfCallback, ctx('https://x/api/auth/callback?code=c&state=a', { cookie: 'dh_state=b' }));
-    expect(res.headers.get('Location')).toBe('https://x/?signin#auth_error=state');
+    expect(res.headers.get('Location')).toBe('https://x/app?signin#auth_error=state');
     expect(spy).not.toHaveBeenCalled();
   });
   it('callback keeps the token in a sealed HttpOnly cookie, never in the URL', async () => {
@@ -62,7 +62,7 @@ describe('sign-in', () => {
       .mockResolvedValueOnce(Response.json({ access_token: 'ghu_123', refresh_token: 'ghr_1', expires_in: 28800 }))
       .mockResolvedValueOnce(Response.json({ login: 'akhiakl' }));
     const res = await call(cfCallback, ctx('https://x/api/auth/callback?code=c&state=a', { cookie: 'dh_state=a' }));
-    expect(res.headers.get('Location')).toBe('https://x/');
+    expect(res.headers.get('Location')).toBe('https://x/app');
     expect(res.headers.get('Location')).not.toContain('ghu_');
     const sc = cookies(res).find((c) => c.startsWith(SESSION_COOKIE))!;
     expect(sc).toMatch(/HttpOnly; Secure; SameSite=Lax/);
@@ -148,14 +148,14 @@ describe('canonical domain', () => {
     }
   });
   it('serves the canonical domain and preview deploys as is', async () => {
-    expect(await (await run('https://designhub.bezdock.com/?demo')).text()).toBe('ok');
+    expect(await (await run('https://designhub.bezdock.com/app?demo')).text()).toBe('ok');
     expect(await (await run('https://abc123.designhub-7j9.pages.dev/')).text()).toBe('ok');
   });
   it('lets search engines index only the landing on the canonical domain', async () => {
     const robots = async (url: string, next?: () => Response) => (await run(url, next)).headers.get('X-Robots-Tag');
     expect(await robots('https://designhub.bezdock.com/')).toBeNull();
     expect(await robots('https://designhub.bezdock.com/?utm_source=x')).toBeNull();
-    for (const url of ['https://designhub.bezdock.com/?demo', 'https://designhub.bezdock.com/?signin', 'https://designhub.bezdock.com/setup', 'https://abc123.designhub-7j9.pages.dev/']) {
+    for (const url of ['https://designhub.bezdock.com/app?demo', 'https://designhub.bezdock.com/app?signin', 'https://designhub.bezdock.com/setup', 'https://abc123.designhub-7j9.pages.dev/']) {
       expect(await robots(url)).toBe('noindex');
     }
     expect(await robots('https://designhub.bezdock.com/og.png?demo', () => new Response('png', { headers: { 'Content-Type': 'image/png' } }))).toBeNull();

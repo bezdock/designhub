@@ -3,7 +3,7 @@
 import { type Attestations, CHECK_NAME, checkOutput, evaluateSystems, fromSystem, parseAttestations } from '@designhub/format/core';
 import { API, GitHubSource } from '../src/lib/github';
 import type { RepoRef } from '../src/lib/source';
-import { siteUrl, type SiteEnv } from './site';
+import { appPath, siteUrl, type SiteEnv } from './site';
 import { type AppEnv, appConfigured, installationToken } from './app';
 
 type Fetch = typeof fetch;
@@ -55,7 +55,7 @@ export async function postReviewCheck(env: AppEnv & SiteEnv, repo: RepoRef, numb
     method: 'POST',
     body: JSON.stringify({
       name: CHECK_NAME, head_sha: sha, status: 'completed', conclusion: result.conclusion,
-      details_url: `${siteUrl(env)}/?repo=${encodeURIComponent(`${repo.owner}/${repo.repo}`)}&pr=${number}`,
+      details_url: `${siteUrl(env)}${appPath(env)}?repo=${encodeURIComponent(`${repo.owner}/${repo.repo}`)}&pr=${number}`,
       output: checkOutput(result, opts.reviewer),
     }),
   });

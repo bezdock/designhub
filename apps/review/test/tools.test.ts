@@ -19,7 +19,7 @@ describe('handing a token file from the tools to the demo', () => {
   it('round-trips through the URL fragment, Unicode included', () => {
     const json = { ...pairFile, $description: 'Tokens für die Prüfung ✓' };
     const link = importLink(json)!;
-    expect(link.startsWith('/?demo#import=')).toBe(true);
+    expect(link.startsWith('/app?demo#import=')).toBe(true);
     expect(link.split('#import=')[1]).toMatch(/^[A-Za-z0-9_-]+$/);
     expect(readImport(link.slice(link.indexOf('#')))).toEqual(json);
   });

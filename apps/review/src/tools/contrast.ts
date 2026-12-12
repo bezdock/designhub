@@ -66,7 +66,7 @@ function render() {
     $extensions: { designhub: { status: 'in_review', by: 'agent', pairs: [['color.text', 'color.surface']] } },
     color: { $type: 'color', text: { $value: text }, surface: { $value: surface } },
   });
-  $<HTMLAnchorElement>('#to-demo').href = link ?? '/?demo';
+  $<HTMLAnchorElement>('#to-demo').href = link ?? '/app?demo';
 
   const url = new URL(location.href);
   url.searchParams.set('text', fg.value.trim());

@@ -26,8 +26,15 @@ const siteHost = (env?: SiteEnv) => {
 /** True when this install is only the review app, as a self-hosted one usually is. */
 export const appOnly = (env?: SiteEnv) => env?.DESIGNHUB_MODE?.trim().toLowerCase() === 'app';
 
+/** Where the review app lives: /app on the public website, where / is the landing page; / on an app-only install. */
+export const appPath = (env?: SiteEnv) => (appOnly(env) ? '/' : '/app');
+
+/** App links from before the app moved to /app: /?demo, /?signin, /?repo=… */
+const OLD_APP_LINK = /[?&](?:demo|signin|repo)(?:[=&]|$)/;
+
 /** Pages of the public website that a self-hosted, app-only install doesn't serve. */
 const SITE_ONLY = /^\/(?:privacy|terms|security)(?:\.html)?$|^\/tools(?:\/.*)?$|^\/(?:sitemap\.xml|llms\.txt)$/;
+const moved = (location: string) => new Response(null, { status: 302, headers: { Location: location, 'Cache-Control': 'no-store' } });
 const notFound = () => new Response('Not found', { status: 404, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'X-Robots-Tag': 'noindex' } });
 
 /** Public pages search engines may index, on the canonical domain only. */
@@ -48,13 +55,17 @@ export async function site(request: Request, env: SiteEnv | undefined, next: () 
     return Response.redirect(url.toString(), 301);
   }
   const app = appOnly(env);
+  // One address for the app per install: /app on the website, / on an app-only install. The browser keeps any #fragment.
+  if (!app && url.pathname === '/' && OLD_APP_LINK.test(url.search)) return moved(`/app${url.search}`);
+  if (app && (url.pathname === '/app' || url.pathname === '/app/')) return moved(`/${url.search}`);
   if (app && !url.pathname.startsWith('/api/')) {
     if (SITE_ONLY.test(url.pathname)) return notFound();
     if (url.pathname === '/robots.txt') return new Response('User-agent: *\nDisallow: /\n', { headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
-    // The signed-out landing becomes the sign-in screen. Signed-in people (the dh_in cookie) and ?demo, ?repo and the like keep the plain URL.
-    if (url.pathname === '/' && !url.search && !/(?:^|;\s*)dh_in=1/.test(request.headers.get('Cookie') ?? '')) {
-      return new Response(null, { status: 302, headers: { Location: '/?signin', 'Cache-Control': 'no-store' } });
-    }
+  }
+  // A signed-out visit to the app's own address goes to the sign-in screen. Signed-in people (the dh_in cookie) and ?demo, ?repo and the like keep the plain URL.
+  const home = appPath(env);
+  if ((url.pathname === home || url.pathname === `${home}/`) && !url.search && !/(?:^|;\s*)dh_in=1/.test(request.headers.get('Cookie') ?? '')) {
+    return moved(`${home}?signin`);
   }
   // API calls: kill switches first, then one structured log line per request.
   if (url.pathname.startsWith('/api/')) {
@@ -64,7 +75,16 @@ export async function site(request: Request, env: SiteEnv | undefined, next: () 
   if (!res.headers.get('Content-Type')?.includes('text/html')) return res;
   const page = await withBanner(res, (await readFlags(env)).banner);
   if (!app && indexable(url, siteHost(env))) return page;
-  const out = new Response(page.body, page);
+  // On an app-only install, / is the app, so tell the page not to show the landing to a signed-in visitor.
+  const out = app ? await markAppRoot(page) : new Response(page.body, page);
   out.headers.set('X-Robots-Tag', 'noindex');
   return out;
+}
+
+/** Adds data-dh-app-root to <html>, which src/lib/route.ts and public/route-guard.js read. */
+async function markAppRoot(res: Response): Promise<Response> {
+  const html = (await res.text()).replace(/<html\b/i, '<html data-dh-app-root');
+  const headers = new Headers(res.headers);
+  headers.delete('Content-Length');
+  return new Response(html, { status: res.status, statusText: res.statusText, headers });
 }
