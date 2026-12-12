@@ -101,7 +101,9 @@ export async function currentSession(req: Request, env: SessionEnv): Promise<{ s
   if (!s) return { cookies: clearCookies() };
   if (s.e && s.e - 60_000 < Date.now()) {
     const next = await refresh(env, s);
-    return next ? { session: next, cookies: await sessionCookies(env, next) } : { cookies: clearCookies() };
+    // GitHub refresh tokens work once. Parallel requests near expiry all try, and only the first wins, so a failed refresh
+    // keeps the cookie: the winner's response has already replaced it, and clearing it here would sign the person out.
+    return next ? { session: next, cookies: await sessionCookies(env, next) } : {};
   }
   return { session: s };
 }

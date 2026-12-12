@@ -7,7 +7,7 @@ import { onRequestPost as cfConvert } from '../functions/api/setup/convert';
 import { onRequestGet as cfSession } from '../functions/api/session';
 import { onRequest as cfProxy } from '../functions/api/github/[[path]]';
 import { onRequest as middleware } from '../functions/_middleware';
-import { appJwt, pkcs1To8 } from '../server/app';
+import { appJwt, pkcs1To8, resetInstallUrlCache } from '../server/app';
 import { SESSION_COOKIE, seal, unseal } from '../server/session';
 
 const env = { GITHUB_CLIENT_ID: 'Iv1.abc', GITHUB_CLIENT_SECRET: 's3cret', SESSION_SECRET: 'x'.repeat(40) };
@@ -81,8 +81,27 @@ describe('sign-in', () => {
     const v = await seal(env, { t: 'old', r: 'ghr_1', e: Date.now() - 1000, l: 'akhiakl' });
     vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(Response.json({ access_token: 'new', refresh_token: 'ghr_2', expires_in: 28800 }));
     const res = await call(cfSession, ctx('https://x/api/session', { cookie: `${SESSION_COOKIE}=${v}` }));
-    expect(await res.json()).toEqual({ login: 'akhiakl' });
+    expect(await res.json()).toEqual({ login: 'akhiakl', installUrl: null });
     expect(await unseal(env, sessionFrom(res))).toMatchObject({ t: 'new', r: 'ghr_2' });
+  });
+  it('a failed refresh keeps the cookie, since a parallel request may already have replaced it', async () => {
+    const v = await seal(env, { t: 'old', r: 'ghr_used', e: Date.now() - 1000, l: 'akhiakl' });
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(Response.json({ error: 'bad_refresh_token' }));
+    const res = await call(cfSession, ctx('https://x/api/session', { cookie: `${SESSION_COOKIE}=${v}` }));
+    expect(res.status).toBe(401);
+    expect(cookies(res)).toEqual([]);
+  });
+  it('session links to the app install page when the app key is set', async () => {
+    const { privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
+    const appEnv = { ...env, GITHUB_APP_ID: '1', GITHUB_APP_PRIVATE_KEY: privateKey.export({ type: 'pkcs8', format: 'pem' }).toString() };
+    resetInstallUrlCache();
+    const spy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ html_url: 'https://github.com/apps/designhub-review' }));
+    const v = await seal(env, { t: 'ghu_1', l: 'me' });
+    const res = await call(cfSession, ctx('https://x/api/session', { cookie: `${SESSION_COOKIE}=${v}` }, appEnv));
+    expect(await res.json()).toEqual({ login: 'me', installUrl: 'https://github.com/apps/designhub-review/installations/new' });
+    await call(cfSession, ctx('https://x/api/session', { cookie: `${SESSION_COOKIE}=${v}` }, appEnv));
+    expect(spy).toHaveBeenCalledTimes(1);
+    resetInstallUrlCache();
   });
   it('logout needs a same-origin request', async () => {
     expect((await call(cfLogout, ctx('https://x/api/auth/logout', { method: 'POST' }))).status).toBe(403);
@@ -115,6 +134,7 @@ describe('github proxy', () => {
     expect((await proxy('repos/o/r/pulls', { method: 'POST', cookie: `${SESSION_COOKIE}=${v}` })).status).toBe(405);
     expect((await proxy('repos/o/r/contents/.env', { cookie: `${SESSION_COOKIE}=${v}` })).status).toBe(403);
     expect((await proxy('user/emails', { cookie: `${SESSION_COOKIE}=${v}` })).status).toBe(403);
+    expect((await proxy('repos/o/r/git/ref/heads/../../../../user/emails', { cookie: `${SESSION_COOKIE}=${v}` })).status).toBe(403);
     expect((await proxy('user')).status).toBe(401);
     expect(spy).not.toHaveBeenCalled();
   });

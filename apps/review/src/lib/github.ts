@@ -32,7 +32,20 @@ export class GitHubSource implements Source {
   }
 
   async req<T>(path: string, init: RequestInit = {}): Promise<T> {
-    const res = await this.fetchImpl(path.startsWith('http') ? path : `${this.base}${path}`, {
+    let res = await this.send(path, init);
+    // Through the proxy, a 401 can be a lost race to refresh an expired token: a parallel request already saved the new
+    // session cookie. One retry picks it up.
+    if (res.status === 401 && !this.token && (init.method ?? 'GET') === 'GET') res = await this.send(path, init);
+    if (!res.ok) {
+      let msg = res.statusText;
+      try { msg = ((await res.json()) as { message?: string }).message ?? msg; } catch { /* keep statusText */ }
+      throw new GitHubError(res.status, `${init.method ?? 'GET'} ${path}: ${res.status} ${msg}`);
+    }
+    return (res.status === 204 ? undefined : await res.json()) as T;
+  }
+
+  private send(path: string, init: RequestInit): Promise<Response> {
+    return this.fetchImpl(path.startsWith('http') ? path : `${this.base}${path}`, {
       ...init,
       headers: {
         Accept: 'application/vnd.github+json',
@@ -42,12 +55,6 @@ export class GitHubSource implements Source {
         ...init.headers,
       },
     });
-    if (!res.ok) {
-      let msg = res.statusText;
-      try { msg = ((await res.json()) as { message?: string }).message ?? msg; } catch { /* keep statusText */ }
-      throw new GitHubError(res.status, `${init.method ?? 'GET'} ${path}: ${res.status} ${msg}`);
-    }
-    return (res.status === 204 ? undefined : await res.json()) as T;
   }
 
   async user() {

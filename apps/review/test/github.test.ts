@@ -22,6 +22,16 @@ const repo = { owner: 'o', repo: 'r', defaultBranch: 'main' };
 const b64 = (s: string) => Buffer.from(s).toString('base64');
 
 describe('GitHubSource', () => {
+  it('retries a proxied read once after a 401, which a parallel token refresh can cause', async () => {
+    let calls = 0;
+    const f = (async () => (++calls === 1 ? new Response('{}', { status: 401 }) : Response.json({ login: 'me' }))) as typeof fetch;
+    expect(await new GitHubSource({ fetch: f }).user()).toEqual({ login: 'me' });
+    expect(calls).toBe(2);
+    calls = 0;
+    const always = (async () => { calls++; return new Response('{"message":"signed out"}', { status: 401 }); }) as typeof fetch;
+    await expect(new GitHubSource({ fetch: always }).user()).rejects.toThrow('401');
+    expect(calls).toBe(2);
+  });
   it('reads only design/ blobs, decodes UTF-8 and caches by sha', async () => {
     const { f, calls } = mock({
       'GET /repos/o/r/git/ref/heads/main': { object: { sha: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' } },

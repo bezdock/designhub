@@ -7,7 +7,8 @@ import { clientError } from '../server/client-error';
 import { health, type HealthEnv } from '../server/health';
 import { proxy } from '../server/proxy';
 import { recheck, type ReviewEnv, submit } from '../server/review';
-import { currentSession, json } from '../server/session';
+import { me } from '../server/me';
+import { json } from '../server/session';
 import { site, type SiteEnv } from '../server/site';
 import { ingest, type WebhookEnv } from '../server/webhook';
 import { staticSite } from './static';
@@ -43,10 +44,7 @@ export function envFrom(source: Record<string, string | undefined>, dist: string
 type Route = (request: Request, env: NodeEnv) => Promise<Response> | Response;
 export const ROUTES: Record<string, Partial<Record<string, Route>>> = {
   '/api/health': { GET: (_, env) => health(env) },
-  '/api/session': { GET: async (request, env) => {
-    const { session, cookies = [] } = await currentSession(request, env);
-    return session ? json({ login: session.l }, 200, cookies) : json({ error: 'signed out' }, 401, cookies);
-  } },
+  '/api/session': { GET: (request, env) => me(request, env) },
   '/api/client-error': { POST: (request) => clientError(request) },
   '/api/auth/login': { GET: (request, env) => login(request, env) },
   '/api/auth/callback': { GET: (request, env) => callback(request, env) },

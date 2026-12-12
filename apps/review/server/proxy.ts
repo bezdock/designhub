@@ -9,7 +9,7 @@ const ALLOWED = [
   /^user\/installations$/,
   /^user\/installations\/\d+\/repositories$/,
   /^user\/repos$/,
-  /^repos\/[\w.-]+\/[\w.-]+\/(contents\/design\/manifest\.json|contents\/designhub\.json|pulls|pulls\/\d+\/files|git\/trees\/[^/]+|git\/blobs\/[0-9a-f]{40}|git\/ref\/heads\/.+|commits\/[0-9a-f]{40}\/check-runs)$/,
+  /^repos\/[\w.-]+\/[\w.-]+\/(contents\/design\/manifest\.json|contents\/designhub\.json|pulls|pulls\/\d+\/files|git\/trees\/[^/]+|git\/blobs\/[0-9a-f]{40}|git\/ref\/heads\/[\w.\/-]+|commits\/[0-9a-f]{40}\/check-runs)$/,
 ];
 const PASS = ['content-type', 'etag', 'last-modified', 'link', 'x-ratelimit-limit', 'x-ratelimit-remaining', 'x-ratelimit-reset'];
 
@@ -29,7 +29,7 @@ export function meterRateLimit(res: Response, path: string, out?: (line: string)
 
 export async function proxy(request: Request, env: SessionEnv, path: string): Promise<Response> {
   if (request.method !== 'GET') return json({ error: 'read only' }, 405);
-  if (!ALLOWED.some((r) => r.test(path))) return json({ error: 'not allowed' }, 403);
+  if (path.split('/').some((s) => s === '..' || s === '.') || !ALLOWED.some((r) => r.test(path))) return json({ error: 'not allowed' }, 403);
   const { session, cookies = [] } = await currentSession(request, env);
   if (!session) return json({ error: 'signed out' }, 401, cookies);
   const url = new URL(request.url);

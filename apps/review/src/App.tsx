@@ -55,8 +55,9 @@ export function App() {
   });
   useEffect(() => {
     if (source !== undefined) return;
-    getSession().then((s) => setSource(s ? new GitHubSource({ login: s.login }) : null), () => setSource(null));
+    getSession().then((s) => { setInstallUrl(s?.installUrl ?? undefined); setSource(s ? new GitHubSource({ login: s.login }) : null); }, () => setSource(null));
   }, [source]);
+  const [installUrl, setInstallUrl] = useState<string>();
   const [queue, setQueue] = useState<Queue>({});
   const [login, setLogin] = useState<string>();
   const [entries, setEntries] = useState<Entry[]>([]);
@@ -233,7 +234,8 @@ export function App() {
 
   if (source === undefined) return <LoadingInbox />;
   if (!source) {
-    if (!signingIn && !authError) { void signOut().then(() => location.assign('/')); return null; }
+    // an expired session: back to the sign-in screen at this same address (/app on the website, / on an app-only install)
+    if (!signingIn && !authError) { void signOut().then(() => location.assign('?signin')); return null; }
     return <SignIn {...(authError ? { error: authError } : {})} />;
   }
 
@@ -289,7 +291,16 @@ export function App() {
               <h1 className="text-display text-ink">To review</h1>
               <span className="pb-1 font-mono text-code text-ink-muted">{flat.length} {flat.length === 1 ? 'item' : 'items'}</span>
             </div>
-            {!inbox.length && (
+            {!entries.length && source.mode === 'github' && (
+              <div className="px-4 py-12 text-center">
+                <p className="text-body font-medium text-ink">No repos with a design/ folder yet</p>
+                <p className="mt-1 text-body-sm text-ink-muted">
+                  {installUrl ? <><a className="underline hover:text-ink" href={installUrl}>Install the DesignHub GitHub App</a> on the repos that have one, then reload. </> : 'Install this DesignHub GitHub App on the repos that have one, then reload. '}
+                  No design system yet? <a className="underline hover:text-ink" href="/docs/getting-started">Let Claude propose one</a>.
+                </p>
+              </div>
+            )}
+            {!inbox.length && !!entries.length && (
               <div className="px-4 py-12 text-center">
                 <span className="mx-auto inline-flex size-12 items-center justify-center rounded-full border border-line bg-raised text-status-approved shadow-md shadow-edge"><Icon name="check" /></span>
                 <p className="mt-3 text-body font-medium text-ink">All caught up</p>
