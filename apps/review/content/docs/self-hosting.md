@@ -1,21 +1,22 @@
 ---
 title: Self-hosting
-description: Run your own DesignHub review app on Cloudflare Pages or with Docker on any host, with its own GitHub App, secrets, kill switches and health check.
+description: Run your own DesignHub review app on Cloudflare Pages, Vercel, or with Docker on any host, with its own GitHub App, secrets, kill switches and health check.
 ---
 
 The hosted review app at designhub.bezdock.com works for any repository. Run your own if your code can't pass through a third party, or if you want the app under your own domain. It's the same code, Apache-2.0.
 
-There are two ways to run it. Both serve the same pages and API and use the same GitHub App and secrets.
+There are three ways to run it. All serve the same pages and API and use the same GitHub App and secrets.
 
-| | Cloudflare Pages | Docker, or Node on any host |
-| --- | --- | --- |
-| Good for | A free, global deploy that updates on every push | Your own servers, a private network, or another cloud |
-| Kill switches | Keys in a Workers KV namespace, live within a minute | Environment variables, applied on restart |
-| Needs | A Cloudflare account | Docker, or Node 22 or later, and HTTPS in front |
+| | Cloudflare Pages | Vercel | Docker, or Node on any host |
+| --- | --- | --- | --- |
+| Good for | A free, global deploy that updates on every push | A deploy that updates on every push, if your team already uses Vercel | Your own servers, a private network, or another cloud |
+| Kill switches | Keys in a Workers KV namespace, live within a minute | Environment variables, applied on redeploy | Environment variables, applied on restart |
+| Webhook retries | With a queue, see below | None | None |
+| Needs | A Cloudflare account | A Vercel account | Docker, or Node 22 or later, and HTTPS in front |
 
-You need permission to create a GitHub App for your account or organization. Docker needs no copy of the code: the setup command below uses the published image. Cloudflare Pages builds from a fork of [bezdock/designhub](https://github.com/bezdock/designhub).
+You need permission to create a GitHub App for your account or organization. Docker needs no copy of the code: the setup command below uses the published image. Cloudflare Pages and Vercel build from a fork of [bezdock/designhub](https://github.com/bezdock/designhub).
 
-A self-hosted install serves only the review app. With `DESIGNHUB_MODE=app`, which the Docker image sets for you, the home page opens the sign-in screen, and the landing page, legal pages, free tools and sitemap aren't served. Nothing on it is indexed by search engines. Docs stay available at `/docs`.
+A self-hosted install serves only the review app. With `DESIGNHUB_MODE=app`, which the Docker image and the Vercel deploy set for you, the home page opens the sign-in screen, and the landing page, legal pages, free tools and sitemap aren't served. Nothing on it is indexed by search engines. Docs stay available at `/docs`.
 
 ## Quick start with Docker
 
@@ -48,6 +49,25 @@ Edit `apps/review/wrangler.jsonc` to point at your own KV namespace (binding `FL
 Add the secrets under Settings, Variables and Secrets, choosing **Production** and the **Secret** type. Save each one as a Secret, not plain text, since `wrangler.jsonc` manages the plain variables.
 
 For an app-only install, add `"DESIGNHUB_MODE": "app"` and `"DESIGNHUB_URL"` with your address to a `"vars"` block in `wrangler.jsonc`.
+
+## Deploy on Vercel
+
+Fork [bezdock/designhub](https://github.com/bezdock/designhub), then in Vercel add a new project and import your fork.
+
+| Setting | Value |
+| --- | --- |
+| Root directory | The repository root (leave it empty) |
+| Framework preset | Other |
+| Build and install commands | Leave them empty: `vercel.json` sets them |
+| Node.js version | 22.x |
+
+The build turns the site into one Vercel Function that serves every page and API route, the same way the Docker image does, and puts the hashed files under `/assets/` on Vercel's CDN. Every push to `main` deploys to production and every other branch gets a preview.
+
+1. Add `DESIGNHUB_URL` with your address, such as `https://review.example.com`, under Settings, Environment Variables, for Production. Deploy.
+2. Open `/setup` on that address to create the GitHub App, as described below.
+3. Add the values it shows as environment variables for Production, marking each secret as **Sensitive**, then redeploy. Vercel reads environment variables only when a deployment starts, so redeploy after every change, kill switches included.
+
+The deploy serves only the review app. Set `DESIGNHUB_MODE=site` to serve the landing page and free tools as well. Vercel's Hobby plan is for personal, non-commercial use, so a company running DesignHub for its own work needs a paid plan.
 
 ## Run with Docker yourself
 
@@ -95,7 +115,7 @@ The server reads only these variables and the secrets below; nothing else in its
    | Checks | Read and write | Posting the **DesignHub review** check |
    | Metadata | Read | Required by GitHub |
 
-2. GitHub sends you back to the setup page with the app's values. Add them as secrets on Cloudflare, or to `.env` for Docker:
+2. GitHub sends you back to the setup page with the app's values. Add them as secrets on Cloudflare, as Sensitive environment variables on Vercel, or to `.env` for Docker:
 
    | Name | Value |
    | --- | --- |
@@ -144,7 +164,7 @@ Without a queue, a failed event is logged and not retried. With one, a failed ev
 | --- | --- |
 | Health | `GET /api/health` returns the deployed version and commit, whether KV and D1 respond and whether the webhook queue is bound, with status 503 if one fails. Point an uptime monitor at it. The Docker image also uses it as its health check. |
 | Logs | Every `/api/` request writes one JSON line with `requestId`, `route`, `httpStatus`, `durationMs` and `errorCode`. Browser crashes arrive with `errorCode: "client_error"`. Cookies, tokens, query strings and bodies are never logged. |
-| Kill switches | On Cloudflare, keys in the `FLAGS` KV namespace, picked up within a minute. With Docker, environment variables of the same names, applied on restart. Delete a key or variable to turn it off. |
+| Kill switches | On Cloudflare, keys in the `FLAGS` KV namespace, picked up within a minute. With Docker or Vercel, environment variables of the same names, applied on restart or redeploy. Delete a key or variable to turn it off. |
 
 | Key | Effect |
 | --- | --- |

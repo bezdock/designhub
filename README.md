@@ -93,6 +93,10 @@ root directory `apps/review`, framework None, build command `cd ../.. && pnpm in
 2. Add the values it shows to the Pages project (Settings, Variables and Secrets): `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `GITHUB_APP_ID`, `GITHUB_APP_PRIVATE_KEY`, plus `SESSION_SECRET` (any random 32+ characters). Redeploy. `/setup` closes once `GITHUB_CLIENT_ID` is set.
 3. Install the app on the repos that have `design/`, and sign in. `/?demo` works without any setup and never writes to GitHub.
 
+### Deploy on Vercel instead
+
+Import the repository as a Vercel project with the root directory left empty and framework Other. `vercel.json` runs `pnpm build:vercel`, which builds the site and writes Vercel's Build Output: one Node function (`apps/review/vercel/`) serving every page and API route through the same handler as the Docker image, with `/assets/` on the CDN. Add `DESIGNHUB_URL`, create the app at `/setup`, add its values as Sensitive environment variables and redeploy. See [self-hosting](https://designhub.bezdock.com/docs/self-hosting#deploy-on-vercel).
+
 ### Environments and operations
 
 `apps/review/wrangler.jsonc` holds the bindings. Production (`main`) uses the `designhub-flags` KV namespace and the `designhub` D1 database; every other branch is the Pages `preview` environment, with `designhub-flags-staging` and `designhub-staging`. Secrets are set per environment in the dashboard.

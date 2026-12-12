@@ -38,16 +38,21 @@ export async function send(res: ServerResponse, response: Response, head: boolea
   res.end(head || !response.body ? undefined : Buffer.from(await response.arrayBuffer()));
 }
 
-export function listen(handler: Handler, opts: { port: number; host?: string; url?: string }) {
-  const server = createServer(async (req, res) => {
+/** A Node request listener for a web handler: used by the plain server and by the Vercel Function. */
+export function nodeListener(handler: Handler, url?: string) {
+  return async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
     try {
-      await send(res, await handler(toRequest(req, originOf(req, opts.url))), req.method === 'HEAD');
+      await send(res, await handler(toRequest(req, originOf(req, url))), req.method === 'HEAD');
     } catch (e) {
       console.error(JSON.stringify({ level: 'error', msg: 'unhandled', detail: e instanceof Error ? e.message : String(e) }));
       if (!res.headersSent) res.writeHead(500, { 'content-type': 'application/json' });
       res.end(JSON.stringify({ error: 'Something went wrong on our side.' }));
     }
-  });
+  };
+}
+
+export function listen(handler: Handler, opts: { port: number; host?: string; url?: string }) {
+  const server = createServer(nodeListener(handler, opts.url));
   return new Promise<typeof server>((ok) => server.listen(opts.port, opts.host ?? '0.0.0.0', () => ok(server)));
 }
 
