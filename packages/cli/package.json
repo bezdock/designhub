@@ -1,6 +1,6 @@
 {
   "name": "@bezdock/designhub",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "DesignHub CLI: set up a repo so coding agents follow its design system, validate design/, run the MCP server, or self-host the review app",
   "type": "module",
   "bin": {
