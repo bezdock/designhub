@@ -37,6 +37,29 @@ const SITE_ONLY = /^\/(?:privacy|terms|security)(?:\.html)?$|^\/tools(?:\/.*)?$|
 const moved = (location: string) => new Response(null, { status: 302, headers: { Location: location, 'Cache-Control': 'no-store' } });
 const notFound = () => new Response('Not found', { status: 404, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'X-Robots-Tag': 'noindex' } });
 
+/** Paths the review app's single page answers. Any other path that falls back to that page is a 404. */
+const appRoutes = (app: boolean) => new Set(app ? ['/', '/setup'] : ['/', '/app', '/app/', '/setup']);
+/** The page for an unknown path. Plain HTML styled with the site's own tokens, no scripts, so it passes the CSP. */
+const notFoundPage = (app: boolean) => new Response(`<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Page not found · DesignHub</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/tokens.css" />
+    <link rel="stylesheet" href="/docs.css" />
+  </head>
+  <body>
+    <main class="not-found">
+      <h1>Page not found</h1>
+      <p>There is nothing at this address. It may have moved, or the link has a typo.</p>
+      <p>${app ? '<a href="/">Open the review app</a>' : '<a href="/">Home</a> · <a href="/docs/">Docs</a> · <a href="/app?demo">Live demo</a>'}</p>
+    </main>
+  </body>
+</html>
+`, { status: 404, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' } });
+
 /** Public pages search engines may index, on the canonical domain only. */
 export const INDEXABLE_PATHS = new Set(['/', '/privacy', '/terms', '/security', '/tools/contrast', '/tools/tokens']);
 
@@ -73,6 +96,8 @@ export async function site(request: Request, env: SiteEnv | undefined, next: () 
   }
   const res = await next();
   if (!res.headers.get('Content-Type')?.includes('text/html')) return res;
+  // Static hosts fall back to the app's page for any path. Only the app's own routes should get it.
+  if (res.ok && !appRoutes(app).has(url.pathname) && (await res.clone().text()).includes('/route-guard.js')) return notFoundPage(app);
   const page = await withBanner(res, (await readFlags(env)).banner);
   if (!app && indexable(url, siteHost(env))) return page;
   // On an app-only install, / is the app, so tell the page not to show the landing to a signed-in visitor.

@@ -10,6 +10,7 @@ Subscribe with the [Atom feed](/changelog.xml). Releases of the plugin and CLI a
 - New CLI on npm, `@bezdock/designhub`. `npx @bezdock/designhub init` sets up a repo in one step: the Claude Code plugin through the project's settings, or Cursor, Codex CLI and Gemini CLI with `--agent`, plus the CI check. It also runs `check`, `build`, `migrate` and the MCP server. See [CLI](/docs/cli).
 - The self-hosting setup moved from `create-designhub` to `designhub host`.
 - New guide: [Convert Tokens Studio and Style Dictionary tokens to DTCG](/docs/migrate-to-dtcg).
+- Fixes: the first `designhub build` in a repo now passes `designhub check` right away, every command answers `--help`, the MCP server reports its real version, a hook warning no longer skips Claude Code's own permission prompt for the edit, and unknown pages return a 404.
 
 ## 2026-12-12
 

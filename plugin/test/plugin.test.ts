@@ -77,7 +77,8 @@ describe('hooks (bundled)', () => {
     expect(hard.permissionDecision).toBe('deny');
     expect(hard.permissionDecisionReason).toContain('hardcoded-color: #0b121a -> var(--color-text-default)');
     const warn = hook('pre-edit', { tool_input: { file_path: 'src/x.css', new_string: '.a { transition-duration: var(--motion-duration-fast); }' } }, root).hookSpecificOutput;
-    expect(warn).toMatchObject({ permissionDecision: 'allow' });
+    // Warnings add context but never decide: 'allow' would skip the user's own permission prompt for the edit.
+    expect(warn.permissionDecision).toBeUndefined();
     expect(warn.additionalContext).toContain('motion.duration.fast is in review');
     expect(hook('pre-edit', { tool_input: { file_path: 'src/x.css', new_string: '.a { color: var(--color-text-default); }' } }, root)).toBeUndefined();
     expect(hook('pre-edit', { tool_input: { file_path: 'README.md', content: '#fff' } }, root)).toBeUndefined();

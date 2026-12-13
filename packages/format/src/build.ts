@@ -11,17 +11,22 @@ import type { Violation } from './violation.js';
 
 /** Regenerate design/manifest.json and design/generated/*. Returns what changed. */
 export function buildDesign(root: string): { manifest: Manifest; changed: string[] } {
-  const design = loadDesign(root);
-  const { manifest, files } = buildOutputs(design);
-  const changed: string[] = [];
-  for (const [p, content] of Object.entries(files)) {
-    const abs = join(root, p);
-    if (existsSync(abs) && readFileSync(abs, 'utf8') === content) continue;
-    mkdirSync(dirname(abs), { recursive: true });
-    writeFileSync(abs, content);
-    changed.push(p);
+  const changed = new Set<string>();
+  // Generated files read the manifest (DESIGN.md takes its name), so a pass that rewrites manifest.json
+  // runs once more on the new manifest. Otherwise the first build leaves DESIGN.md out of date.
+  for (let pass = 0; ; pass++) {
+    const { manifest, files } = buildOutputs(loadDesign(root));
+    let manifestChanged = false;
+    for (const [p, content] of Object.entries(files)) {
+      const abs = join(root, p);
+      if (existsSync(abs) && readFileSync(abs, 'utf8') === content) continue;
+      mkdirSync(dirname(abs), { recursive: true });
+      writeFileSync(abs, content);
+      changed.add(p);
+      if (p === 'design/manifest.json') manifestChanged = true;
+    }
+    if (!manifestChanged || pass === 1) return { manifest, changed: [...changed] };
   }
-  return { manifest, changed };
 }
 
 export function generatedDrift(design: Design): Violation[] {
@@ -29,7 +34,7 @@ export function generatedDrift(design: Design): Violation[] {
   for (const [p, content] of Object.entries(generateAll(design))) {
     const abs = join(design.root, p);
     const cur = existsSync(abs) ? readFileSync(abs, 'utf8') : undefined;
-    if (cur !== content) out.push({ path: p, rule: 'generated-drift', severity: 'error', msg: cur === undefined ? 'missing' : 'out of date', fix: 'run designhub-format build' });
+    if (cur !== content) out.push({ path: p, rule: 'generated-drift', severity: 'error', msg: cur === undefined ? 'missing' : 'out of date', fix: 'run designhub build' });
   }
   return out;
 }

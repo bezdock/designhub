@@ -176,7 +176,7 @@ export function validateDesign(design: Design, opts: ValidateOptions = {}): Viol
 
   /* manifest */
   if (!design.manifestRaw) {
-    push({ path: 'design/manifest.json', rule: 'manifest', severity: 'error', msg: 'missing', fix: 'run designhub-format build' });
+    push({ path: 'design/manifest.json', rule: 'manifest', severity: 'error', msg: 'missing', fix: 'run designhub build' });
   } else {
     const r = Manifest.safeParse(design.manifestRaw);
     if (!r.success) push({ path: 'design/manifest.json', rule: 'manifest', severity: 'error', msg: r.error.issues[0]?.message ?? 'invalid' });
@@ -185,14 +185,14 @@ export function validateDesign(design: Design, opts: ValidateOptions = {}): Viol
       push({
         path: 'design/manifest.json', rule: 'generator-version', severity: 'error',
         msg: `written by DesignHub generator ${gen === undefined ? '0 (before versioning)' : `v${String(gen)}`}, this DesignHub is v${GENERATOR_VERSION}`,
-        fix: 'use the same DesignHub release for the plugin, check action and review app, then rebuild (designhub-format build)',
+        fix: 'use the same DesignHub release for the plugin, check action and review app, then rebuild (designhub build)',
       });
     }
     const bytes = utf8Bytes(JSON.stringify(design.manifestRaw));
     if (bytes > MANIFEST_MAX_BYTES) push({ path: 'design/manifest.json', rule: 'manifest-size', severity: 'error', msg: `${bytes} B > ${MANIFEST_MAX_BYTES} B` });
     if (opts.drift !== false) {
       if (r.success && manifestJson(buildManifest(design)) !== manifestJson(r.data)) {
-        push({ path: 'design/manifest.json', rule: 'manifest-drift', severity: 'error', msg: 'out of date', fix: 'run designhub-format build' });
+        push({ path: 'design/manifest.json', rule: 'manifest-drift', severity: 'error', msg: 'out of date', fix: 'run designhub build' });
       }
     }
   }
