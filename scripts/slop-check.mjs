@@ -28,7 +28,7 @@ for (const file of files) {
   text.split('\n').forEach((line, i) => {
     if (/slop-ok( -->)?\s*$/.test(line)) return;
     const at = `${file}:${i + 1}`;
-    if (line.includes('—')) problems.push(`${at}  em dash: use a comma, colon, period or parentheses`);
+    if (line.includes('\u2014')) problems.push(`${at}  em dash: use a comma, colon, period or parentheses`);
     if (!PROSE.test(file)) return;
     const m = PHRASE.exec(line);
     if (m) problems.push(`${at}  "${m[0]}": say the concrete thing instead`);
