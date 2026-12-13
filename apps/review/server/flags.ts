@@ -13,7 +13,7 @@ export interface FlagsEnv { FLAGS?: KVNamespace }
 
 export interface Flags { readOnly: boolean; banner: string | null; noNewSignins: boolean; noWebhooks: boolean }
 
-export const FLAG_KEYS = ['GLOBAL_READ_ONLY', 'MAINTENANCE_BANNER', 'DISABLE_NEW_SIGNUPS', 'DISABLE_WEBHOOK_INGEST'] as const;
+const FLAG_KEYS = ['GLOBAL_READ_ONLY', 'MAINTENANCE_BANNER', 'DISABLE_NEW_SIGNUPS', 'DISABLE_WEBHOOK_INGEST'] as const;
 export const ALL_OFF: Flags = Object.freeze({ readOnly: false, banner: null, noNewSignins: false, noWebhooks: false });
 
 const HOLD_MS = 30_000;
@@ -58,7 +58,7 @@ export function gate(request: Request, flags: Flags): Response | undefined {
 const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 /** The banner markup the middleware puts at the top of every HTML page. Inline styles use the design tokens; the CSP allows them. */
-export const bannerHtml = (text: string) =>
+const bannerHtml = (text: string) =>
   `<div id="dh-banner" role="status" style="position:sticky;top:0;z-index:50;padding:var(--space-2) var(--space-4);text-align:center;font:var(--type-body);background:var(--color-raised);color:var(--color-ink);border-bottom:1px solid var(--color-line)">${escapeHtml(text)}</div>`;
 
 /** Insert the banner right after <body>. Leaves the page as is when there is no banner or no <body>. */

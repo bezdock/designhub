@@ -9,7 +9,7 @@ export const AGENTS = ['cursor', 'codex', 'gemini'] as const;
 export type SetupAgent = (typeof AGENTS)[number];
 
 const MARK = '<!-- designhub -->';
-export const RULES = `${MARK}
+const RULES = `${MARK}
 ## Design system (DesignHub)
 
 This repo's design system lives in \`design/\` (in a monorepo, in each folder that designhub.json lists). Humans approve it in DesignHub Review.
@@ -33,7 +33,7 @@ const appendRules = (p: string) => {
 export interface Runner { command: string; mcpArgs: string[]; hook: (event: string, agent: string) => string }
 
 /** Absolute paths into a checkout's plugin/dist, run with node. */
-export const distRunner = (dist: string): Runner => ({
+const distRunner = (dist: string): Runner => ({
   command: 'node',
   mcpArgs: [join(dist, 'mcp.mjs')],
   hook: (event, a) => `node "${join(dist, 'hook.mjs')}" ${event} --agent=${a}`,

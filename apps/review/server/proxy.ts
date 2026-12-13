@@ -14,7 +14,7 @@ const ALLOWED = [
 const PASS = ['content-type', 'etag', 'last-modified', 'link', 'x-ratelimit-limit', 'x-ratelimit-remaining', 'x-ratelimit-reset'];
 
 /** Below this share of the hourly GitHub budget left, each call logs a warning (errorCode github_rate_limit_low) to alert on. */
-export const RATE_WARN = 0.15;
+const RATE_WARN = 0.15;
 
 /** Log a warning when a user's GitHub budget is running low. No storage: the log line is the meter. */
 export function meterRateLimit(res: Response, path: string, out?: (line: string) => void): void {

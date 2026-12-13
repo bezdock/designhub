@@ -53,8 +53,6 @@ function tokenRaw(d: Design, path: string, name: string): string | undefined {
   return t ? JSON.stringify(t.value) : undefined;
 }
 
-export const today = () => new Date().toISOString().slice(0, 10);
-
 /* ---------- values for previews ---------- */
 
 export interface Resolved { type?: TokenType; value: unknown; css: string; text: string }

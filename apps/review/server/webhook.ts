@@ -18,7 +18,7 @@ export interface WebhookEnv extends FlagsEnv, EventsEnv {
 }
 
 /** GitHub caps payloads at 25 MB. */
-export const MAX_BODY = 25 * 1024 * 1024;
+const MAX_BODY = 25 * 1024 * 1024;
 const EVENTS = new Set(['installation', 'installation_repositories', 'push', 'pull_request']);
 
 const reply = (status: number, body: Record<string, unknown>) =>

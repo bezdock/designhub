@@ -4,9 +4,9 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { AGENTS as OTHER_AGENTS, type Runner, setup, type SetupAgent } from '../../../plugin/src/setup.js';
 
-export const AGENTS = ['claude', ...OTHER_AGENTS] as const;
+const AGENTS = ['claude', ...OTHER_AGENTS] as const;
 export type Agent = (typeof AGENTS)[number];
-export const PACKAGE = '@bezdock/designhub';
+const PACKAGE = '@bezdock/designhub';
 
 export interface InitOptions { dir: string; agents: Agent[]; ci: boolean; help: boolean }
 

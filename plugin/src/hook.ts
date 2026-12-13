@@ -11,7 +11,7 @@ import {
 import { type Agent, fromClaude, type HookInput, merge, toClaude } from './agents.js';
 
 
-export const MAX_STOP_ROUNDS = 3;
+const MAX_STOP_ROUNDS = 3;
 const MAX_LINES = 12;
 
 const out = (o: unknown) => process.stdout.write(JSON.stringify(o));
@@ -35,7 +35,7 @@ const relPath = (root: string, p: string) => relative(root, resolve(root, p)).sp
 /** How to run the format CLI: the designhub npm CLI sets DESIGNHUB_CLI, the plugin runs its own cli.mjs. */
 const cliCmd = () => process.env.DESIGNHUB_CLI ?? `node "${join(fileURLToPath(new URL('.', import.meta.url)), 'cli.mjs')}"`;
 
-export function sessionStart(i: HookInput): unknown {
+function sessionStart(i: HookInput): unknown {
   const project = rootOf(i);
   const dirs = systemDirs(project);
   if (!dirs.length) {
@@ -72,7 +72,7 @@ function newText(i: HookInput): string {
   return '';
 }
 
-export function preEdit(i: HookInput): unknown {
+function preEdit(i: HookInput): unknown {
   const file = i.tool_input?.file_path;
   const root = file && systemRoot(rootOf(i), file);
   if (!file || !root) return undefined;
@@ -97,7 +97,7 @@ export function preEdit(i: HookInput): unknown {
 interface ImpeccableFinding { file?: string; path?: string; line?: number; rule?: string; id?: string; ruleId?: string; message?: string; description?: string }
 
 /** Run impeccable's detector if the project has it installed. Never downloads anything. */
-export function impeccable(root: string, rel: string): string[] {
+function impeccable(root: string, rel: string): string[] {
   const bin = join(root, 'node_modules', '.bin', process.platform === 'win32' ? 'impeccable.cmd' : 'impeccable');
   if (!existsSync(bin)) return [];
   const r = spawnSync(bin, ['detect', '--json', rel], { cwd: root, encoding: 'utf8', timeout: 8000 });
@@ -111,7 +111,7 @@ export function impeccable(root: string, rel: string): string[] {
   }
 }
 
-export function postEdit(i: HookInput): unknown {
+function postEdit(i: HookInput): unknown {
   const file = i.tool_input?.file_path;
   const root = file && systemRoot(rootOf(i), file);
   if (!file || !root) return undefined;
@@ -146,7 +146,7 @@ function changedViolations(project: string, dir: string, others: string[]): Viol
   return dir ? vs.map((v) => ({ ...v, path: `${dir}/${v.path}` })) : vs;
 }
 
-export function stop(i: HookInput): unknown {
+function stop(i: HookInput): unknown {
   const project = rootOf(i);
   const dirs = systemDirs(project);
   if (!dirs.length) return undefined;
@@ -195,7 +195,7 @@ export function shellWritesDesign(cmd: string): string | undefined {
   return undefined;
 }
 
-export function preBash(i: HookInput): unknown {
+function preBash(i: HookInput): unknown {
   const root = rootOf(i);
   const cmd = i.tool_input?.command;
   if (!cmd || !hasDesign(root)) return undefined;
@@ -205,7 +205,7 @@ export function preBash(i: HookInput): unknown {
 }
 
 /** After any shell command: if design/ changed and DesignHub did not make the change, stop and say so. */
-export function postBash(i: HookInput): unknown {
+function postBash(i: HookInput): unknown {
   const project = rootOf(i);
   const cmd = i.tool_input?.command ?? '';
   const moved = segments(cmd).some((seg) => { const [b = '', sub = ''] = seg.split(/\s+/); return b.split('/').pop() === 'git' && GIT_MOVES.has(sub); });

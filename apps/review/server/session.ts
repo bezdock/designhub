@@ -21,7 +21,7 @@ export interface Session {
 
 export const SESSION_COOKIE = '__Host-dh_session';
 /** Not secret: tells the static page to open the app instead of the landing before any script runs. */
-export const HINT_COOKIE = 'dh_in';
+const HINT_COOKIE = 'dh_in';
 const MAX_AGE = 60 * 60 * 24 * 30;
 
 const enc = new TextEncoder();
@@ -57,7 +57,7 @@ export async function unseal(env: SessionEnv, value: string): Promise<Session | 
   }
 }
 
-export const readCookie = (req: Request, name: string) =>
+const readCookie = (req: Request, name: string) =>
   new RegExp(`(?:^|;\\s*)${name.replace(/[$^.*+?()[\]{}|\\-]/g, '\\$&')}=([^;]+)`).exec(req.headers.get('Cookie') ?? '')?.[1];
 
 export async function sessionCookies(env: SessionEnv, s: Session): Promise<string[]> {
@@ -72,7 +72,7 @@ export const clearCookies = () => [
 ];
 
 /** Trade a refresh token for a new access token (GitHub App user tokens expire after 8 hours). */
-export async function refresh(env: SessionEnv, s: Session): Promise<Session | undefined> {
+async function refresh(env: SessionEnv, s: Session): Promise<Session | undefined> {
   if (!s.r || !env.GITHUB_CLIENT_ID || !env.GITHUB_CLIENT_SECRET) return undefined;
   const res = await fetch('https://github.com/login/oauth/access_token', {
     method: 'POST',

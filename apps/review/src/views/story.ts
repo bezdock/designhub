@@ -5,8 +5,6 @@ import { surfaceOf } from './previews';
 
 import { FIXED, PAGE, RAW, TOKEN } from './story-consts';
 
-export { TOKEN };
-
 /**
  * The landing's story: Ledgerline plus the token the agent proposes, the approval, and what that approval writes.
  * Computed with the real format library, then frozen into story.json so the landing ships none of it.
