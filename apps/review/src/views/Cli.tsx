@@ -107,29 +107,3 @@ function Mascot() {
     </svg>
   );
 }
-
-/** `~/repo % claude`, then the session's welcome box. */
-export function Welcome({ cwd, version = 'v2.1' }: { cwd: string; version?: string }) {
-  return (
-    <div className="grid gap-3">
-      <div><span className="text-ink-muted">{cwd} %</span> claude</div>
-      <fieldset className="min-w-0 rounded-panel border border-accent px-3 pt-1 pb-3">
-        <legend className="ml-2 px-1 text-accent">Claude Code {version}</legend>
-        <div className="grid gap-3 sm:grid-cols-[1fr_1fr] sm:gap-0">
-          <div className="grid content-center justify-items-center gap-2 text-center sm:border-r sm:border-accent sm:pr-3">
-            <span className="font-semibold">Welcome back!</span>
-            <Mascot />
-            <span className="text-ink-muted">Opus · Claude Max<br />{cwd}</span>
-          </div>
-          <div className="min-w-0 max-sm:hidden sm:pl-3">
-            <div className="font-semibold text-accent">Tips for getting started</div>
-            <div className="truncate">Run /init to create a CLAUDE.md file with instructions for Claude</div>
-            <div className="my-2 h-px bg-line-strong" />
-            <div className="font-semibold text-accent">Recent activity</div>
-            <div className="text-ink-muted">No recent activity</div>
-          </div>
-        </div>
-      </fieldset>
-    </div>
-  );
-}

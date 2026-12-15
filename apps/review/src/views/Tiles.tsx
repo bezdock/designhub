@@ -77,7 +77,7 @@ function HookViz() {
     <div className="dh-code w-[min(24rem,92%)] rounded-panel border border-line bg-sunken p-3 shadow-md">
       <Screen>
         <Tool name="Update" args="page.tsx" tone="err">
-          <Out className="text-reject">{story.hook.map((l) => <div key={l}>{l.replace(`${PAGE} (new text):1 `, '')}</div>)}</Out>
+          <Out className="text-reject">{story.hook.map((l) => <div key={l}>{l.replace(`${PAGE} (new text):1 `, '').split(/(var\(--[^)]+\))/).map((part, i) => (i % 2 ? <span key={i} className="whitespace-nowrap">{part}</span> : part))}</div>)}</Out>
         </Tool>
         <Tool name="Update" args="page.tsx"><Out>Updated page.tsx with 1 addition</Out></Tool>
       </Screen>

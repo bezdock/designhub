@@ -143,7 +143,14 @@ test.describe('phone', () => {
 
 test('landing explains the product and its demos respond', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('Design systems your coding agents follow.');
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Agents design it. You approve it.');
+  // the hero opens on DesignHub with the proposal in it, not an empty inbox
+  await expect(page.getByText('color.status.overdue').first()).toBeVisible();
+  const versions = page.getByRole('list', { name: 'Versions of the landing screen' });
+  await versions.scrollIntoViewIfNeeded();
+  await expect(versions.locator('iframe')).toHaveCount(2);
+  await page.getByRole('tab', { name: 'Expo' }).click();
+  await expect(page.getByText('src/native/screens/Ledgers.tsx').first()).toBeVisible();
   await page.getByRole('list', { name: 'Steps' }).getByRole('button').nth(3).click();
   await expect(page.getByText('Token · new in this pull request')).toBeVisible();
   await page.getByRole('link', { name: 'Open the demo' }).first().click();
