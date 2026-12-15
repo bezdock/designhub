@@ -39,11 +39,11 @@ describe('GitHubSource', () => {
         { path: 'design/brand.md', type: 'blob', sha: 's1' },
         { path: 'src/App.tsx', type: 'blob', sha: 's2' },
       ], truncated: false },
-      'GET /repos/o/r/git/blobs/s1': { content: b64('# Brand — naïve'), encoding: 'base64' },
+      'GET /repos/o/r/git/blobs/s1': { content: b64('# Brand \u2014 naïve'), encoding: 'base64' },
     });
     const gh = new GitHubSource({ token: 't', base: API, fetch: f });
     const s = await gh.snapshot(repo, 'main');
-    expect(s.files).toEqual({ 'design/brand.md': '# Brand — naïve' });
+    expect(s.files).toEqual({ 'design/brand.md': '# Brand \u2014 naïve' });
     expect(s.sha).toBe('aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa');
     expect(s.paths.has('src/App.tsx')).toBe(true);
     await gh.snapshot(repo, 'main');

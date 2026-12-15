@@ -21,6 +21,8 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - name: No slop (em dashes, hype words, dead code, unused exports and deps)
+        run: pnpm lint
       - name: Rust core and native CLI
         run: |
           cargo fmt --check

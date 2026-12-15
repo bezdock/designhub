@@ -4,7 +4,7 @@ import { type CommitResult, type RepoRef, repoKey, type Snapshot, type Source, t
 
 export const API = 'https://api.github.com';
 /** In the browser, reads go through the edge proxy, which adds the user's token from the session cookie. */
-export const PROXY = '/api/github';
+const PROXY = '/api/github';
 
 export class GitHubError extends Error {
   constructor(public status: number, message: string) {
@@ -225,7 +225,7 @@ export class GitHubSource implements Source {
   }
 }
 
-export function decodeBase64(b64: string): string {
+function decodeBase64(b64: string): string {
   const bin = atob(b64.replace(/\n/g, ''));
   const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
   return new TextDecoder().decode(bytes);

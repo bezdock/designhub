@@ -20,7 +20,7 @@ Topics, in order, skipping any already answered:
 | Topic | What to settle |
 | --- | --- |
 | Users | who, context of use (one hand on a phone, at a desk), expertise, accessibility needs |
-| Goals | the jobs, the one task that must be effortless, how success is measured |
+| Goals | the jobs, the one task that must be easiest, how success is measured |
 | Platforms | web, iOS, Android; which first; native or cross-platform; stack |
 | Style direction | see the menu below |
 | Density | airy marketing rhythm, balanced, or dense pro tool |

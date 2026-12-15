@@ -11,7 +11,7 @@ export const APPROVAL_TRAILER = (login: string) => `Reviewed in DesignHub by @${
 const git = (root: string, ...a: string[]) => execFileSync('git', a, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 64 << 20 });
 
 /** design/ files at a git ref, without checking it out. */
-export function filesAt(root: string, ref: string): Record<string, string> {
+function filesAt(root: string, ref: string): Record<string, string> {
   const files: Record<string, string> = {};
   let listing = '';
   try { listing = git(root, 'ls-tree', '-r', '--name-only', ref, '--', 'design'); } catch { return files; }

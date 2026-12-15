@@ -6,7 +6,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { runNative } from './native.js';
 
-export const DEMO_HELP = `Write a sample app with screens and open its clickable prototype.
+const DEMO_HELP = `Write a sample app with screens and open its clickable prototype.
 
 Usage: designhub demo [dir] [--platform web|ios|android] [--no-open]
 

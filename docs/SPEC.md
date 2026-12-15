@@ -303,7 +303,7 @@ Topics, asked only when not already answered in `design/`:
 | Topic | Examples |
 | --- | --- |
 | Users | who they are, context of use (on the move, at a desk), expertise, accessibility needs |
-| Goals | the jobs the product does, the one task that must be effortless, success measures |
+| Goals | the jobs the product does, the one task that must be easiest, success measures |
 | Brand | personality on 3 to 5 axes (calm or energetic, playful or serious), references liked and disliked, existing assets |
 | Content | real content types and volumes, languages, empty and extreme cases |
 | Platforms | web, iOS, Android, desktop; which first; native or cross-platform |

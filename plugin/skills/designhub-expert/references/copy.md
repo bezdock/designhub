@@ -8,4 +8,4 @@
 - Confirmations name the object and the consequence ("Delete Lisbon trip and its 14 entries?").
 - Numbers: real-looking sample data with realistic variety (names from several cultures, uneven amounts, long and short entries).
 - Tone from brand.md; consistent terms everywhere (pick "ledger" or "group", not both).
-- Banned: hype words (unlock, supercharge, seamless, revolutionize, game-changing, effortless, cutting-edge, next-level, reimagine, all-in-one, streamline, empower, elevate, leverage, stunning), em dashes, exclamation marks in body copy, emoji in UI copy, "Welcome to X" as a headline, lorem ipsum. `designhub check` rejects these.
+- Banned: hype words (unlock, supercharge, seamless, revolutionize, game-changing, effortless, cutting-edge, next-level, reimagine, all-in-one, streamline, empower, elevate, leverage, stunning), em dashes, exclamation marks in body copy, emoji in UI copy, "Welcome to X" as a headline, lorem ipsum. `designhub check` rejects these. <!-- slop-ok -->
