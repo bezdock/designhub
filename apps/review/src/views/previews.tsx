@@ -72,7 +72,7 @@ function TokenSample({ set, name }: { set: TokenSet; name: string }) {
       return <span className="inline-block h-7 w-11 rounded-control border border-line shadow-edge" style={{ background: r.css }} title={hex(r.value)} />;
     case 'typography': {
       const ls = / ls=(\S+)$/.exec(r.text)?.[1];
-      return <span style={{ font: cssOf(r.type, r.value), letterSpacing: ls }}>Settle the March ledger</span>;
+      return <span className="block max-w-full [overflow-wrap:anywhere]" style={{ font: cssOf(r.type, r.value), letterSpacing: ls }}>Settle the March ledger</span>;
     }
     case 'dimension': {
       const isRadius = name.startsWith('radius.');

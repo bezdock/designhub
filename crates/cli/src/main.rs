@@ -489,15 +489,23 @@ fn cmd(root: &Path, a: &Args, o: &mut Out) -> R {
         "put" => {
             let rel = rest.first().ok_or("put needs a path inside design/")?.trim_start_matches("design/").to_string();
             let ok_path = rel == "brief.md"
+                || rel == "research.md"
                 || rel == "ia.json"
+                || (rel.starts_with("assets/") && rel.ends_with(".svg"))
                 || (rel.starts_with("fixtures/") && rel.ends_with(".json"))
                 || (rel.starts_with("journeys/") && rel.ends_with(".md"));
             if !ok_path || rel.contains("..") {
-                return Err("put writes brief.md, ia.json, fixtures/<name>.json or journeys/<name>.md; screens use new and op".into());
+                return Err(
+                    "put writes brief.md, research.md, ia.json, fixtures/<name>.json, journeys/<name>.md or assets/<name>.svg; screens use new and op".into()
+                );
             }
             let mut body = String::new();
             std::io::stdin().read_to_string(&mut body).map_err(|e| e.to_string())?;
-            if rel.ends_with(".json") {
+            if rel.ends_with(".svg") {
+                if let Some(p) = svg_problem(&body) {
+                    return Err(format!("not written: {p}"));
+                }
+            } else if rel.ends_with(".json") {
                 let mut v: serde_json::Value = serde_json::from_str(&body).map_err(|e| format!("invalid JSON: {e}"))?;
                 if rel == "ia.json" {
                     v["$extensions"] = serde_json::json!({ "designhub": { "status": "in_review", "by": "agent" } });
@@ -505,7 +513,10 @@ fn cmd(root: &Path, a: &Args, o: &mut Out) -> R {
                 body = serde_json::to_string_pretty(&v).unwrap_or_default() + "\n";
             } else {
                 let (_, text) = designhub_core::design::front_matter(&body);
-                let problems = validate::copy_problems(&text);
+                let mut problems = validate::copy_problems(&text);
+                if rel == "research.md" && !text.contains("https://") {
+                    problems.push("research.md cites its sources: add a link for each pattern".into());
+                }
                 if !problems.is_empty() {
                     return Err(format!("not written: {}", problems.join("; ")));
                 }
@@ -708,4 +719,26 @@ fn main() -> ExitCode {
     };
     let _ = std::io::stdout().write_all(o.buf.as_bytes());
     code
+}
+
+/// Assets are data, not code: an SVG with scripts, event handlers or remote references is refused.
+fn svg_problem(svg: &str) -> Option<String> {
+    let t = svg.trim_start();
+    let lower = t.to_ascii_lowercase();
+    if !(lower.starts_with("<svg") || lower.starts_with("<?xml")) {
+        return Some("not an SVG".into());
+    }
+    if svg.len() > 64 * 1024 {
+        return Some(format!("{} KB; keep assets under 64 KB", svg.len() / 1024));
+    }
+    if lower.contains("<script") || lower.contains("<foreignobject") {
+        return Some("scripts and foreignObject are not allowed".into());
+    }
+    if lower.split(|c: char| c.is_whitespace()).any(|w| w.starts_with("on") && w.contains('=')) {
+        return Some("event handler attributes are not allowed".into());
+    }
+    if lower.contains("href=\"http") || lower.contains("url(http") {
+        return Some("remote references are not allowed; embed what the asset needs".into());
+    }
+    None
 }
