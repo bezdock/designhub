@@ -7,8 +7,8 @@ import type { Violation } from './violation.js';
 
 export const UI_FILE_RE = /\.(css|scss|sass|less|tsx|jsx|vue|svelte|astro|html)$/;
 const IGNORE = 'designhub-ignore';
-/** `designhub-ignore[rule,rule]: reason` or `designhub-ignore-next-line: reason`. A reason is required. */
-const IGNORE_RE = /designhub-ignore(-next-line)?(?:\[([\w,-]+)\])?(?::\s*(\S[^*]*?))?\s*(?:\*\/\s*\}?|-->)?\s*$/;
+/** `designhub-ignore[rule,rule]: reason`, `designhub-ignore-next-line: reason` or `designhub-ignore-file: reason`. A reason is required. */
+const IGNORE_RE = /designhub-ignore(-next-line|-file)?(?:\[([\w,-]+)\])?(?::\s*(\S[^*]*?))?\s*(?:\*\/\s*\}?|-->)?\s*$/;
 
 export interface Ignore { line: number; nextLine: boolean; rules?: string[]; reason?: string; text: string }
 
@@ -19,7 +19,7 @@ export function findIgnores(text: string): Ignore[] {
     if (!l.includes(IGNORE)) return;
     const m = IGNORE_RE.exec(l.slice(l.indexOf(IGNORE)));
     const reason = m?.[3]?.trim();
-    out.push({ line: i + 1, nextLine: !!m?.[1], ...(m?.[2] ? { rules: m[2].split(',') } : {}), ...(reason && reason.length >= 3 ? { reason } : {}), text: l.trim() });
+    out.push({ line: i + 1, nextLine: m?.[1] === '-next-line', ...(m?.[2] ? { rules: m[2].split(',') } : {}), ...(reason && reason.length >= 3 ? { reason } : {}), text: l.trim() });
   });
   return out;
 }

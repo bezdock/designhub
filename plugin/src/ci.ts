@@ -1,7 +1,7 @@
 // CI gate for a repo's design/ folder and the UI code a PR changes (spec 6.4).
 // Usage: node ci.mjs [--base <git ref>] [--root <dir>] [--comment]
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { screenViolations } from './screens.js';
 import { blastRadius, checkPaths, contrastMargins, listUiFiles, loadWorkspace, usesRef, findIgnores, generatedDrift, itemContent, loadDesign, parseDesign, readDesignFiles, type ReviewItem, reviewItems, UI_FILE_RE, type Violation } from '@designhub/format';
@@ -49,10 +49,17 @@ export function statusGuard(base: Record<string, string>, head: Record<string, s
   return out;
 }
 
+/** A file under a folder with its own design/ belongs to that system, which is checked on its own. */
+function inNestedSystem(root: string, path: string): boolean {
+  const parts = path.split('/');
+  for (let i = 1; i < parts.length; i++) if (existsSync(join(root, ...parts.slice(0, i), 'design', 'manifest.json'))) return true;
+  return false;
+}
+
 /** UI files a PR adds or changes, relative to root. */
 export function changedUiFiles(root: string, base: string): string[] {
   try {
-    return git(root, 'diff', '--name-only', '--diff-filter=AMR', '--relative', `${base}...HEAD`).split('\n').filter((p) => p && !p.startsWith('design/') && UI_FILE_RE.test(p));
+    return git(root, 'diff', '--name-only', '--diff-filter=AMR', '--relative', `${base}...HEAD`).split('\n').filter((p) => p && !p.startsWith('design/') && UI_FILE_RE.test(p) && !inNestedSystem(root, p));
   } catch {
     return [];
   }
