@@ -1,0 +1,10 @@
+screen entry-actions kind=action-sheet platform=web,ios,android title="Entry actions"
+  goal g3
+  status in_review by=agent
+
+#actions stack gap=space.2 pad=space.4
+  #settle button variant=secondary icon=check "Mark as settled"
+    on click -> close
+  #cancel button variant=ghost "Cancel"
+    on click -> close
+on key esc -> close

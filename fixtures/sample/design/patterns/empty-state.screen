@@ -1,0 +1,8 @@
+pattern empty-state
+  status in_review by=agent
+
+-- Centered message with one way forward. Fill the slots: icon, message, action.
+#empty stack gap=space.3 pad=space.8 align=center
+  slot icon
+  slot message
+  slot action

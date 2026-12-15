@@ -29,8 +29,11 @@
   --spacing-4: var(--space-4);
   --spacing-6: var(--space-6);
   --spacing-8: var(--space-8);
+  --spacing-gap-row: var(--space-gap-row);
   --spacing-inset-card: var(--space-inset-card);
   --spacing-inset-control: var(--space-inset-control);
+  --spacing-inset-row: var(--space-inset-row);
+  --spacing-inset-row-y: var(--space-inset-row-y);
   --spacing-stack-section: var(--space-stack-section);
   --text-body-md: 16px;
   --text-body-md--line-height: 1.5;

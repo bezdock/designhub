@@ -1,0 +1,55 @@
+{
+  "name": "list-row",
+  "description": "One row in a list: label, supporting line, trailing figure. Reads like a ruled line.",
+  "anatomy": [
+    "root",
+    "label",
+    "meta",
+    "amount"
+  ],
+  "props": {
+    "tone": [
+      "default",
+      "settled"
+    ]
+  },
+  "states": [
+    "default",
+    "hover",
+    "focus-visible",
+    "selected",
+    "disabled"
+  ],
+  "tokens": {
+    "root.bg@hover": "{color.surface.raised}",
+    "root.bg@selected": "{color.surface.raised}",
+    "root.border": "{color.border.default}",
+    "root.padding-x": "{space.inset.row}",
+    "root.padding-y": "{space.inset.row-y}",
+    "root.height": "{size.row}",
+    "root.gap": "{space.gap.row}",
+    "label.type": "{type.body.md}",
+    "label.fg": "{color.text.default}",
+    "meta.type": "{type.body.sm}",
+    "meta.fg": "{color.text.muted}",
+    "amount.type": "{type.figure.md}",
+    "amount.fg": "{color.text.default}",
+    "settled.amount.fg": "{color.text.muted}"
+  },
+  "a11y": {
+    "role": "button",
+    "minTarget": 44,
+    "focusRing": "{color.focus}"
+  },
+  "rules": [
+    "Amount is right-aligned with tabular figures",
+    "Swipe actions always have a visible alternative"
+  ],
+  "impl": "src/components/ListRow.tsx",
+  "$extensions": {
+    "designhub": {
+      "status": "approved",
+      "by": "akhiakl"
+    }
+  }
+}

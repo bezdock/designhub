@@ -1,0 +1,14 @@
+screen welcome route=/welcome platform=web,ios,android entry title="Welcome"
+  goal g1
+  status in_review by=agent
+
+#page stack gap=space.8 pad=space.6 justify=center h=fill
+  stack gap=space.3
+    text as=h1 type.heading.lg color.text.default "Shared costs, kept calm"
+    text type.body.md color.text.muted "Log what you paid, see who owes whom, settle up in one tap."
+  stack gap=space.2
+    #start button variant=primary "Create a ledger"
+      on click -> go ledgers with=motion.transition.push
+    #join button variant=ghost "I have an invite"
+      on click -> go ledgers with=motion.transition.push
+@md #page maxw=size.content.narrow pad=space.8

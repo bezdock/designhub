@@ -23,7 +23,7 @@ export function reviewItems(design: Design): ReviewItem[] {
     out.push({ id: token ? `${path}#${token}` : path, kind, name, path, status: m.status, by: m.by ?? 'agent', ...(m.note ? { note: m.note } : {}), ...(token ? { token } : {}) });
   for (const f of design.tokenFiles) {
     if (f.meta) add('tokens', f.group, f.path, f.meta);
-    for (const t of flattenFile(f)) if (t.override) add('token', t.name, f.path, { ...t.override, status: t.override.status ?? t.status }, t.name);
+    for (const t of flattenFile(f)) if (t.override?.status) add('token', t.name, f.path, { ...t.override, status: t.override.status ?? t.status }, t.name);
   }
   for (const c of design.contracts) if (c.data) add('component', c.name, c.path, c.data.$extensions.designhub);
   for (const f of design.flows) if (f.data) add('flow', f.name, f.path, f.data.$extensions.designhub);

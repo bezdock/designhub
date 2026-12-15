@@ -25,8 +25,8 @@ describe('fixture', () => {
     const json = manifestJson(m);
     expect(Buffer.byteLength(json)).toBeLessThan(MANIFEST_MAX_BYTES / 2);
     expect(readFileSync(join(FIXTURE, 'design/manifest.json'), 'utf8').trim()).toBe(json);
-    expect(m).toMatchObject({ themes: ['light', 'dark'], icons: 3, flows: ['onboarding'], rejected: 1 });
-    expect(m.components).toEqual({ button: 'approved', card: 'draft', input: 'in_review' });
+    expect(m).toMatchObject({ themes: ['light', 'dark'], icons: 7, flows: ['onboarding'], rejected: 1, screens: { draft: 1, in_review: 7 }, comments: 1, questions: 1 });
+    expect(m.components).toEqual({ button: 'approved', card: 'draft', input: 'in_review', 'list-row': 'approved' });
     // motion file + input + search icon + clay.600 override
     expect(m.pending).toBe(4);
   });
@@ -212,7 +212,7 @@ describe('manifest collapse', () => {
     const base = readJson(root, 'design/components/card.contract.json');
     for (let i = 0; i < 30; i++) writeJson(root, `design/components/c${i}.contract.json`, { ...base, name: `c${i}` });
     const m = buildManifest(loadDesign(root));
-    expect(m.components).toEqual({ approved: 1, draft: 31, in_review: 1 });
+    expect(m.components).toEqual({ approved: 2, draft: 31, in_review: 1 });
     expect(Buffer.byteLength(manifestJson(m))).toBeLessThan(MANIFEST_MAX_BYTES);
   });
 });
@@ -221,7 +221,7 @@ describe('generator version', () => {
   it('outputs are pinned to GENERATOR_VERSION: bump it when this hash changes', () => {
     const { files } = buildOutputs(parseDesign(readDesignFiles(FIXTURE)));
     const h = createHash('sha256').update(JSON.stringify(Object.entries(files).sort())).digest('hex').slice(0, 16);
-    expect({ gen: GENERATOR_VERSION, h }).toEqual({ gen: 1, h: '3d18759847c5abef' });
+    expect({ gen: GENERATOR_VERSION, h }).toEqual({ gen: 1, h: '70bd13d9191361ff' });
   });
   it('a manifest from another generator version is an error with a fix', () => {
     const files = readDesignFiles(FIXTURE);

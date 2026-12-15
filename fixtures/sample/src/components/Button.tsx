@@ -1,11 +1,13 @@
 import type { ButtonHTMLAttributes } from 'react';
 
-type Props = ButtonHTMLAttributes<HTMLButtonElement> & { variant?: 'primary' | 'secondary' | 'ghost'; loading?: boolean };
+type Props = ButtonHTMLAttributes<HTMLButtonElement> & { variant?: 'primary' | 'secondary' | 'ghost'; size?: 'sm' | 'md'; loading?: boolean; icon?: string };
 
-export function Button({ variant = 'primary', loading, children, ...rest }: Props) {
+export function Button({ variant = 'primary', size = 'md', loading, icon, children, ...rest }: Props) {
   return (
     <button
       data-variant={variant}
+      data-size={size}
+      data-icon={icon}
       aria-busy={loading || undefined}
       style={{
         background: variant === 'primary' ? 'var(--color-action-primary)' : 'var(--color-surface-raised)',

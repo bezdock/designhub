@@ -29,6 +29,12 @@ export function cssValue(t: Pick<Token, 'type' | 'value'>): string {
         .map((l) => `${l.inset ? 'inset ' : ''}${dim(l.offsetX)} ${dim(l.offsetY)} ${dim(l.blur)} ${dim(l.spread)} ${sub(l.color, (x) => cssColor(x as ColorValue))}`)
         .join(', ');
     }
+    case 'transition': {
+      const o = v as Record<string, unknown>;
+      const ease = (x: unknown) => sub(x, (y) => formatValue('cubicBezier', y));
+      const dur = (x: unknown) => sub(x, (y) => formatValue('duration', y));
+      return `${dur(o.duration)} ${ease(o.timingFunction)}${o.delay !== undefined ? ` ${dur(o.delay)}` : ''}`;
+    }
     default: return formatValue(t.type, v);
   }
 }

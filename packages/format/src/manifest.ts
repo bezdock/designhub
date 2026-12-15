@@ -71,6 +71,17 @@ export function buildManifest(design: Design, rev = designRev(design)): Manifest
   const its = items(design);
   const pending = its.filter((i) => i.meta.status === 'in_review').length + tokenOverridesPending;
   const rejected = its.filter((i) => i.meta.status === 'draft' && i.meta.note).length;
+  // screens, comments and questions are plain text files; the Rust core parses them fully, this only counts
+  const screens: Partial<Record<Status, number>> = {};
+  let comments = 0;
+  let questions = 0;
+  for (const [p, src] of Object.entries(design.files)) {
+    if (/^design\/(screens|patterns)\/[^/]+\.screen$/.test(p)) {
+      const st = (/^[ \t]+status[ \t]+(draft|in_review|approved|deprecated)\b/m.exec(src)?.[1] ?? 'draft') as Status;
+      screens[st] = (screens[st] ?? 0) + 1;
+    } else if (/^design\/comments\/[^/]+\.md$/.test(p) && /^status:[ \t]*open[ \t]*$/m.test(src)) comments++;
+    else if (/^design\/questions\/[^/]+\.md$/.test(p) && /^status:[ \t]*open[ \t]*$/m.test(src)) questions++;
+  }
   const m: Manifest = {
     v: 1,
     gen: GENERATOR_VERSION,
@@ -84,6 +95,9 @@ export function buildManifest(design: Design, rev = designRev(design)): Manifest
     flows: design.flows.map((f) => f.name),
     pending,
     ...(rejected ? { rejected } : {}),
+    ...(Object.keys(screens).length ? { screens: Object.fromEntries(Object.entries(screens).sort()) as Partial<Record<Status, number>> } : {}),
+    ...(comments ? { comments } : {}),
+    ...(questions ? { questions } : {}),
     rev,
   };
   return m;
@@ -91,7 +105,7 @@ export function buildManifest(design: Design, rev = designRev(design)): Manifest
 
 /** Stable compact serialization (key order fixed by buildManifest). */
 export const manifestJson = (m: Manifest) =>
-  JSON.stringify({ v: m.v, ...(m.gen !== undefined ? { gen: m.gen } : {}), name: m.name, stack: m.stack, ...(m.preview ? { preview: m.preview } : {}), themes: m.themes, tokens: m.tokens, components: m.components, icons: m.icons, flows: m.flows, pending: m.pending, ...(m.rejected ? { rejected: m.rejected } : {}), rev: m.rev });
+  JSON.stringify({ v: m.v, ...(m.gen !== undefined ? { gen: m.gen } : {}), name: m.name, stack: m.stack, ...(m.preview ? { preview: m.preview } : {}), themes: m.themes, tokens: m.tokens, components: m.components, icons: m.icons, flows: m.flows, pending: m.pending, ...(m.rejected ? { rejected: m.rejected } : {}), ...(m.screens ? { screens: m.screens } : {}), ...(m.comments ? { comments: m.comments } : {}), ...(m.questions ? { questions: m.questions } : {}), rev: m.rev });
 
 /** A preview deployment URL template: https, placeholders {pr} {branch} {sha} {path} only. */
 export const PREVIEW_RE = /^https:\/\/[^\s"'<>{}]*(?:\{(?:pr|branch|sha|path)\}[^\s"'<>{}]*)*$/;

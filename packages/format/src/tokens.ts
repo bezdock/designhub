@@ -144,6 +144,10 @@ export function formatValue(type: TokenType | undefined, v: unknown): string {
         .map((l) => `${l.inset ? 'inset ' : ''}${dim(l.offsetX)} ${dim(l.offsetY)} ${dim(l.blur)} ${dim(l.spread)} ${isAlias(l.color) ? l.color : cssColor(l.color as ColorValue)}`)
         .join(', ');
     }
+    case 'transition': {
+      const t = v as Record<string, unknown>;
+      return `${formatValue('duration', t.duration)} ${formatValue('cubicBezier', t.timingFunction)}${t.delay !== undefined ? ` +${formatValue('duration', t.delay)}` : ''}`;
+    }
     default: return JSON.stringify(v);
   }
 }

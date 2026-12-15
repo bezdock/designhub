@@ -42,6 +42,61 @@
           1
         ]
       }
+    },
+    "transition": {
+      "$type": "transition",
+      "push": {
+        "$value": {
+          "duration": "{motion.duration.base}",
+          "timingFunction": "{motion.ease.standard}"
+        },
+        "$description": "Forward navigation: the next screen slides in from the end edge",
+        "$extensions": {
+          "designhub": {
+            "preset": "push",
+            "reduced": "fade"
+          }
+        }
+      },
+      "pop": {
+        "$value": {
+          "duration": "{motion.duration.base}",
+          "timingFunction": "{motion.ease.exit}"
+        },
+        "$description": "Back navigation",
+        "$extensions": {
+          "designhub": {
+            "preset": "pop",
+            "reduced": "fade"
+          }
+        }
+      },
+      "sheet": {
+        "$value": {
+          "duration": "{motion.duration.base}",
+          "timingFunction": "{motion.ease.standard}"
+        },
+        "$description": "Sheets rise from the bottom edge",
+        "$extensions": {
+          "designhub": {
+            "preset": "slide-up",
+            "reduced": "fade"
+          }
+        }
+      },
+      "fade": {
+        "$value": {
+          "duration": "{motion.duration.fast}",
+          "timingFunction": "{motion.ease.standard}"
+        },
+        "$description": "State changes in place",
+        "$extensions": {
+          "designhub": {
+            "preset": "fade",
+            "reduced": "none"
+          }
+        }
+      }
     }
   }
 }

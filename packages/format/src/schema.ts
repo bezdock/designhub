@@ -87,6 +87,15 @@ const ShadowLayer = z
   })
   .strict();
 export const ShadowValue = z.union([ShadowLayer, z.array(ShadowLayer).min(1)]);
+/** DTCG transition: how screens and overlays move. Presets and the reduced-motion fallback live in $extensions.designhub. */
+export const TransitionValue = z
+  .object({
+    duration: orAlias(DurationValue),
+    delay: orAlias(DurationValue).optional(),
+    timingFunction: orAlias(CubicBezierValue),
+  })
+  .strict();
+export const MOTION_PRESETS = ['fade', 'push', 'pop', 'slide-up', 'scale', 'shared', 'none'] as const;
 
 export const TOKEN_TYPES = {
   color: ColorValue,
@@ -98,6 +107,7 @@ export const TOKEN_TYPES = {
   number: z.number(),
   typography: TypographyValue,
   shadow: ShadowValue,
+  transition: TransitionValue,
 } as const;
 export type TokenType = keyof typeof TOKEN_TYPES;
 export const TokenTypeEnum = z.enum(Object.keys(TOKEN_TYPES) as [TokenType, ...TokenType[]]);
@@ -109,7 +119,11 @@ export const TokenNode = z
     $type: TokenTypeEnum.optional(),
     $description: z.string().optional(),
     $deprecated: z.union([z.boolean(), z.string()]).optional(),
-    $extensions: Ext(Meta.partial().extend({ status: z.enum(STATUSES) }).strict()).optional(),
+    $extensions: Ext(
+      Meta.partial()
+        .extend({ preset: z.enum(MOTION_PRESETS).optional(), reduced: z.enum(MOTION_PRESETS).optional() })
+        .strict(),
+    ).optional(),
   })
   .strict();
 
@@ -196,6 +210,12 @@ export const Manifest = z
     flows: z.array(z.string()),
     pending: z.number(),
     rejected: z.number().optional(),
+    /** screens and patterns by status (design/screens, design/patterns) */
+    screens: z.partialRecord(z.enum(STATUSES), z.number()).optional(),
+    /** open review comments (design/comments) */
+    comments: z.number().optional(),
+    /** open discovery questions (design/questions) */
+    questions: z.number().optional(),
     rev: z.string(),
   })
   .strict();

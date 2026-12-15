@@ -1,0 +1,15 @@
+screen settings route=/settings platform=web,ios,android fidelity=wire title="Settings"
+  goal g4
+  status draft by=agent
+
+#page stack
+  nav-bar style=large title="Settings"
+  list
+    list-row label="Currency" meta="Used for new ledgers" amount="EUR"
+    list-row label="Members" meta="Ana, Ben, Chloe" amount="3"
+    list-row label="Export" meta="CSV of every entry" amount="CSV"
+  tab-bar
+    tab icon=book "Ledgers"
+      on click -> go ledgers with=motion.transition.fade
+    tab icon=settings selected "Settings"
+@md #page pad=space.8 maxw=size.content.narrow
