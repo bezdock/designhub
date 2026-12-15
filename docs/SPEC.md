@@ -501,16 +501,48 @@ Rules that enforce it:
 - The Stop hook and CI run `drift` on UI files whose `data-dh` ids belong to a screen, and on screens changed since the recorded rev. Structural differences (missing node, wrong component, wrong variant, wrong copy) fail. `drift` also replays the flow's interaction graph against the running app (Playwright clicks by `data-dh` id) and fails when a handler leads somewhere else or uses a different transition token. Pixel differences are reported only.
 - Screens without code yet show as "designed, not built" in the review app, so the build backlog is visible.
 
-### 11.11 Delivery plan
+### 11.11 Token economics: the hard goal
+
+Designing in DesignHub and then building must cost clearly fewer tokens than an agent coding the same UI directly. If it does not, the tool has no point, so this is a release gate, not a target.
+
+Where the savings come from:
+
+- **Design is cheaper to write than code.** A screen file has no imports, class names, markup boilerplate or repeated state branches. It is expected to be about a quarter of the tokens of the equivalent TSX.
+- **Code generation uses no LLM.** `gen` is deterministic: layout, components, copy, states, handlers and transitions come out of the compiler. The agent writes only data wiring and logic.
+- **Agents read slices, not files.** `ctx`, `screen --node` and `tokens <glob>` return only what the task needs; generated code is never read back to understand the design.
+- **Checks are text.** Render and interaction checks return report lines, so agents rarely pay for images.
+- **Changes are ops plus regeneration.** A copy or prop change is one `op` and one `gen`, not an edit across several components.
+- **Less rework.** Problems are rejected at the design stage, before code exists to rewrite.
+
+Targets, total tokens per task (agent input plus output, design plus build), against the same task done by coding directly with the DesignHub plugin's rules:
+
+| Task on the fixture | Direct coding | DesignHub | Gate |
+| --- | --- | --- | --- |
+| New screen, 4 states, 3 interactions | baseline | at most 40% of baseline | fail above 50% |
+| Copy or prop change on an approved screen | baseline | at most 25% | fail above 40% |
+| Add one interaction (sheet or push) | baseline | at most 35% | fail above 50% |
+| Apply a rejection note to one node | baseline | at most 30% | fail above 50% |
+
+Baselines are measured, not guessed: phase 1 records them before any feature is built.
+
+Benchmark (`bench/tokens`), two layers:
+
+1. **Deterministic, every CI run.** For each task the fixture has a reference solution both ways: the direct TSX diff, and the DesignHub path (screen file or ops, tool calls, wiring diff). The benchmark counts the tokens each path must read and write with the same tokenizer and fails on the gate column. Cheap and stable, so it runs on every PR.
+2. **Live, weekly and before each release.** A scripted Claude Code run does each task both ways on a fresh copy of the fixture (3 runs each, median), recording total input and output tokens from the API usage fields. Results go into a table in the PR or release notes. A release is blocked if the live median misses a gate.
+
+If a phase makes the benchmark worse, the phase is not done.
+
+### 11.12 Delivery plan
 
 | Phase | Delivers | Done when |
 | --- | --- | --- |
 | 0 | This section | Akhil approves this PR |
+| 0.5 | `bench/tokens` with direct-coding baselines for the 4 tasks in 11.11 | baselines recorded in CI |
 | 1 | `designhub-core` crate: parser, validator, screens, manifest, hooks; parity tests against the TypeScript format package | the existing suite passes against the Rust core |
 | 2 | `render` crate, contract tier, prototype player, render and interaction checks, `designhub render`, `flow`, `play` | fixture demo screens render the same in CLI and app; seeded faults are caught |
-| 3 | CLI commands in 11.6, cache, npm platform packages, skill rewrite | 11.6 timings and 11.7 budgets pass in CI |
+| 3 | CLI commands in 11.6, cache, npm platform packages, skill rewrite | 11.6 timings, 11.7 budgets and the 11.11 deterministic gates pass in CI |
 | 4 | Review app Screens view, prototype player, interaction diff, diff, pinned notes, variants, WebAssembly core, `?demo` screens, landing screen run, Screens docs page, `designhub demo` | e2e passes at 390 and desktop, including the demo |
-| 5 | Design-first gates (11.10), `gen` for react-tailwind4 including handlers and transitions, kit tier, `drift` (structure and interactions) in the hook and CI | a demo screen goes design PR, approval, generated build PR, and passes `check` and `drift` with zero hand edits |
+| 5 | Design-first gates (11.10), `gen` for react-tailwind4 including handlers and transitions, kit tier, `drift` (structure and interactions) in the hook and CI | a demo screen goes design PR, approval, generated build PR, and passes `check` and `drift` with zero hand edits; the live 11.11 benchmark meets every gate |
 | 6 | DesignHub's own screens, then bezdock.com's screens moved into the format | both repos reviewed screen by screen |
 
 Each phase is its own PR. The TypeScript format package stays until phase 4 ships, then is removed.
