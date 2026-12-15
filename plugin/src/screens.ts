@@ -1,7 +1,7 @@
 // Screens, comments and questions for the hooks. The Rust binary does the real parsing; this reads only what a
 // hook needs to decide quickly (which code file belongs to which screen, and its status).
 import { spawnSync } from 'node:child_process';
-import { nativeBin } from '@designhub/format';
+import { NATIVE_MISSING, nativeBin, type Violation } from '@designhub/format';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -58,3 +58,25 @@ export function drift(root: string, ids: string[]): string[] {
 
 /** Shell commands that change design/ through DesignHub itself (validated, review status kept). */
 export const DESIGNHUB_WRITE = /(?:^|[\s;&|(])(?:npx\s+(?:-y\s+)?@bezdock\/designhub(?:@\S+)?|designhub|designhub-native)\s+(?:--root\s+\S+\s+)?(?:op|new|put|ask|comments\s+(?:done|add))\b/;
+
+type Finding = { file: string; line?: number; rule: string; msg: string; warn: boolean };
+
+/** Screen, pattern, interaction and comment checks plus drift of approved screens, for CI. */
+export function screenViolations(root: string): Violation[] {
+  if (!existsSync(join(root, 'design', 'screens'))) return [];
+  const bin = nativeBin(root);
+  if (!bin) return [{ path: 'design/screens', rule: 'screens-unchecked', severity: 'warn', msg: NATIVE_MISSING }];
+  const run = (args: string[]): Finding[] => {
+    const r = spawnSync(bin, ['--root', root, ...args, '--json'], { encoding: 'utf8', timeout: 60_000, maxBuffer: 32 * 1024 * 1024 });
+    const line = (r.stdout ?? '').split('\n').find((l) => l.startsWith('['));
+    try { return line ? (JSON.parse(line) as Finding[]) : []; } catch { return []; }
+  };
+  const vs: Violation[] = run(['check']).map((f) => ({ path: f.file, line: f.line, rule: f.rule, severity: f.warn ? 'warn' : 'error', msg: f.msg }));
+  const approved = screenHeads(root).filter((h) => h.status === 'approved').map((h) => h.id);
+  if (approved.length) {
+    for (const f of run(['drift', ...approved]) as (Finding & { screen?: string })[]) {
+      vs.push({ path: f.file, rule: `drift-${f.rule}`, severity: f.warn ? 'warn' : 'error', msg: `${f.screen ? `${f.screen}: ` : ''}${f.msg}` });
+    }
+  }
+  return vs;
+}

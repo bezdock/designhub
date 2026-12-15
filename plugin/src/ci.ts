@@ -3,6 +3,7 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { screenViolations } from './screens.js';
 import { blastRadius, checkPaths, contrastMargins, listUiFiles, loadWorkspace, usesRef, findIgnores, generatedDrift, itemContent, loadDesign, parseDesign, readDesignFiles, type ReviewItem, reviewItems, UI_FILE_RE, type Violation } from '@designhub/format';
 
 export const APPROVAL_TRAILER = (login: string) => `Reviewed in DesignHub by @${login}`;
@@ -81,7 +82,7 @@ export function addedIgnores(root: string, base: string): AddedIgnore[] {
 
 export function runCi(root: string, base?: string): Violation[] {
   const design = loadDesign(root);
-  const vs = [...checkPaths(root, undefined, { drift: true })];
+  const vs = [...checkPaths(root, undefined, { drift: true }), ...screenViolations(root)];
   if (!vs.some((v) => v.rule.endsWith('drift'))) vs.push(...generatedDrift(design).filter((v) => !vs.some((x) => x.path === v.path)));
   if (base) {
     const head = readDesignFiles(root);
