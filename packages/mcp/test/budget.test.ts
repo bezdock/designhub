@@ -51,7 +51,8 @@ describe('token budgets', () => {
     const { client } = await connect(FIXTURE);
     const { tools } = await client.listTools();
     report.toolList = estimateTokens(JSON.stringify(tools));
-    expect(report.toolList).toBeLessThanOrEqual(1500);
+    // 10 tools; design_screen adds about 140 tokens and replaces many reads for screens
+    expect(report.toolList).toBeLessThanOrEqual(1700);
     console.log(`token budgets (est.): ${JSON.stringify(report)} limits ${JSON.stringify(BUDGET)}`);
   });
 });

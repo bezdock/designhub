@@ -9,6 +9,7 @@ import {
   loadWorkspace, recordedRev, recordRev, reviewItems, systemFor, UI_FILE_RE, type Violation,
 } from '@designhub/format';
 import { type Agent, fromClaude, type HookInput, merge, toClaude } from './agents.js';
+import { DESIGNHUB_WRITE, drift, openComments, openQuestions, screenHeads } from './screens.js';
 
 
 export const MAX_STOP_ROUNDS = 3;
@@ -58,9 +59,15 @@ function systemContext(root: string, dir: string): string {
       const body = (design.reviews.get(it.note!) ?? '').replace(/^---[\s\S]*?---\s*/, '').trim().split('\n')[0] ?? '';
       return `- ${it.kind} ${it.name}: ${body.length > 120 ? `${body.slice(0, 119)}…` : body}`;
     });
+  const comments = openComments(root);
+  const questions = openQuestions(root);
+  const screens = screenHeads(root);
   return [
     `DesignHub manifest (${dir ? `${dir}/` : ''}design/): ${manifestJson(m)}`,
     ...(rejected.length ? ['Rejected, fix per note:', ...rejected] : []),
+    ...(comments.length ? [`Open comments to act on (then: designhub comments done <id> --fix <sha> "note"):`, ...comments.slice(0, 5).map((c) => `- ${c.id} ${c.on}: ${c.text.length > 120 ? `${c.text.slice(0, 119)}…` : c.text}`)] : []),
+    ...(questions ? [`${questions} open questions for the human (designhub questions): wait for answers.`] : []),
+    ...(screens.length ? ['Screens: designhub screens|screen|op|play|render --check. Code only from approved screens (designhub gen, drift).'] : []),
   ].join('\n');
 }
 
@@ -84,6 +91,10 @@ export function preEdit(i: HookInput): unknown {
     return { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: reason } };
   }
   if (!UI_FILE_RE.test(rel)) return undefined;
+  const screen = screenHeads(root).find((h) => h.impl === rel);
+  if (screen && screen.status !== 'approved' && !existsSync(join(root, rel))) {
+    return { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: `${rel} builds screen ${screen.id}, which is ${screen.status}. Code is built from approved screens: get the screen approved in DesignHub Review first, then run designhub gen ${screen.id}.` } };
+  }
   const design = loadDesign(root);
   const text = newText(i);
   const vs = [...checkCode(rel, text, codeContext(design)), ...checkComponentUsage(rel, text, design)].map((v) => ({ ...v, path: `${v.path} (new text)` }));
@@ -152,10 +163,20 @@ export function stop(i: HookInput): unknown {
   if (!dirs.length) return undefined;
   const vs = dirs.flatMap((d) => changedViolations(project, d, dirs));
   const errors = vs.filter((v) => v.severity === 'error');
+  // code for screens must match them
+  const drifted: string[] = [];
+  for (const d of dirs) {
+    const root = join(project, d);
+    const changed = changedFiles(root) ?? [];
+    const ids = screenHeads(root).filter((h) => h.status === 'approved' && changed.includes(h.impl)).map((h) => h.id);
+    drifted.push(...drift(root, ids).map((l) => (d ? `${d}/${l}` : l)));
+  }
+  for (const l of drifted) errors.push({ path: l.split(' ')[0] ?? '', rule: 'drift', severity: 'error', msg: l.split(' ').slice(1).join(' ') } as Violation);
+  const comments = dirs.reduce((n, d) => n + openComments(join(project, d)).length, 0);
   const counter = join(tmpdir(), `designhub-stop-${(i.session_id ?? 'x').replace(/[^\w-]/g, '')}`);
   if (!errors.length) {
     try { writeFileSync(counter, '0'); } catch { /* ignore */ }
-    return undefined;
+    return comments ? { systemMessage: `DesignHub: ${comments} review comments are still open (designhub comments).` } : undefined;
   }
   let rounds = 0;
   try { rounds = Number(readFileSync(counter, 'utf8')) || 0; } catch { /* first round */ }
@@ -208,7 +229,7 @@ export function preBash(i: HookInput): unknown {
 export function postBash(i: HookInput): unknown {
   const project = rootOf(i);
   const cmd = i.tool_input?.command ?? '';
-  const moved = segments(cmd).some((seg) => { const [b = '', sub = ''] = seg.split(/\s+/); return b.split('/').pop() === 'git' && GIT_MOVES.has(sub); });
+  const moved = DESIGNHUB_WRITE.test(cmd) || segments(cmd).some((seg) => { const [b = '', sub = ''] = seg.split(/\s+/); return b.split('/').pop() === 'git' && GIT_MOVES.has(sub); });
   const hit: string[] = [];
   for (const d of systemDirs(project)) {
     const root = join(project, d);

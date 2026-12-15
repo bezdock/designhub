@@ -6,7 +6,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 /** Commands the native binary implements. `check` stays in Node and adds the native screen check. */
-export const NATIVE = new Set(['ctx', 'q', 'tokens', 'component', 'screens', 'screen', 'flow', 'comments', 'questions', 'ask', 'play', 'drift', 'op', 'new', 'diff', 'render', 'gen']);
+export const NATIVE = new Set(['put', 'ctx', 'q', 'tokens', 'component', 'screens', 'screen', 'flow', 'comments', 'questions', 'ask', 'play', 'drift', 'op', 'new', 'diff', 'render', 'gen']);
 
 /** npm package that carries the binary for this platform. */
 export function platformPackage(platform = process.platform, arch = process.arch): string {

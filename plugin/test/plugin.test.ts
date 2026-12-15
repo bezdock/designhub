@@ -61,7 +61,10 @@ describe('hooks (bundled)', () => {
     const ctx = hook('session-start', {}, root).hookSpecificOutput.additionalContext as string;
     expect(ctx).toMatch(/^DesignHub manifest \(design\/\): \{"v":1,"gen":1,"name":"Ledgerline"/);
     expect(ctx).toContain('- component card: Card needs a border in dark mode');
-    expect(ctx.length / 3).toBeLessThan(260);
+    expect(ctx).toContain('- c-0001 ledger#balance: "You are owed" alone is vague.');
+    expect(ctx).toContain('1 open questions for the human');
+    // manifest and rules stay small; open comments add the reviewer's own words
+    expect((ctx.length - ctx.split('\n').filter((l) => l.startsWith('- c-')).join('').length) / 3).toBeLessThan(340);
   });
 
   it('session-start points to bootstrap when there is no design/', () => {
@@ -97,7 +100,8 @@ describe('hooks (bundled)', () => {
 
   it('stop blocks on new violations for at most 3 rounds', () => {
     const r2 = repoCopy();
-    expect(hook('stop', { session_id: 's1' }, r2)).toBeUndefined();
+    // nothing to fix: open review comments are a note, never a block
+    expect(hook('stop', { session_id: 's1' }, r2)).toEqual({ systemMessage: 'DesignHub: 1 review comments are still open (designhub comments).' });
     writeFileSync(join(r2, 'src/New.tsx'), 'export const N = () => <p style={{ color: "#123456" }} />;\n');
     const sid = `s${Date.now()}`;
     for (let i = 1; i <= 3; i++) {
@@ -107,6 +111,47 @@ describe('hooks (bundled)', () => {
       expect(r.reason).toContain('src/New.tsx:1 hardcoded-color');
     }
     expect(hook('stop', { session_id: sid }, r2).systemMessage).toMatch(/remain after 3 rounds/);
+  });
+});
+
+describe('hooks and screens', () => {
+  const NATIVE = join(REPO, 'target/debug/designhub-native');
+  const withNative = (event: string, input: object, root: string) => {
+    const r = spawnSync(process.execPath, [HOOK, event], { input: JSON.stringify(input), encoding: 'utf8', env: { ...process.env, CLAUDE_PROJECT_DIR: root, DESIGNHUB_NATIVE: NATIVE } });
+    expect(r.stderr).toBe('');
+    return r.stdout ? JSON.parse(r.stdout) : undefined;
+  };
+
+  it('pre-edit refuses to start code for a screen that is not approved', () => {
+    const root = repoCopy();
+    const r = hook('pre-edit', { tool_input: { file_path: join(root, 'src/screens/Settings.tsx'), content: 'export {}' } }, root).hookSpecificOutput;
+    expect(r.permissionDecision).toBe('deny');
+    expect(r.permissionDecisionReason).toContain('builds screen settings, which is draft');
+    expect(hook('pre-edit', { tool_input: { file_path: join(root, 'src/Other.tsx'), content: 'export {}' } }, root)).toBeUndefined();
+  });
+
+  it('post-bash accepts design/ changes made by designhub commands', () => {
+    const root = repoCopy();
+    hook('session-start', {}, root);
+    execFileSync(NATIVE, ['--root', root, 'op', 'ledger', 'set #balance pad=space.8']);
+    expect(hook('post-bash', { tool_input: { command: 'designhub op ledger "set #balance pad=space.8"' } }, root)).toBeUndefined();
+    execFileSync(NATIVE, ['--root', root, 'op', 'ledger', 'set #balance pad=space.6']);
+    expect(hook('post-bash', { tool_input: { command: 'echo hi' } }, root).decision).toBe('block');
+  });
+
+  it('stop blocks when code for an approved screen drifts from it', () => {
+    const root = repoCopy();
+    const f = join(root, 'design/screens/ledger.screen');
+    writeFileSync(f, readFileSync(f, 'utf8').replace('status in_review by=agent', 'status approved by=akhiakl'));
+    execFileSync(NATIVE, ['--root', root, 'gen', 'ledger']);
+    const g = (...a: string[]) => execFileSync('git', a, { cwd: root, stdio: 'ignore' });
+    g('-c', 'user.name=t', '-c', 'user.email=t@t', 'add', '-A');
+    g('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'gen');
+    const code = join(root, 'src/screens/Ledger.tsx');
+    writeFileSync(code, readFileSync(code, 'utf8').replace('data-dh="ledger#page/balance"', 'data-dh="ledger#page/total"'));
+    const r = withNative('stop', { session_id: `d${Date.now()}` }, root);
+    expect(r.decision).toBe('block');
+    expect(r.reason).toContain('#page/balance (stack) is in the screen but not in the code');
   });
 });
 
@@ -181,11 +226,11 @@ describe('ci status guard', () => {
 });
 
 describe('bundled MCP server', () => {
-  it('starts over stdio and serves the 9 tools', async () => {
+  it('starts over stdio and serves the 10 tools', async () => {
     const client = new Client({ name: 't', version: '0' });
     await client.connect(new StdioClientTransport({ command: process.execPath, args: [join(PLUGIN, 'dist/mcp.mjs')], env: { ...process.env, DESIGNHUB_ROOT: FIXTURE } as Record<string, string> }));
     const { tools } = await client.listTools();
-    expect(tools).toHaveLength(9);
+    expect(tools).toHaveLength(10);
     const r = await client.callTool({ name: 'design_manifest', arguments: {} });
     expect((r.content as { text: string }[])[0]!.text).toContain('"name":"Ledgerline"');
     await client.close();

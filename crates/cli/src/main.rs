@@ -35,6 +35,7 @@ Check
 Write (validated before writing; approved screens move back to in_review)
   op <screen> <op>...          set, insert, move, remove, use, state, on, off, head, status
   new <screen|pattern> <id>    create from stdin
+  put <brief.md|ia.json|fixtures/x.json|journeys/x.md>   write a discovery file from stdin (status in_review)
   ask <topic> <question> --option <text>... [--recommended n]
   comments done <id> --fix <sha> [reply]
   comments add <anchor> <text>
@@ -481,6 +482,38 @@ fn cmd(root: &Path, a: &Args, o: &mut Out) -> R {
             write_file(root, &file, &body)?;
             diag_lines(o, &diags);
             o.line(format!("{file} rev {}", gen::rev(&body)));
+        }
+        "put" => {
+            let rel = rest.first().ok_or("put needs a path inside design/")?.trim_start_matches("design/").to_string();
+            let ok_path = rel == "brief.md"
+                || rel == "ia.json"
+                || (rel.starts_with("fixtures/") && rel.ends_with(".json"))
+                || (rel.starts_with("journeys/") && rel.ends_with(".md"));
+            if !ok_path || rel.contains("..") {
+                return Err("put writes brief.md, ia.json, fixtures/<name>.json or journeys/<name>.md; screens use new and op".into());
+            }
+            let mut body = String::new();
+            std::io::stdin().read_to_string(&mut body).map_err(|e| e.to_string())?;
+            if rel.ends_with(".json") {
+                let mut v: serde_json::Value = serde_json::from_str(&body).map_err(|e| format!("invalid JSON: {e}"))?;
+                if rel == "ia.json" {
+                    v["$extensions"] = serde_json::json!({ "designhub": { "status": "in_review", "by": "agent" } });
+                }
+                body = serde_json::to_string_pretty(&v).unwrap_or_default() + "\n";
+            } else {
+                let (_, text) = designhub_core::design::front_matter(&body);
+                let problems = validate::copy_problems(&text);
+                if !problems.is_empty() {
+                    return Err(format!("not written: {}", problems.join("; ")));
+                }
+                body = format!("---\nstatus: in_review\nby: agent\n---\n{}", text.trim_start());
+                if !body.ends_with('\n') {
+                    body.push('\n');
+                }
+            }
+            let file = format!("design/{rel}");
+            write_file(root, &file, &body)?;
+            o.line(format!("{file} in_review"));
         }
         "diff" => {
             let id = rest.first().ok_or("diff needs a screen id")?;

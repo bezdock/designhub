@@ -1,5 +1,5 @@
 import { join } from 'node:path';
-import { loadDesign, loadWorkspace, PROPOSE_KINDS, systemFor } from '@designhub/format';
+import { loadDesign, loadWorkspace, PROPOSE_KINDS, runNativeIn, systemFor } from '@designhub/format';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import * as r from './render.js';
@@ -105,6 +105,14 @@ export function createServer(repoRoot: string): McpServer {
     inputSchema: { ...sys, paths: z.array(z.string()).optional(), write: z.boolean().optional() },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   }, (a) => reply(r.migrateTool(at(a), a)));
+
+  server.registerTool('design_screen', {
+    description: 'Screens, interactions and comments (designhub CLI). args e.g. ["screen","home","--outline"]; ["help"] lists commands.',
+    inputSchema: { ...sys, args: z.array(z.string()).min(1), input: z.string().optional() },
+  }, (a) => {
+    const r = runNativeIn(at(a), a.args, a.input);
+    return reply({ text: r.out || 'ok', ...(r.status === 2 ? { isError: true } : {}) });
+  });
 
   return server;
 }
