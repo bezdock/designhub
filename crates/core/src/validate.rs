@@ -4,9 +4,8 @@ use crate::design::Design;
 use crate::lex::Tok;
 use crate::screen::{breakpoint, is_primitive, Diag, Node, Screen, OVERLAYS, PLATFORMS};
 
-pub const EVENTS: &[&str] = &[
-    "click", "hover", "focus", "submit", "done", "error", "swipe-left", "swipe-right", "long-press", "scroll-end", "key", "enter", "leave",
-];
+pub const EVENTS: &[&str] =
+    &["click", "hover", "focus", "submit", "done", "error", "swipe-left", "swipe-right", "long-press", "scroll-end", "key", "enter", "leave"];
 pub const VERBS: &[&str] = &["go", "back", "state", "open", "close", "focus", "toggle", "set", "haptic"];
 pub const STATUSES: &[&str] = &["draft", "in_review", "approved", "deprecated"];
 
@@ -21,13 +20,31 @@ const ENUM_ATTRS: &[(&str, &[&str])] = &[
     ("fit", &["cover", "contain"]),
     ("style", &["large", "inline", "prominent"]),
 ];
-const FREE_ATTRS: &[&str] = &["each", "max", "cols", "ratio", "slot", "name", "alt", "title", "src", "label", "placeholder", "href", "badge", "detents", "value"];
+const FREE_ATTRS: &[&str] =
+    &["each", "max", "cols", "ratio", "slot", "name", "alt", "title", "src", "label", "placeholder", "href", "badge", "detents", "value"];
 const FLAGS: &[&str] = &["wrap", "grow", "hide", "show", "sticky", "center", "end", "back", "large", "selected", "scroll"];
 
 /// Words that read as filler or hype in product copy.
 pub const SLOP: &[&str] = &[
-    "seamless", "seamlessly", "effortless", "effortlessly", "revolutionary", "cutting-edge", "game-changer", "game-changing", "supercharge",
-    "unleash", "elevate", "empower", "delightful", "magical", "next-level", "world-class", "best-in-class", "robust", "leverage",
+    "seamless",
+    "seamlessly",
+    "effortless",
+    "effortlessly",
+    "revolutionary",
+    "cutting-edge",
+    "game-changer",
+    "game-changing",
+    "supercharge",
+    "unleash",
+    "elevate",
+    "empower",
+    "delightful",
+    "magical",
+    "next-level",
+    "world-class",
+    "best-in-class",
+    "robust",
+    "leverage",
 ];
 
 pub fn copy_problems(s: &str) -> Vec<String> {
@@ -49,7 +66,11 @@ pub fn copy_problems(s: &str) -> Vec<String> {
 
 fn is_raw_value(w: &str) -> bool {
     w.starts_with('#') && w.len() > 3 && w[1..].chars().all(|c| c.is_ascii_hexdigit())
-        || w.ends_with("px") || w.ends_with("rem") || w.ends_with("ms") || w.starts_with("rgb") || w.starts_with("oklch")
+        || w.ends_with("px")
+        || w.ends_with("rem")
+        || w.ends_with("ms")
+        || w.starts_with("rgb")
+        || w.starts_with("oklch")
         || w.parse::<f64>().is_ok()
 }
 
@@ -153,7 +174,16 @@ impl Ctx<'_> {
                             }
                             continue;
                         }
-                        if parts.iter().any(|p| p == k) || k == "icon" || k == "slot" || k == "w" || k == "grow" || k == "label" || k == "placeholder" || k == "value" || k == "badge" {
+                        if parts.iter().any(|p| p == k)
+                            || k == "icon"
+                            || k == "slot"
+                            || k == "w"
+                            || k == "grow"
+                            || k == "label"
+                            || k == "placeholder"
+                            || k == "value"
+                            || k == "badge"
+                        {
                             if k == "icon" {
                                 if let Some(w) = v.word() {
                                     if !self.d.icons.contains(w) {
@@ -163,7 +193,14 @@ impl Ctx<'_> {
                             }
                             continue;
                         }
-                        self.e(line, "prop", format!("{kind}: `{k}` is not a prop or anatomy part ({})", props.iter().map(|(p, _)| p.as_str()).chain(parts.iter().map(String::as_str)).collect::<Vec<_>>().join(", ")));
+                        self.e(
+                            line,
+                            "prop",
+                            format!(
+                                "{kind}: `{k}` is not a prop or anatomy part ({})",
+                                props.iter().map(|(p, _)| p.as_str()).chain(parts.iter().map(String::as_str)).collect::<Vec<_>>().join(", ")
+                            ),
+                        );
                         continue;
                     }
                     if DIM_ATTRS.contains(&k) {
@@ -270,7 +307,10 @@ pub fn validate_screen(d: &Design, s: &Screen, file_id: &str) -> Vec<Diag> {
             c.e(s.header_line, "header", format!("unexpected `{t}` in the header (flags: entry, end)"));
         }
     }
-    let ex = d.expanded(&s.id).filter(|_| d.screen_or_pattern(&s.id).is_some_and(|x| std::ptr::eq(x, s))).unwrap_or_else(|| crate::screen::expand(s, &|n| d.patterns.get(n).cloned()));
+    let ex = d
+        .expanded(&s.id)
+        .filter(|_| d.screen_or_pattern(&s.id).is_some_and(|x| std::ptr::eq(x, s)))
+        .unwrap_or_else(|| crate::screen::expand(s, &|n| d.patterns.get(n).cloned()));
     let total = ex.nodes.len();
     if total > 200 {
         c.e(0, "size", format!("{total} nodes: split the screen or use patterns (max 200)"));
@@ -340,14 +380,22 @@ pub fn validate_screen(d: &Design, s: &Screen, file_id: &str) -> Vec<Diag> {
     }
     for st in s.all_states() {
         if st != "default" && !used_states.contains(&st) {
-            c.e(s.meta_lines.iter().find(|(k, _)| k == "states").map(|x| x.1).unwrap_or(s.header_line), "state", format!("state {st} is declared but nothing changes in it: add @{st} nodes or overrides"));
+            c.e(
+                s.meta_lines.iter().find(|(k, _)| k == "states").map(|x| x.1).unwrap_or(s.header_line),
+                "state",
+                format!("state {st} is declared but nothing changes in it: add @{st} nodes or overrides"),
+            );
         }
     }
     // bindings against the fixture
     if s.kind == "screen" {
         let data = d.data(s, "default");
         if s.data.is_some() && data.is_null() {
-            c.e(s.meta_lines.iter().find(|(k, _)| k == "data").map(|x| x.1).unwrap_or(0), "data", format!("fixture design/{} not found", s.data.clone().unwrap_or_default()));
+            c.e(
+                s.meta_lines.iter().find(|(k, _)| k == "data").map(|x| x.1).unwrap_or(0),
+                "data",
+                format!("fixture design/{} not found", s.data.clone().unwrap_or_default()),
+            );
         } else if !data.is_null() {
             for i in s.walk() {
                 let n = &s.nodes[i];
@@ -384,7 +432,11 @@ pub fn validate_screen(d: &Design, s: &Screen, file_id: &str) -> Vec<Diag> {
 }
 
 pub fn handler_states(h: &crate::screen::Handler) -> Vec<String> {
-    if h.verb == "state" { h.target.iter().cloned().collect() } else { vec![] }
+    if h.verb == "state" {
+        h.target.iter().cloned().collect()
+    } else {
+        vec![]
+    }
 }
 
 /// The fixture row a node inside `list each=x` binds to.
@@ -430,7 +482,11 @@ fn handler_checks(c: &mut Ctx, h: &crate::screen::Handler) {
                 Some(o) => {
                     let ok = o.overlay();
                     if ok.is_none() {
-                        c.e(h.line, "target", format!("open {t}: {id} is not an overlay (add kind={} to its header)", if kind.is_empty() { "sheet" } else { kind }));
+                        c.e(
+                            h.line,
+                            "target",
+                            format!("open {t}: {id} is not an overlay (add kind={} to its header)", if kind.is_empty() { "sheet" } else { kind }),
+                        );
                     } else if !kind.is_empty() && ok.as_deref() != Some(kind) {
                         c.e(h.line, "target", format!("open {t}: {id} is a {}", ok.unwrap()));
                     }
@@ -495,7 +551,10 @@ pub fn validate_all(d: &Design) -> Vec<(String, Diag)> {
     }
     for q in &d.comments {
         if !matches!(q.status.as_str(), "open" | "addressed" | "resolved") {
-            out.push((q.path.clone(), Diag { line: 0, rule: "comment", msg: format!("status {}: expected open, addressed or resolved", q.status), warn: false }));
+            out.push((
+                q.path.clone(),
+                Diag { line: 0, rule: "comment", msg: format!("status {}: expected open, addressed or resolved", q.status), warn: false },
+            ));
         }
         if q.status == "addressed" && q.fix.is_none() {
             out.push((q.path.clone(), Diag { line: 0, rule: "comment", msg: "addressed comments need fix: <commit>".into(), warn: false }));

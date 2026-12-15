@@ -45,7 +45,14 @@ pub fn edges(d: &Design) -> Vec<Edge> {
                     None => continue,
                 },
             };
-            out.push(Edge { from: id.clone(), node: n.map(|i| ex.node_ref(i)).unwrap_or_default(), event: h.event_label(), verb: h.verb.clone(), to, with: h.with().map(String::from) });
+            out.push(Edge {
+                from: id.clone(),
+                node: n.map(|i| ex.node_ref(i)).unwrap_or_default(),
+                event: h.event_label(),
+                verb: h.verb.clone(),
+                to,
+                with: h.with().map(String::from),
+            });
         }
     }
     out
@@ -100,13 +107,22 @@ pub fn check(d: &Design) -> Vec<(String, Diag)> {
         if let Some(kind) = s.overlay() {
             let closes = hs.iter().any(|(_, h)| matches!(h.verb.as_str(), "close" | "back" | "go"));
             if !closes && kind != "toast" {
-                out.push((path.clone(), diag(s.header_line, "dead-end", format!("{kind} has no way to close: add `on key esc -> close` and a close action"), false)));
+                out.push((
+                    path.clone(),
+                    diag(s.header_line, "dead-end", format!("{kind} has no way to close: add `on key esc -> close` and a close action"), false),
+                ));
             }
-            if !hs.iter().any(|(_, h)| h.event == "key" && h.event_arg.as_deref() == Some("esc")) && kind != "toast" && s.platforms().contains(&"web".to_string()) {
+            if !hs.iter().any(|(_, h)| h.event == "key" && h.event_arg.as_deref() == Some("esc"))
+                && kind != "toast"
+                && s.platforms().contains(&"web".to_string())
+            {
                 out.push((path.clone(), diag(s.header_line, "keyboard", format!("{kind}: add `on key esc -> close` so keyboard users can dismiss it"), false)));
             }
         } else if !outgoing && !has_nav && !s.has_flag("end") && !(native && incoming) {
-            out.push((path.clone(), diag(s.header_line, "dead-end", "no way forward or back: add a go/back action, a tab-bar, or mark the header `end`".into(), false)));
+            out.push((
+                path.clone(),
+                diag(s.header_line, "dead-end", "no way forward or back: add a go/back action, a tab-bar, or mark the header `end`".into(), false),
+            ));
         }
         if !incoming && !s.has_flag("entry") && s.overlay().is_none() && d.screens.len() > 1 && !entries(d).contains(id) {
             out.push((path.clone(), diag(s.header_line, "unreachable", "no screen leads here".into(), true)));
@@ -119,7 +135,19 @@ pub fn check(d: &Design) -> Vec<(String, Diag)> {
                     if NON_INTERACTIVE.contains(&nd.kind.as_str()) && !nd.handlers.iter().any(|x| x.event == "key" || x.event == "focus") {
                         let parent_is_list = nd.parent.is_some_and(|p| ex.nodes[p].kind == "list");
                         if !parent_is_list {
-                            out.push((path.clone(), diag(h.line, "keyboard", format!("click on {} ({}) has no keyboard path: use a link, button or tab, or add `on key enter`", ex.node_ref(n.unwrap()), nd.kind), false)));
+                            out.push((
+                                path.clone(),
+                                diag(
+                                    h.line,
+                                    "keyboard",
+                                    format!(
+                                        "click on {} ({}) has no keyboard path: use a link, button or tab, or add `on key enter`",
+                                        ex.node_ref(n.unwrap()),
+                                        nd.kind
+                                    ),
+                                    false,
+                                ),
+                            ));
                         }
                     }
                 }
@@ -127,7 +155,10 @@ pub fn check(d: &Design) -> Vec<(String, Diag)> {
             if GESTURES.contains(&h.event.as_str()) {
                 let alt = hs.iter().any(|(_, x)| !GESTURES.contains(&x.event.as_str()) && x.verb == h.verb && x.target == h.target);
                 if !alt {
-                    out.push((path.clone(), diag(h.line, "gesture-only", format!("{} -> {} has no visible or keyboard alternative", h.event_label(), h.action_label()), false)));
+                    out.push((
+                        path.clone(),
+                        diag(h.line, "gesture-only", format!("{} -> {} has no visible or keyboard alternative", h.event_label(), h.action_label()), false),
+                    ));
                 }
             }
             if let Some(w) = h.with() {
@@ -135,10 +166,16 @@ pub fn check(d: &Design) -> Vec<(String, Diag)> {
                     Some("transition") => {
                         let reduced = d.tokens.get(w).and_then(|t| t.ext.as_ref()).and_then(|e| e.get("reduced")).is_some();
                         if !reduced {
-                            out.push((path.clone(), diag(h.line, "reduced-motion", format!("{w} has no reduced-motion variant ($extensions.designhub.reduced)"), false)));
+                            out.push((
+                                path.clone(),
+                                diag(h.line, "reduced-motion", format!("{w} has no reduced-motion variant ($extensions.designhub.reduced)"), false),
+                            ));
                         }
                     }
-                    Some("duration") => out.push((path.clone(), diag(h.line, "reduced-motion", format!("{w} is a bare duration: use a transition token with a reduced variant"), true))),
+                    Some("duration") => out.push((
+                        path.clone(),
+                        diag(h.line, "reduced-motion", format!("{w} is a bare duration: use a transition token with a reduced variant"), true),
+                    )),
                     _ => {}
                 }
             }
@@ -217,7 +254,11 @@ pub fn play(d: &Design, start: &str, steps: &[String]) -> Result<Vec<String>, St
             s.nodes[i].handlers.iter().find(|h| h.event == event && h.event_arg == ev_arg).cloned()
         };
         let Some(h) = handler else {
-            return Err(format!("{step}: no `on {}` handler{} on {cur}", ev_arg.map(|a| format!("{event} {a}")).unwrap_or(event.to_string()), if target.is_empty() { String::new() } else { format!(" for {target}") }));
+            return Err(format!(
+                "{step}: no `on {}` handler{} on {cur}",
+                ev_arg.map(|a| format!("{event} {a}")).unwrap_or(event.to_string()),
+                if target.is_empty() { String::new() } else { format!(" for {target}") }
+            ));
         };
         let before = if st.overlay.is_some() { format!("{cur}({})", st.ostate) } else { format!("{cur}({})", st.state) };
         let w = h.with().map(|w| format!(" ({w})")).unwrap_or_default();

@@ -3,6 +3,8 @@
 # It then publishes the self-hosting pieces from that tag: the Docker image to ghcr.io/bezdock/designhub and the
 # CLI to npm as @bezdock/designhub, with the repository secret NPM_TOKEN when it is set, otherwise with npm trusted
 # publishing (GitHub OIDC). Trusted publishing needs the package on npm with this workflow set as its trusted publisher.
+# The screen commands run designhub-native, built here for six platforms and published as @bezdock/designhub-<os>-<cpu>,
+# which the CLI lists as optional dependencies so npm installs only the one that matches.
 name: release
 on:
   workflow_dispatch:
@@ -94,8 +96,46 @@ jobs:
             GITHUB_SHA=${{ github.sha }}
             GITHUB_REF_NAME=v${{ inputs.version }}
 
-  npm:
+  native:
     needs: release
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - { npm: linux-x64, target: x86_64-unknown-linux-musl, os: ubuntu-latest, musl: true }
+          - { npm: linux-arm64, target: aarch64-unknown-linux-musl, os: ubuntu-24.04-arm, musl: true }
+          - { npm: darwin-x64, target: x86_64-apple-darwin, os: macos-latest }
+          - { npm: darwin-arm64, target: aarch64-apple-darwin, os: macos-latest }
+          - { npm: win32-x64, target: x86_64-pc-windows-msvc, os: windows-latest, exe: .exe }
+          - { npm: win32-arm64, target: aarch64-pc-windows-msvc, os: windows-latest, exe: .exe }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: v${{ inputs.version }}
+      - if: matrix.musl
+        run: sudo apt-get update && sudo apt-get install -y musl-tools
+      - run: rustup target add ${{ matrix.target }}
+      - name: Build designhub-native ${{ inputs.version }}
+        shell: bash
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          sed -i.bak "s/^version = \".*\"/version = \"$VERSION\"/" Cargo.toml
+          cargo build --release -p designhub-cli --target ${{ matrix.target }}
+          mkdir -p out/${{ matrix.npm }}
+          cp target/${{ matrix.target }}/release/designhub-native${{ matrix.exe }} out/${{ matrix.npm }}/
+      - name: The binary runs
+        if: matrix.npm != 'win32-arm64' && matrix.npm != 'darwin-x64'
+        shell: bash
+        run: out/${{ matrix.npm }}/designhub-native${{ matrix.exe }} --version
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-${{ matrix.npm }}
+          path: out
+
+  npm:
+    needs: [release, native]
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -125,6 +165,21 @@ jobs:
       # Trusted publishing needs npm 11.5.1 or later.
       - if: steps.pkg.outputs.ok
         run: npm install -g npm@latest
+      - uses: actions/download-artifact@v4
+        if: steps.pkg.outputs.ok
+        with:
+          pattern: native-*
+          path: artifacts
+          merge-multiple: true
+      - name: Publish @bezdock/designhub-<os>-<cpu>
+        if: steps.pkg.outputs.ok
+        run: |
+          node scripts/native-packages.mjs "$VERSION" artifacts native-packages
+          for d in native-packages/*/; do
+            name="$(node -p "require('./$d/package.json').name")"
+            if npm view "$name@$VERSION" version >/dev/null 2>&1; then echo "::notice::$name@$VERSION is already on npm"; continue; fi
+            (cd "$d" && npm publish --provenance --access public)
+          done
       - name: Publish @bezdock/designhub
         if: steps.pkg.outputs.ok
         working-directory: packages/cli

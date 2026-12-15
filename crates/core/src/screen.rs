@@ -16,8 +16,25 @@
 use crate::lex::{lex, Tok};
 
 pub const PRIMITIVES: &[&str] = &[
-    "shell", "stack", "row", "grid", "frame", "scroll", "text", "media", "icon", "slot", "list", "spacer", "divider",
-    "use", "safe-area", "nav-bar", "tab-bar", "tab", "link",
+    "shell",
+    "stack",
+    "row",
+    "grid",
+    "frame",
+    "scroll",
+    "text",
+    "media",
+    "icon",
+    "slot",
+    "list",
+    "spacer",
+    "divider",
+    "use",
+    "safe-area",
+    "nav-bar",
+    "tab-bar",
+    "tab",
+    "link",
 ];
 pub const BREAKPOINTS: &[(&str, u32)] = &[("md", 768), ("lg", 1280), ("xl", 1600)];
 pub const PLATFORMS: &[&str] = &["web", "ios", "android"];
@@ -202,7 +219,11 @@ impl Screen {
         self.head_word("title").unwrap_or_else(|| self.id.clone())
     }
     pub fn all_states(&self) -> Vec<String> {
-        if self.states.is_empty() { vec!["default".into()] } else { self.states.clone() }
+        if self.states.is_empty() {
+            vec!["default".into()]
+        } else {
+            self.states.clone()
+        }
     }
 
     /// Resolve `#id`, `#id/child`, `path/to/node`, or a unique local id.
@@ -212,7 +233,11 @@ impl Screen {
             let (head, rest) = s.split_once('/').unwrap_or((s, ""));
             let found = self.nodes.iter().position(|n| n.explicit && n.id == head).or_else(|| {
                 let m: Vec<usize> = (0..self.nodes.len()).filter(|&i| self.nodes[i].id == head).collect();
-                if m.len() == 1 { Some(m[0]) } else { None }
+                if m.len() == 1 {
+                    Some(m[0])
+                } else {
+                    None
+                }
             });
             (Some(found?), rest)
         } else {
@@ -235,7 +260,11 @@ impl Screen {
     /// Node ref for messages: `#id` when explicit, else the path.
     pub fn node_ref(&self, i: usize) -> String {
         let n = &self.nodes[i];
-        if n.explicit { format!("#{}", n.id) } else { n.path.clone() }
+        if n.explicit {
+            format!("#{}", n.id)
+        } else {
+            n.path.clone()
+        }
     }
 
     pub fn walk(&self) -> Vec<usize> {
@@ -365,8 +394,18 @@ pub fn parse(src: &str, is_kind: &dyn Fn(&str) -> bool) -> Screen {
             let rest = &toks[1..];
             match first {
                 "states" => s.states = rest.iter().filter_map(|t| t.word().map(String::from)).collect(),
-                "data" => s.data = rest.first().map(|t| match t { Tok::Word(w) | Tok::Str(w) => w.clone(), o => o.to_string() }),
-                "goal" => s.goal = rest.first().map(|t| match t { Tok::Word(w) | Tok::Str(w) => w.clone(), o => o.to_string() }),
+                "data" => {
+                    s.data = rest.first().map(|t| match t {
+                        Tok::Word(w) | Tok::Str(w) => w.clone(),
+                        o => o.to_string(),
+                    })
+                }
+                "goal" => {
+                    s.goal = rest.first().map(|t| match t {
+                        Tok::Word(w) | Tok::Str(w) => w.clone(),
+                        o => o.to_string(),
+                    })
+                }
                 "status" => {
                     for t in rest {
                         match t {
@@ -431,7 +470,16 @@ pub fn parse(src: &str, is_kind: &dyn Fn(&str) -> bool) -> Screen {
                 }
                 _ => {
                     let what = toks.get(k).map(|t| t.to_string()).unwrap_or_default();
-                    err(&mut diags, ln, "kind", if what.is_empty() { "node needs a kind".to_string() } else { format!("unknown kind `{what}`: use a primitive or a component from design/components") });
+                    err(
+                        &mut diags,
+                        ln,
+                        "kind",
+                        if what.is_empty() {
+                            "node needs a kind".to_string()
+                        } else {
+                            format!("unknown kind `{what}`: use a primitive or a component from design/components")
+                        },
+                    );
                 }
             }
             continue;
@@ -439,9 +487,8 @@ pub fn parse(src: &str, is_kind: &dyn Fn(&str) -> bool) -> Screen {
         let kind = head.unwrap().to_string();
         let args = toks[k + 1..].to_vec();
         let explicit = id.is_some();
-        let mut local = id.clone().unwrap_or_else(|| {
-            if kind == "use" { args.first().and_then(|t| t.word()).unwrap_or("use").to_string() } else { kind.clone() }
-        });
+        let mut local =
+            id.clone().unwrap_or_else(|| if kind == "use" { args.first().and_then(|t| t.word()).unwrap_or("use").to_string() } else { kind.clone() });
         let siblings: Vec<usize> = match parent {
             Some(p) => s.nodes[p].children.clone(),
             None => s.roots.clone(),
@@ -461,7 +508,22 @@ pub fn parse(src: &str, is_kind: &dyn Fn(&str) -> bool) -> Screen {
             None => local.clone(),
         };
         let idx = s.nodes.len();
-        s.nodes.push(Node { id: local, explicit, path, kind, args, conds, parent, children: vec![], handlers: vec![], line: ln, end_line: ln, depth: level, comment: lexed.comment, from_pattern: None });
+        s.nodes.push(Node {
+            id: local,
+            explicit,
+            path,
+            kind,
+            args,
+            conds,
+            parent,
+            children: vec![],
+            handlers: vec![],
+            line: ln,
+            end_line: ln,
+            depth: level,
+            comment: lexed.comment,
+            from_pattern: None,
+        });
         match parent {
             Some(p) => s.nodes[p].children.push(idx),
             None => s.roots.push(idx),

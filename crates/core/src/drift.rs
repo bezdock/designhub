@@ -28,7 +28,10 @@ fn ids_in(code: &str, attr: &str, screen: &str) -> BTreeMap<String, String> {
         let start = at + pat.len();
         let end = code[start..].find('"').map(|e| start + e).unwrap_or(code.len());
         let path = code[start..end].to_string();
-        let tag = code[..at].rfind('<').map(|lt| code[lt + 1..at].split(|c: char| c.is_whitespace() || c == '>').next().unwrap_or("").to_string()).unwrap_or_default();
+        let tag = code[..at]
+            .rfind('<')
+            .map(|lt| code[lt + 1..at].split(|c: char| c.is_whitespace() || c == '>').next().unwrap_or("").to_string())
+            .unwrap_or_default();
         out.entry(path).or_insert(tag);
         from = end;
     }

@@ -98,7 +98,8 @@ fn ts_type(v: &Value, indent: usize) -> String {
                     x => other = Some(x.clone()),
                 }
             }
-            let inner = if !merged.is_empty() { ts_type(&Value::Object(merged), indent) } else { other.map(|o| ts_type(&o, indent)).unwrap_or("unknown".into()) };
+            let inner =
+                if !merged.is_empty() { ts_type(&Value::Object(merged), indent) } else { other.map(|o| ts_type(&o, indent)).unwrap_or("unknown".into()) };
             format!("{inner}[]")
         }
         Value::Object(o) => {
@@ -307,7 +308,13 @@ fn class_expr(g: &G, i: usize) -> String {
     fixed.extend(tw_for(g.d, &n.kind, args_of(n)));
     // breakpoint-only node
     if let Some(bp) = n.conds.iter().find(|c| breakpoint(c).is_some()) {
-        let disp = if base_tw(&n.kind).starts_with("flex") { "flex" } else if n.kind == "grid" { "grid" } else { "block" };
+        let disp = if base_tw(&n.kind).starts_with("flex") {
+            "flex"
+        } else if n.kind == "grid" {
+            "grid"
+        } else {
+            "block"
+        };
         fixed.insert(0, "hidden".into());
         fixed.push(format!("{bp}:{disp}"));
     }
@@ -353,12 +360,7 @@ fn nav_call(g: &G, h: &Handler, row: Option<&str>) -> String {
     match h.verb.as_str() {
         "go" => {
             let target = h.target.clone().unwrap_or_default();
-            let mut params: Vec<String> = h
-                .attrs
-                .iter()
-                .filter(|(k, _)| k != "with")
-                .map(|(k, v)| format!("{k}: {}", g.value_expr(v, row)))
-                .collect();
+            let mut params: Vec<String> = h.attrs.iter().filter(|(k, _)| k != "with").map(|(k, v)| format!("{k}: {}", g.value_expr(v, row))).collect();
             if params.is_empty() {
                 if let (Some(r), Some(route)) = (row, g.d.screens.get(&target).and_then(|s| s.route())) {
                     for seg in route.split('/').filter_map(|s| s.strip_prefix(':')) {
@@ -489,7 +491,10 @@ fn component_props(g: &G, i: usize, row: Option<&str>) -> (Vec<String>, Option<S
             }
             Tok::Str(_) | Tok::Bind(_) if label.is_none() => label = g.text_expr(t, row),
             Tok::Kv(k, v) if k != "slot" => {
-                if props.iter().any(|(p, _)| p == k) || parts.contains(k) || matches!(k.as_str(), "icon" | "placeholder" | "label" | "value" | "href" | "badge" | "title" | "alt") {
+                if props.iter().any(|(p, _)| p == k)
+                    || parts.contains(k)
+                    || matches!(k.as_str(), "icon" | "placeholder" | "label" | "value" | "href" | "badge" | "title" | "alt")
+                {
                     out.push(format!("{}={}", camel(k), g.prop_expr(v, row)));
                 }
             }
@@ -701,7 +706,8 @@ fn keys_effect(g: &mut G, depth: usize) -> Vec<String> {
     let pad = "  ".repeat(depth);
     lines.push(format!("{pad}useEffect(() => {{"));
     lines.push(format!("{pad}  const onKey = (e: KeyboardEvent) => {{"));
-    lines.push(format!("{pad}    if (e.target instanceof HTMLElement && e.target.closest('input, textarea, [contenteditable]') && e.key !== 'Escape') return;"));
+    lines
+        .push(format!("{pad}    if (e.target instanceof HTMLElement && e.target.closest('input, textarea, [contenteditable]') && e.key !== 'Escape') return;"));
     for h in &hs {
         let k = key_name(h.event_arg.as_deref().unwrap_or(""));
         lines.push(format!("{pad}    if (e.key === {}) {};", js(&k), nav_call(g, h, None)));
@@ -968,8 +974,24 @@ fn rn_style(g: &mut G, kind: &str, args: &[Tok]) -> Vec<String> {
                     ("fg", _) if is_tok => st.push(format!("color: {}", tok(g, &w))),
                     ("border", _) if is_tok => st.extend(["borderWidth: 1".into(), format!("borderColor: {}", tok(g, &w))]),
                     ("type", _) if is_tok => st.push(format!("...{}", tok(g, &w))),
-                    ("align", a) => st.push(format!("alignItems: '{}'", match a { "start" => "flex-start", "end" => "flex-end", x => x })),
-                    ("justify", j) => st.push(format!("justifyContent: '{}'", match j { "start" => "flex-start", "end" => "flex-end", "between" => "space-between", "around" => "space-around", x => x })),
+                    ("align", a) => st.push(format!(
+                        "alignItems: '{}'",
+                        match a {
+                            "start" => "flex-start",
+                            "end" => "flex-end",
+                            x => x,
+                        }
+                    )),
+                    ("justify", j) => st.push(format!(
+                        "justifyContent: '{}'",
+                        match j {
+                            "start" => "flex-start",
+                            "end" => "flex-end",
+                            "between" => "space-between",
+                            "around" => "space-around",
+                            x => x,
+                        }
+                    )),
                     ("ratio", r) => st.push(format!("aspectRatio: {}", r.replace(':', " / "))),
                     _ => {}
                 }
@@ -1048,7 +1070,8 @@ fn expo_node(g: &mut G, i: usize, depth: usize, row: Option<&str>) {
     if !native_platform_ok(&n) {
         return;
     }
-    let mut tests: Vec<String> = n.conds.iter().filter(|c| breakpoint(c).is_none() && !PLATFORMS.contains(&c.as_str())).map(|s| format!("state === {}", js(s))).collect();
+    let mut tests: Vec<String> =
+        n.conds.iter().filter(|c| breakpoint(c).is_none() && !PLATFORMS.contains(&c.as_str())).map(|s| format!("state === {}", js(s))).collect();
     if let Some(p) = platform_test(&n) {
         tests.push(format!("({p})"));
     }
@@ -1127,11 +1150,17 @@ fn expo_node(g: &mut G, i: usize, depth: usize, row: Option<&str>) {
             "nav-bar" => {
                 let title = n.attr("title").and_then(|t| g.text_expr(t, row)).unwrap_or(text);
                 let large = n.attr_word("style") == Some("large") || n.has_word("large");
-                g.line(d, &format!("<View{key} {tid} style={{{{ flexDirection: 'row', alignItems: 'center', minHeight: 44, paddingHorizontal: 16, gap: 8 }}}}>"));
+                g.line(
+                    d,
+                    &format!("<View{key} {tid} style={{{{ flexDirection: 'row', alignItems: 'center', minHeight: 44, paddingHorizontal: 16, gap: 8 }}}}>"),
+                );
                 if n.has_word("back") {
                     let back = hp.iter().find(|p| p.starts_with("onPress=")).cloned().unwrap_or("onPress={() => nav({ back: true })}".into());
                     g.icons.insert("arrow-left".into());
-                    g.line(d + 1, &format!("<Pressable testID=\"{}/back\" accessibilityRole=\"button\" accessibilityLabel=\"Back\" hitSlop={{12}} {back}>", g.path(i)));
+                    g.line(
+                        d + 1,
+                        &format!("<Pressable testID=\"{}/back\" accessibilityRole=\"button\" accessibilityLabel=\"Back\" hitSlop={{12}} {back}>", g.path(i)),
+                    );
                     g.line(d + 2, "<Icon name=\"arrow-left\" />");
                     g.line(d + 1, "</Pressable>");
                 }
@@ -1263,7 +1292,13 @@ fn expo_component(g: &mut G, name: &str) -> String {
     }
     let comp = pascal(name);
     let mut o = String::new();
-    let mut ptypes: Vec<String> = vec!["testID?: string".into(), "label?: string".into(), "style?: StyleProp<ViewStyle>".into(), "onPress?: () => void".into(), "onLongPress?: () => void".into()];
+    let mut ptypes: Vec<String> = vec![
+        "testID?: string".into(),
+        "label?: string".into(),
+        "style?: StyleProp<ViewStyle>".into(),
+        "onPress?: () => void".into(),
+        "onLongPress?: () => void".into(),
+    ];
     for (p, vs) in &props {
         ptypes.push(format!("{}?: {}", camel(p), vs.iter().map(|v| js(v)).collect::<Vec<_>>().join(" | ")));
     }
@@ -1280,15 +1315,28 @@ fn expo_component(g: &mut G, name: &str) -> String {
     ptypes.push("onTouchEnd?: (e: GestureResponderEvent) => void".into());
     let _ = writeln!(o, "type {comp}Props = {{ {} }};\n", ptypes.join("; "));
     let names: Vec<String> = props.iter().map(|(p, _)| camel(p)).chain(parts.iter().filter(|p| *p != "label").map(|p| camel(p))).collect();
-    let _ = writeln!(o, "function {comp}({{ testID, label, style, onPress, onLongPress, icon, placeholder, loading, disabled, onTouchStart, onTouchEnd{} }}: {comp}Props) {{", names.iter().map(|n| format!(", {n}")).collect::<String>());
+    let _ = writeln!(
+        o,
+        "function {comp}({{ testID, label, style, onPress, onLongPress, icon, placeholder, loading, disabled, onTouchStart, onTouchEnd{} }}: {comp}Props) {{",
+        names.iter().map(|n| format!(", {n}")).collect::<String>()
+    );
     o.push_str("  const t = useTokens();\n");
     let vstyle = |part: &str| -> String {
-        let xs: Vec<String> = variant_styles.iter().filter(|(_, _, p, _)| p == part).map(|(pn, v, _, decl)| format!("{pn} === {} ? {{ {decl} }} : null", js(v))).collect();
-        if xs.is_empty() { String::new() } else { format!(", {}", xs.join(", ")) }
+        let xs: Vec<String> =
+            variant_styles.iter().filter(|(_, _, p, _)| p == part).map(|(pn, v, _, decl)| format!("{pn} === {} ? {{ {decl} }} : null", js(v))).collect();
+        if xs.is_empty() {
+            String::new()
+        } else {
+            format!(", {}", xs.join(", "))
+        }
     };
     let interactive = matches!(role, "button" | "link" | "tab" | "option" | "switch" | "checkbox");
     let tag = if interactive { "Pressable" } else { "View" };
-    let a11y = if interactive { format!(" accessibilityRole=\"{role}\" accessibilityState={{{{ disabled: !!disabled, busy: !!loading }}}} disabled={{disabled}} onPress={{onPress}} onLongPress={{onLongPress}}") } else { String::new() };
+    let a11y = if interactive {
+        format!(" accessibilityRole=\"{role}\" accessibilityState={{{{ disabled: !!disabled, busy: !!loading }}}} disabled={{disabled}} onPress={{onPress}} onLongPress={{onLongPress}}")
+    } else {
+        String::new()
+    };
     let _ = writeln!(o, "  return (\n    <{tag} testID={{testID}} onTouchStart={{onTouchStart}} onTouchEnd={{onTouchEnd}}{a11y} style={{[{{ flexDirection: 'row', alignItems: 'center', {} }}{}, style]}}>", root.join(", "), vstyle("root"));
     o.push_str("      {icon ? <Icon name={icon} /> : null}\n");
     let has_label = parts.iter().any(|p| p == "label");
@@ -1296,19 +1344,34 @@ fn expo_component(g: &mut G, name: &str) -> String {
     let trailing = ["amount", "value", "trailing", "badge", "status", "count"];
     o.push_str("      <View style={{ flex: 1 }}>\n");
     if has_label || parts.is_empty() {
-        let _ = writeln!(o, "        {{label ? <Text style={{[{{ {} }}{}]}}>{{label}}</Text> : null}}", part_styles.get("label").map(|v| v.join(", ")).unwrap_or_default(), vstyle("label"));
+        let _ = writeln!(
+            o,
+            "        {{label ? <Text style={{[{{ {} }}{}]}}>{{label}}</Text> : null}}",
+            part_styles.get("label").map(|v| v.join(", ")).unwrap_or_default(),
+            vstyle("label")
+        );
     }
     if role == "textbox" {
         let _ = writeln!(o, "        <TextInput placeholder={{placeholder}} accessibilityLabel={{label}} placeholderTextColor={{t.muted}} style={{{{ color: t.text, minHeight: 44 }}}} />");
     }
     for p in parts.iter().filter(|p| secondary.contains(&p.as_str())) {
         let v = camel(p);
-        let _ = writeln!(o, "        {{{v} ? <Text style={{[{{ {} }}{}]}}>{{{v}}}</Text> : null}}", part_styles.get(p).map(|v| v.join(", ")).unwrap_or_default(), vstyle(p));
+        let _ = writeln!(
+            o,
+            "        {{{v} ? <Text style={{[{{ {} }}{}]}}>{{{v}}}</Text> : null}}",
+            part_styles.get(p).map(|v| v.join(", ")).unwrap_or_default(),
+            vstyle(p)
+        );
     }
     o.push_str("      </View>\n");
     for p in parts.iter().filter(|p| trailing.contains(&p.as_str())) {
         let v = camel(p);
-        let _ = writeln!(o, "      {{{v} ? <Text style={{[{{ fontVariant: ['tabular-nums'], {} }}{}]}}>{{{v}}}</Text> : null}}", part_styles.get(p).map(|v| v.join(", ")).unwrap_or_default(), vstyle(p));
+        let _ = writeln!(
+            o,
+            "      {{{v} ? <Text style={{[{{ fontVariant: ['tabular-nums'], {} }}{}]}}>{{{v}}}</Text> : null}}",
+            part_styles.get(p).map(|v| v.join(", ")).unwrap_or_default(),
+            vstyle(p)
+        );
     }
     o.push_str("      {loading ? <ActivityIndicator /> : null}\n");
     let _ = writeln!(o, "    </{tag}>\n  );\n}}\n");
@@ -1333,7 +1396,12 @@ fn expo(d: &Design, s: &Screen, src_rev: &str) -> Vec<GenFile> {
     let mut o = header(s, src_rev);
     o.push_str("import { useState } from 'react';\n");
     o.push_str("import { ActivityIndicator, Image, Platform, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View, type GestureResponderEvent, type StyleProp, type ViewStyle } from 'react-native';\n");
-    let _ = writeln!(o, "import {{ Icon, {}useTokens, type Nav }} from {};\n", if g.uses_gestures { "gestures, " } else { "" }, js(&rel_import(&path, &format!("{}/dh.tsx", path.rsplit_once('/').map(|x| x.0).unwrap_or(".")))));
+    let _ = writeln!(
+        o,
+        "import {{ Icon, {}useTokens, type Nav }} from {};\n",
+        if g.uses_gestures { "gestures, " } else { "" },
+        js(&rel_import(&path, &format!("{}/dh.tsx", path.rsplit_once('/').map(|x| x.0).unwrap_or("."))))
+    );
     o.push_str(&dtype);
     let _ = writeln!(o, "export type {comp}State = {};\n", states.iter().map(|x| js(x)).collect::<Vec<_>>().join(" | "));
     let mut props = Vec::new();
@@ -1426,7 +1494,11 @@ pub fn expo_helper(d: &Design, dir: &str, icons: &BTreeSet<String>, tokens: &BTr
     let has_dark = themes.iter().any(|t| t.as_deref() == Some("dark"));
     let _ = writeln!(o, "type Tokens = (typeof THEMES)[{}] & Record<string, any>;\n", js(&first));
     if has_dark {
-        let _ = writeln!(o, "export function useTokens(): Tokens {{\n  return (useColorScheme() === 'dark' ? THEMES.dark : THEMES[{}]) as Tokens;\n}}\n", js(&first));
+        let _ = writeln!(
+            o,
+            "export function useTokens(): Tokens {{\n  return (useColorScheme() === 'dark' ? THEMES.dark : THEMES[{}]) as Tokens;\n}}\n",
+            js(&first)
+        );
     } else {
         let _ = writeln!(o, "export function useTokens(): Tokens {{\n  useColorScheme();\n  return THEMES[{}] as Tokens;\n}}\n", js(&first));
     }

@@ -21,6 +21,10 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - name: Rust core and native CLI
+        run: |
+          cargo fmt --check
+          cargo test --workspace -q
       - run: pnpm test
       - name: Built files are committed (design/generated, schemas)
         run: git diff --exit-code

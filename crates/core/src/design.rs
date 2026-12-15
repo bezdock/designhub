@@ -97,10 +97,7 @@ fn file_name(p: &str) -> &str {
 
 fn in_dir<'a>(files: &'a BTreeMap<String, String>, dir: &str, ext: &str) -> Vec<(&'a String, &'a String)> {
     let prefix = format!("{D}{dir}/");
-    files
-        .iter()
-        .filter(|(p, _)| p.starts_with(&prefix) && !p[prefix.len()..].contains('/') && p.ends_with(ext))
-        .collect()
+    files.iter().filter(|(p, _)| p.starts_with(&prefix) && !p[prefix.len()..].contains('/') && p.ends_with(ext)).collect()
 }
 
 fn flatten(json: &Value, file: &str, theme: Option<&str>, file_status: &str, out: &mut Vec<Token>) {
@@ -175,7 +172,15 @@ impl Design {
             }
             themes.push(t);
         }
-        themes.sort_by(|a, b| if a == "light" { std::cmp::Ordering::Less } else if b == "light" { std::cmp::Ordering::Greater } else { a.cmp(b) });
+        themes.sort_by(|a, b| {
+            if a == "light" {
+                std::cmp::Ordering::Less
+            } else if b == "light" {
+                std::cmp::Ordering::Greater
+            } else {
+                a.cmp(b)
+            }
+        });
         d.themes = themes;
         for t in base {
             d.tokens.insert(t.name.clone(), t);
@@ -207,7 +212,8 @@ impl Design {
                 d.flows.insert(file_name(p).trim_end_matches(".flow.json").to_string(), j);
             }
         }
-        let fixtures: Vec<(String, String)> = d.files.iter().filter(|(p, _)| p.starts_with("design/fixtures/") && p.ends_with(".json")).map(|(p, s)| (p.clone(), s.clone())).collect();
+        let fixtures: Vec<(String, String)> =
+            d.files.iter().filter(|(p, _)| p.starts_with("design/fixtures/") && p.ends_with(".json")).map(|(p, s)| (p.clone(), s.clone())).collect();
         for (p, s) in fixtures {
             if let Some(j) = parse_json(&p, &s, &mut problems) {
                 d.fixtures.insert(p.trim_start_matches(D).to_string(), j);

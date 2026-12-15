@@ -200,7 +200,11 @@ pub fn apply_one(d: &Design, src: &str, op: &str) -> Result<OpResult, String> {
         }
         "move" => {
             let mut p = rest.split_whitespace();
-            let (a, pos, b) = (p.next().ok_or("move <node> <before|after|in> <node>")?, p.next().ok_or("move <node> <before|after|in> <node>")?, p.next().ok_or("move <node> <before|after|in> <node>")?);
+            let (a, pos, b) = (
+                p.next().ok_or("move <node> <before|after|in> <node>")?,
+                p.next().ok_or("move <node> <before|after|in> <node>")?,
+                p.next().ok_or("move <node> <before|after|in> <node>")?,
+            );
             let i = find(&s, a)?;
             let n = s.nodes[i].clone();
             let block: Vec<String> = lines[n.line..=n.end_line].to_vec();
@@ -211,7 +215,9 @@ pub fn apply_one(d: &Design, src: &str, op: &str) -> Result<OpResult, String> {
             let _ = marker;
             let tsrc = tmp.join("\n");
             let ts = parse_with(d, &tsrc);
-            let target = if b == "root" { b.to_string() } else {
+            let target = if b == "root" {
+                b.to_string()
+            } else {
                 // the target's ref may be a path that included the moved node's siblings; resolve on the new tree
                 b.to_string()
             };

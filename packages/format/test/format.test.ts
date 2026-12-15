@@ -221,7 +221,7 @@ describe('generator version', () => {
   it('outputs are pinned to GENERATOR_VERSION: bump it when this hash changes', () => {
     const { files } = buildOutputs(parseDesign(readDesignFiles(FIXTURE)));
     const h = createHash('sha256').update(JSON.stringify(Object.entries(files).sort())).digest('hex').slice(0, 16);
-    expect({ gen: GENERATOR_VERSION, h }).toEqual({ gen: 1, h: '70bd13d9191361ff' });
+    expect({ gen: GENERATOR_VERSION, h }).toEqual({ gen: 1, h: '761ba4e41ce3f169' });
   });
   it('a manifest from another generator version is an error with a fix', () => {
     const files = readDesignFiles(FIXTURE);

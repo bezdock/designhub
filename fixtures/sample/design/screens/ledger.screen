@@ -9,7 +9,7 @@ screen ledger route=/ledgers/:id platform=web,ios,android title="Ledger"
     on click -> back with=motion.transition.pop
   #balance stack gap=space.1 pad=space.6
     text type.body.sm color.text.muted "You are owed"
-    text as=h1 type.heading.lg color.text.default {.balance}
+    text type.heading.lg color.text.default {.balance}
   #entries list each=entries
     list-row label={.what} meta={.who} amount={.amount}
       on click -> open action-sheet entry-actions

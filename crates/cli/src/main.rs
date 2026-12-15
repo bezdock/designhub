@@ -370,14 +370,18 @@ fn cmd(root: &Path, a: &Args, o: &mut Out) -> R {
             let n = d.questions.iter().filter_map(|q| q.id.strip_prefix("q-").and_then(|x| x.parse::<u32>().ok())).max().unwrap_or(0) + 1;
             let id = format!("q-{n:03}");
             let rec = a.flag("recommended").map(|r| format!("recommended: {r}\n")).unwrap_or_default();
-            let body = format!("---\ntopic: {topic}\nstatus: open\n{rec}---\n{question}\n\n{}\n", opts.iter().map(|x| format!("- {x}")).collect::<Vec<_>>().join("\n"));
+            let body = format!(
+                "---\ntopic: {topic}\nstatus: open\n{rec}---\n{question}\n\n{}\n",
+                opts.iter().map(|x| format!("- {x}")).collect::<Vec<_>>().join("\n")
+            );
             write_file(root, &format!("design/questions/{id}.md"), &body)?;
             o.line(format!("{id} open ({topic})"));
         }
         "check" => {
             let diags = validate::validate_all(&d);
             if a.has("json") {
-                let v: Vec<serde_json::Value> = diags.iter().map(|(f, x)| serde_json::json!({"file": f, "line": x.line, "rule": x.rule, "msg": x.msg, "warn": x.warn})).collect();
+                let v: Vec<serde_json::Value> =
+                    diags.iter().map(|(f, x)| serde_json::json!({"file": f, "line": x.line, "rule": x.rule, "msg": x.msg, "warn": x.warn})).collect();
                 o.line(serde_json::to_string(&v).unwrap_or_default());
             } else {
                 let (e, w) = diag_lines(o, &diags);
@@ -406,7 +410,8 @@ fn cmd(root: &Path, a: &Args, o: &mut Out) -> R {
             }
             let f = drift::check(&d, &code, &rest, native);
             if a.has("json") {
-                let v: Vec<serde_json::Value> = f.iter().map(|x| serde_json::json!({"screen": x.screen, "file": x.file, "rule": x.rule, "msg": x.msg, "warn": x.warn})).collect();
+                let v: Vec<serde_json::Value> =
+                    f.iter().map(|x| serde_json::json!({"screen": x.screen, "file": x.file, "rule": x.rule, "msg": x.msg, "warn": x.warn})).collect();
                 o.line(serde_json::to_string(&v).unwrap_or_default());
             } else {
                 for x in &f {
@@ -483,14 +488,18 @@ fn cmd(root: &Path, a: &Args, o: &mut Out) -> R {
             let base = a.flag("base").unwrap_or("HEAD");
             let old = std::process::Command::new("git")
                 .current_dir(root)
-                .args(["show", &format!("{base}:{file}")])
+                .args(["show", &format!("{base}:./{file}")])
                 .output()
                 .ok()
                 .filter(|x| x.status.success())
                 .map(|x| String::from_utf8_lossy(&x.stdout).to_string())
                 .unwrap_or_default();
             let mut files = d.files.clone();
-            files.insert(file.clone(), old);
+            if old.is_empty() {
+                files.remove(&file);
+            } else {
+                files.insert(file.clone(), old);
+            }
             let d_old = Design::from_files(files);
             for l in tree_diff(&d_old, &d, id) {
                 o.line(l);
@@ -501,7 +510,10 @@ fn cmd(root: &Path, a: &Args, o: &mut Out) -> R {
             let tokens_css = fs::read_to_string(root.join("design/generated/tokens.css")).unwrap_or_default();
             let opts = render::Opts {
                 state: a.flag("state").unwrap_or("default").into(),
-                platform: a.flag("platform").map(String::from).unwrap_or_else(|| d.screens.get(id).and_then(|s| s.platforms().first().cloned()).unwrap_or("web".into())),
+                platform: a
+                    .flag("platform")
+                    .map(String::from)
+                    .unwrap_or_else(|| d.screens.get(id).and_then(|s| s.platforms().first().cloned()).unwrap_or("web".into())),
                 theme: a.flag("theme").unwrap_or("light").into(),
                 tokens_css,
                 frame: !a.has("no-frame"),

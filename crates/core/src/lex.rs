@@ -16,7 +16,11 @@ pub enum Tok {
 
 impl Tok {
     pub fn word(&self) -> Option<&str> {
-        if let Tok::Word(w) = self { Some(w) } else { None }
+        if let Tok::Word(w) = self {
+            Some(w)
+        } else {
+            None
+        }
     }
 }
 

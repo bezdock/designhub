@@ -151,8 +151,28 @@ impl Cx<'_> {
                         ("border", _) => write!(c, "border:1px solid {tokv};").ok(),
                         ("shadow", _) => write!(c, "box-shadow:{tokv};").ok(),
                         ("type", _) => write!(c, "font:{tokv};letter-spacing:var({}-letter-spacing,normal);", css_var(w)).ok(),
-                        ("align", a) => write!(c, "align-items:{};", match a { "start" => "flex-start", "end" => "flex-end", x => x }).ok(),
-                        ("justify", j) => write!(c, "justify-content:{};", match j { "start" => "flex-start", "end" => "flex-end", "between" => "space-between", "around" => "space-around", x => x }).ok(),
+                        ("align", a) => write!(
+                            c,
+                            "align-items:{};",
+                            match a {
+                                "start" => "flex-start",
+                                "end" => "flex-end",
+                                x => x,
+                            }
+                        )
+                        .ok(),
+                        ("justify", j) => write!(
+                            c,
+                            "justify-content:{};",
+                            match j {
+                                "start" => "flex-start",
+                                "end" => "flex-end",
+                                "between" => "space-between",
+                                "around" => "space-around",
+                                x => x,
+                            }
+                        )
+                        .ok(),
                         ("cols", n) => write!(c, "grid-template-columns:repeat({n},minmax(0,1fr));").ok(),
                         ("ratio", r) => write!(c, "aspect-ratio:{};", r.replace(':', "/")).ok(),
                         _ => None,
@@ -240,7 +260,7 @@ impl Cx<'_> {
                     "padding-x" => format!("padding-inline:{val};"),
                     "padding-y" => format!("padding-block:{val};"),
                     "gap" => format!("gap:{val};"),
-                    "height" => format!("min-height:{val};"),
+                    "height" => format!("min-height:max({val},var(--dh-min,0px));"),
                     "width" => format!("width:{val};"),
                     "size" => format!("width:{val};height:{val};"),
                     "border-width" => format!("border-width:{val};"),
@@ -463,7 +483,11 @@ impl Cx<'_> {
                 let large = n.attr_word("style") == Some("large") || n.has_word("large");
                 let back = if n.has_word("back") {
                     let icon = if self.d.icons.contains("arrow-left") { self.icon_svg("arrow-left") } else { "&#8249;".into() };
-                    format!("<button type=\"button\" class=\"dh-back\" aria-label=\"Back\" data-dh=\"{}\"{}>{icon}</button>", esc(&format!("{}#{}/back", self.s.id, n.path)), if handlers { " data-dh-on" } else { "" })
+                    format!(
+                        "<button type=\"button\" class=\"dh-back\" aria-label=\"Back\" data-dh=\"{}\"{}>{icon}</button>",
+                        esc(&format!("{}#{}/back", self.s.id, n.path)),
+                        if handlers { " data-dh-on" } else { "" }
+                    )
                 } else {
                     String::new()
                 };
@@ -569,7 +593,11 @@ fn page_defaults(d: &Design) -> String {
     let border = pick(d, "color", &["border.default", "line", "border"]);
     let accent = pick(d, "color", &["action.primary", "accent", "primary"]);
     let raised = pick(d, "color", &["surface.raised", "panel", "surface.alt"]);
+    let muted = pick(d, "color", &["text.muted", "muted", "text.secondary", "fg.muted"]);
     let mut c = String::from(":root{");
+    if let Some(m) = muted {
+        let _ = write!(c, "--dh-muted:{};", var(&m));
+    }
     if let Some(b) = bg {
         let _ = write!(c, "--dh-bg:{};", var(&b));
     }
@@ -670,7 +698,11 @@ pub fn prototype(d: &Design, start: &str, o: &Opts) -> Result<String, String> {
             let node = match n {
                 Some(i) => {
                     let base = format!("{id}#{}", s.nodes[i].path);
-                    if s.nodes[i].kind == "nav-bar" && h.event == "click" { format!("{base}/back") } else { base }
+                    if s.nodes[i].kind == "nav-bar" && h.event == "click" {
+                        format!("{base}/back")
+                    } else {
+                        base
+                    }
                 }
                 None => String::new(),
             };

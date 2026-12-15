@@ -19,13 +19,24 @@ fn lev(a: &str, b: &str) -> usize {
 
 pub fn closest_token(d: &Design, name: &str) -> Option<String> {
     let best = d.tokens.keys().map(|k| (lev(k, name), k)).min_by_key(|x| x.0)?;
-    if best.0 <= 3.max(name.len() / 4) { Some(best.1.clone()) } else { None }
+    if best.0 <= 3.max(name.len() / 4) {
+        Some(best.1.clone())
+    } else {
+        None
+    }
 }
 
 /// Compact CSS-like value for a resolved token.
 pub fn fmt_value(ty: Option<&str>, v: &serde_json::Value) -> String {
     use serde_json::Value as V;
-    let num = |x: &V| x.as_f64().map(|n| { let s = format!("{:.4}", n); s.trim_end_matches('0').trim_end_matches('.').to_string() }).unwrap_or_default();
+    let num = |x: &V| {
+        x.as_f64()
+            .map(|n| {
+                let s = format!("{:.4}", n);
+                s.trim_end_matches('0').trim_end_matches('.').to_string()
+            })
+            .unwrap_or_default()
+    };
     if let Some(a) = crate::design::is_alias(v) {
         return format!("{{{a}}}");
     }
@@ -55,8 +66,14 @@ pub fn fmt_value(ty: Option<&str>, v: &serde_json::Value) -> String {
             format!("{} {}/{} {}", part("fontWeight"), part("fontSize"), part("lineHeight"), part("fontFamily"))
         }
         Some("transition") => format!("{} {}", fmt_value(Some("duration"), &v["duration"]), fmt_value(Some("cubicBezier"), &v["timingFunction"])),
-        Some("fontFamily") => match v { V::Array(a) => a.iter().filter_map(|x| x.as_str()).collect::<Vec<_>>().join(", "), x => x.as_str().unwrap_or("").to_string() },
-        _ => match v { V::String(s) => s.clone(), x => x.to_string() },
+        Some("fontFamily") => match v {
+            V::Array(a) => a.iter().filter_map(|x| x.as_str()).collect::<Vec<_>>().join(", "),
+            x => x.as_str().unwrap_or("").to_string(),
+        },
+        _ => match v {
+            V::String(s) => s.clone(),
+            x => x.to_string(),
+        },
     }
 }
 
@@ -156,7 +173,11 @@ pub fn outline(s: &Screen) -> Vec<String> {
         let n = &s.nodes[i];
         let conds = n.conds.iter().map(|c| format!("@{c} ")).collect::<String>();
         let id = if n.explicit { format!("#{} ", n.id) } else { String::new() };
-        let hs = if n.handlers.is_empty() { String::new() } else { format!(" on:{}", n.handlers.iter().map(|h| h.event_label().replace(' ', "-")).collect::<Vec<_>>().join(",")) };
+        let hs = if n.handlers.is_empty() {
+            String::new()
+        } else {
+            format!(" on:{}", n.handlers.iter().map(|h| h.event_label().replace(' ', "-")).collect::<Vec<_>>().join(","))
+        };
         out.push(format!("{}{conds}{id}{}{hs}", "  ".repeat(n.depth + 1), n.kind));
     }
     for o in &s.overrides {

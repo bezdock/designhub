@@ -1,5 +1,5 @@
 // Bundles the CLI and the workspace packages it uses into dist/, so the npm package has no runtime dependencies.
-import { readFileSync, rmSync } from 'node:fs';
+import { cpSync, readFileSync, rmSync } from 'node:fs';
 import { build } from 'esbuild';
 
 const { version } = JSON.parse(readFileSync(new URL('package.json', import.meta.url), 'utf8'));
@@ -20,3 +20,8 @@ await build({
   banner: { js: "import { createRequire as __cr } from 'node:module'; const require = __cr(import.meta.url);" },
   logLevel: 'warning',
 });
+
+// `designhub demo` copies the sample app from here
+for (const d of ['design', 'src']) {
+  cpSync(new URL(`../../fixtures/sample/${d}`, import.meta.url), new URL(`dist/demo/${d}`, import.meta.url), { recursive: true, filter: (p) => !p.includes('node_modules') });
+}
