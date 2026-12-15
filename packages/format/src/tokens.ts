@@ -76,6 +76,7 @@ export function flattenFile(f: TokenFileEntry, problems: Violation[] = []): Toke
 }
 
 export type TokenSet = Map<string, Token>;
+const isBrand = (file: string) => file.startsWith('design/brand/');
 
 /** All base tokens plus the given theme's overrides (default: first theme). */
 export function tokenSet(design: Design, theme: string | undefined = design.themes[0], problems: Violation[] = []): TokenSet {
@@ -84,12 +85,12 @@ export function tokenSet(design: Design, theme: string | undefined = design.them
     if (f.theme) continue;
     for (const t of flattenFile(f, problems)) {
       const prev = set.get(t.name);
-      if (prev) problems.push({ path: t.file, rule: 'token-duplicate', severity: 'error', msg: `${t.name} also defined in ${prev.file}` });
+      // a local token overrides the brand's; two definitions in the same layer are a mistake
+      if (prev && !(isBrand(prev.file) && !isBrand(t.file))) problems.push({ path: t.file, rule: 'token-duplicate', severity: 'error', msg: `${t.name} also defined in ${prev.file}` });
       set.set(t.name, t);
     }
   }
-  const tf = design.tokenFiles.find((f) => f.theme === theme);
-  if (tf) for (const t of flattenFile(tf, problems)) set.set(t.name, t);
+  for (const tf of design.tokenFiles.filter((f) => f.theme === theme)) for (const t of flattenFile(tf, problems)) set.set(t.name, t);
   return set;
 }
 

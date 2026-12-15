@@ -32,6 +32,7 @@ interface Entry { key: string; loaded: Loaded }
 /** A decision waiting for "Submit review". Keyed by `${entry key}|${item id}`. */
 type Queue = Record<string, DecisionInput & { key: string }>;
 const qid = (key: string, id: string) => `${key}|${id}`;
+const itemAction = (a?: string) => (a === 'approve' || a === 'reject' ? a : undefined);
 interface LogLine { id: number; text: string; error?: boolean }
 
 const fullKey = (t: Target) => `${repoKey(t.repo)}#${targetKey(t)}`;
@@ -168,6 +169,12 @@ export function App() {
       for (const it of ok) next[qid(entry.key, it.id)] = { key: entry.key, id: it.id, action: decision.action, ...(decision.action === 'reject' ? { note: decision.note } : {}) };
       return next;
     });
+  }, []);
+  /** Comments and resolutions queue with the decisions and land in the same commit, as the signed-in user. */
+  const queueNote = useCallback((entry: Entry, d: { action: 'comment'; on: string; note: string } | { action: 'resolve'; id: string }) => {
+    if (!entry.loaded.target.writable) return;
+    const id = d.action === 'comment' ? `comment:${Date.now().toString(36)}` : d.id;
+    setQueue((q) => ({ ...q, [qid(entry.key, id)]: { key: entry.key, id, ...d } }));
   }, []);
   const unqueue = useCallback((key: string, id: string) => setQueue((q) => { const n = { ...q }; delete n[qid(key, id)]; return n; }), []);
   const queued = Object.values(queue);
@@ -325,7 +332,7 @@ export function App() {
                 </div>
                 <ul role="listbox" aria-label={targetLabel(e.loaded.target)} className="grid gap-0.5">
                   {e.items.map((it) => (
-                    <ItemRow key={it.id} item={it} selected={sel?.key === e.key && sel.id === it.id} change={changeOf(e.loaded, it)} queued={queue[qid(e.key, it.id)]?.action}
+                    <ItemRow key={it.id} item={it} selected={sel?.key === e.key && sel.id === it.id} change={changeOf(e.loaded, it)} queued={itemAction(queue[qid(e.key, it.id)]?.action)}
                       errors={blocking(itemViolations(e.loaded, it)).length} thumb={<Thumb design={e.loaded.design} item={it} />} onSelect={() => { setSel({ key: e.key, id: it.id }); setRejecting(false); setOpen(true); }} />
                   ))}
                 </ul>
@@ -340,7 +347,7 @@ export function App() {
           </aside>
           <main className={`min-w-0 md:overflow-y-auto ${detailOpen ? '' : 'max-md:hidden'}`}>
             {current && item ? (
-              <Detail loaded={current.loaded} item={item} busy={busy} rejecting={rejecting} note={note} setNote={setNote} queued={queue[qid(current.key, item.id)]?.action} onUndo={() => unqueue(current.key, item.id)}
+              <Detail loaded={current.loaded} item={item} busy={busy} rejecting={rejecting} note={note} setNote={setNote} queued={itemAction(queue[qid(current.key, item.id)]?.action)} onUndo={() => unqueue(current.key, item.id)}
                 position={position} total={flat.length} onBack={() => { setOpen(false); setRejecting(false); }} onMove={move}
                 onApprove={approve} onStartReject={() => setRejecting(true)} onReject={reject} onCancel={() => setRejecting(false)} />
             ) : null}
@@ -363,7 +370,7 @@ export function App() {
                 </label>
               )}
             </div>
-            {view === 'screens' ? <Screens loaded={catalog.loaded} /> : <Catalog loaded={catalog.loaded} view={view} />}
+            {view === 'screens' ? <Screens loaded={catalog.loaded} queued={queued.filter((x) => x.key === catalog.key)} onNote={(d) => queueNote(catalog, d)} onUnqueue={(id) => unqueue(catalog.key, id)} /> : <Catalog loaded={catalog.loaded} view={view} />}
           </div>
         </main>
       )}
@@ -381,10 +388,11 @@ export function App() {
         </nav>
       )}
 
-      {queued.length > 0 && view === 'inbox' && (
+      {queued.length > 0 && (view === 'inbox' || view === 'screens') && (
         <div role="region" aria-label="Review" className={`fixed inset-x-3 z-30 mx-auto flex max-w-md items-center gap-2 rounded-sheet border border-line bg-raised p-2 pl-4 shadow-lg shadow-edge md:inset-x-auto md:bottom-6 md:left-6 md:w-80 ${detailOpen ? 'bottom-24' : 'bottom-[calc(max(0.75rem,env(safe-area-inset-bottom))+4.75rem)]'}`}>
           <span className="min-w-0 flex-1 text-body-sm text-ink">
             {queued.filter((x) => x.action === 'approve').length} approve · {queued.filter((x) => x.action === 'reject').length} reject
+            {queued.some((x) => x.action === 'comment' || x.action === 'resolve') && ` · ${queued.filter((x) => x.action === 'comment' || x.action === 'resolve').length} comment`}
           </span>
           <Button variant="ghost" onClick={() => setQueue({})} disabled={busy}>Clear</Button>
           <Button variant="approve" kbd="s" onClick={() => void submit()} loading={busy} disabled={busy}>Submit review</Button>

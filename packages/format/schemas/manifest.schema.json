@@ -17,6 +17,9 @@
     "stack": {
       "type": "string"
     },
+    "brand": {
+      "type": "string"
+    },
     "preview": {
       "type": "string"
     },

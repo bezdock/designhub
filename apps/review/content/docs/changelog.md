@@ -12,6 +12,8 @@ Subscribe with the [Atom feed](/changelog.xml). Releases of the plugin and CLI a
 - `designhub gen` builds React, Expo or static HTML from approved screens, and `designhub drift` checks the code still matches.
 - New agent skills for discovery questions, design research and UX/UI expertise, and review comments that agents act on.
 - Screen commands run in a native binary, so agents read less: the sample app takes 16% of the tokens of coding it directly.
+- Shared brand: keep a brand in its own repo and inherit it with `designhub brand add`. Local tokens and components override it. See [Share one brand across projects](/docs/brand).
+- Teams: comment on screens and resolve comments in the review app. Comments are committed under your GitHub login with your review. See [Work as a team](/docs/teams).
 
 ## 2026-12-13
 

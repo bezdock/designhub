@@ -204,6 +204,8 @@ export const Manifest = z
     gen: z.number().int().optional(),
     name: z.string(),
     stack: z.string(),
+    /** the brand repo this system inherits from: owner/repo@sha7 (design/brand.lock.json) */
+    brand: z.string().optional(),
     /** preview deployment URL template; placeholders {pr} {branch} {sha} {path} */
     preview: z.string().optional(),
     themes: z.array(z.string()),

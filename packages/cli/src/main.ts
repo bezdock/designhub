@@ -18,6 +18,7 @@ Commands:
   hook <event> --agent=<a>   Run a guard hook (written by init for Codex CLI and Gemini CLI)
   host [dir]                 Run your own review app with Docker
   demo [dir]                 Write a sample app with screens and open its clickable prototype
+  brand add|pull|status      Inherit a shared brand from its own repo; local tokens override it
 
 Screens (fast native binary):
   ctx [files...]             Context pack: manifest, open comments, what the files use
@@ -166,6 +167,10 @@ async function run(argv: string[]) {
       process.env.DESIGNHUB_CLI ??= 'designhub';
       const { main } = await import('../../../plugin/src/hook.js');
       return main(args);
+    }
+    case 'brand': {
+      const { brand } = await import('./brand.js');
+      return brand(args);
     }
     case 'demo': {
       const { demo } = await import('./demo.js');

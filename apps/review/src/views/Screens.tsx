@@ -5,7 +5,10 @@ import type { Loaded } from '../lib/model';
 import { Icon } from '../ui/Icon';
 import { StatusChip } from '../ui/StatusChip';
 
-type Comment = { id: string; on: string; status: string; text: string };
+type Comment = { id: string; on: string; status: string; text: string; by: string };
+type Queued = { id: string; action: string; on?: string; note?: string };
+export type NoteDecision = { action: 'comment'; on: string; note: string } | { action: 'resolve'; id: string };
+type Notes = { queued: Queued[]; onNote: (d: NoteDecision) => void; onUnqueue: (id: string) => void };
 
 /** design/comments/*.md: front matter (on, status) and the first paragraph. */
 function comments(files: Record<string, string>): Comment[] {
@@ -15,6 +18,7 @@ function comments(files: Record<string, string>): Comment[] {
       id: p.slice('design/comments/'.length, -3),
       on: /^on:[ \t]*(.+)$/m.exec(src)?.[1]?.trim() ?? '',
       status: /^status:[ \t]*(\S+)/m.exec(src)?.[1] ?? 'open',
+      by: /^by:[ \t]*(\S+)/m.exec(src)?.[1] ?? '',
       text: src.replace(/^---[\s\S]*?---\s*/, '').trim().split('\n\n')[0] ?? '',
     }));
 }
@@ -48,7 +52,7 @@ const useRender = (req: Record<string, unknown> | undefined) => {
 };
 
 /** Screens: every screen as a live render, and one screen as a clickable prototype with its checks, diff, comments and variants. */
-export function Screens({ loaded: l }: { loaded: Loaded }) {
+export function Screens({ loaded: l, ...team }: { loaded: Loaded } & Notes) {
   const files = useMemo(() => designFiles(l.head.files), [l.head.files]);
   const css = useMemo(() => { try { return tokensCss(l.design); } catch { return ''; } }, [l.design]);
   const [list, setList] = useState<ScreenInfo[]>();
@@ -65,7 +69,7 @@ export function Screens({ loaded: l }: { loaded: Loaded }) {
   const screens = list.filter((s) => s.kind === 'screen');
   if (!screens.length) return <p className="rounded-panel border border-dashed border-line-strong px-4 py-10 text-center text-body text-ink-muted">No screens in design/ yet. Agents add them with designhub new screen.</p>;
   const cur = screens.find((s) => s.id === open);
-  if (cur) return <ScreenDetail l={l} files={files} css={css} s={cur} variants={screens.filter((v) => v.variant_of === cur.id)} checks={checks.filter((c) => c.file === `design/screens/${cur.id}.screen`)} notes={notes.filter((n) => n.on.split('#')[0] === cur.id)} onBack={() => setOpen(undefined)} onOpen={setOpen} />;
+  if (cur) return <ScreenDetail l={l} files={files} css={css} s={cur} variants={screens.filter((v) => v.variant_of === cur.id)} checks={checks.filter((c) => c.file === `design/screens/${cur.id}.screen`)} notes={notes.filter((n) => n.on.split('#')[0] === cur.id)} onBack={() => setOpen(undefined)} onOpen={setOpen} team={team} />;
   return (
     <ul className="grid grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] gap-x-6 gap-y-8" aria-label="Screens">
       {screens.filter((s) => !s.variant_of).map((s) => {
@@ -100,8 +104,8 @@ function Thumb({ files, css, id, platform }: { files: Record<string, string>; cs
   return <Frame html={html} title={`${id} preview`} scale={0.45} still />;
 }
 
-function ScreenDetail({ l, files, css, s, variants, checks, notes, onBack, onOpen }: {
-  l: Loaded; files: Record<string, string>; css: string; s: ScreenInfo; variants: ScreenInfo[]; checks: CheckLine[]; notes: Comment[]; onBack: () => void; onOpen: (id: string) => void;
+function ScreenDetail({ l, files, css, s, variants, checks, notes, onBack, onOpen, team }: {
+  l: Loaded; files: Record<string, string>; css: string; s: ScreenInfo; variants: ScreenInfo[]; checks: CheckLine[]; notes: Comment[]; onBack: () => void; onOpen: (id: string) => void; team: Notes;
 }) {
   const [state, setState] = useState(s.states[0] ?? 'default');
   const [platform, setPlatform] = useState(s.platforms[0] ?? 'web');
@@ -159,17 +163,7 @@ function ScreenDetail({ l, files, css, s, variants, checks, notes, onBack, onOpe
             <ul className="grid gap-1 font-mono text-code">{diff.map((d, i) => <li key={i} className={d.startsWith('+') ? 'text-approve' : d.startsWith('-') ? 'text-reject' : 'text-ink'}>{d}</li>)}</ul>
           </section>
         )}
-        <section aria-label="Comments" className="grid gap-2">
-          <h3 className="text-title-sm text-ink">Comments</h3>
-          {notes.length ? (
-            <ul className="grid gap-2">{notes.map((n) => (
-              <li key={n.id} className="rounded-panel border border-line bg-panel p-3">
-                <div className="mb-1 flex items-center justify-between gap-2 text-caption text-ink-muted"><span className="font-mono">{n.on}</span><span>{n.status}</span></div>
-                <p className="text-body-sm text-ink">{n.text}</p>
-              </li>
-            ))}</ul>
-          ) : <p className="text-body-sm text-ink-muted">No comments on this screen.</p>}
-        </section>
+        <CommentsSection screen={s.id} notes={notes} team={team} writable={l.target.writable} />
       </div>
     </div>
   );
@@ -208,5 +202,60 @@ export function ScreenReview({ loaded: l, item }: { loaded: Loaded; item: Review
       )}
       <pre className="overflow-x-auto rounded-panel border border-line bg-sunken p-3 font-mono text-code text-ink">{files[item.path]}</pre>
     </div>
+  );
+}
+
+/** Comments on a screen: read them, add one (anchored to the screen or a node), resolve what the agent addressed. */
+function CommentsSection({ screen, notes, team, writable }: { screen: string; notes: Comment[]; team: Notes; writable: boolean }) {
+  const [on, setOn] = useState(screen);
+  const [text, setText] = useState('');
+  const pending = team.queued.filter((q) => q.action === 'comment' && (q.on ?? '').split('#')[0] === screen);
+  const resolving = new Set(team.queued.filter((q) => q.action === 'resolve').map((q) => q.id));
+  const add = () => {
+    if (!text.trim() || !on.trim()) return;
+    team.onNote({ action: 'comment', on: on.trim(), note: text.trim() });
+    setText('');
+  };
+  return (
+    <section aria-label="Comments" className="grid gap-2">
+      <h3 className="text-title-sm text-ink">Comments</h3>
+      {notes.length || pending.length ? (
+        <ul className="grid gap-2">
+          {notes.map((n) => (
+            <li key={n.id} className="rounded-panel border border-line bg-panel p-3">
+              <div className="mb-1 flex flex-wrap items-center justify-between gap-2 text-caption text-ink-muted">
+                <span className="font-mono">{n.on}</span>
+                <span>{n.by ? `@${n.by} · ` : ''}{resolving.has(n.id) ? 'resolving' : n.status}</span>
+              </div>
+              <p className="text-body-sm text-ink">{n.text}</p>
+              {writable && n.status !== 'resolved' && (
+                resolving.has(n.id)
+                  ? <button type="button" className="mt-2 text-caption text-ink-muted underline" onClick={() => team.onUnqueue(n.id)}>Undo resolve</button>
+                  : <button type="button" className="mt-2 text-caption text-ink-muted underline hover:text-ink" onClick={() => team.onNote({ action: 'resolve', id: n.id })}>Resolve</button>
+              )}
+            </li>
+          ))}
+          {pending.map((q) => (
+            <li key={q.id} className="rounded-panel border border-dashed border-line-strong p-3">
+              <div className="mb-1 flex items-center justify-between gap-2 text-caption text-ink-muted"><span className="font-mono">{q.on}</span><span>queued</span></div>
+              <p className="text-body-sm text-ink">{q.note}</p>
+              <button type="button" className="mt-2 text-caption text-ink-muted underline" onClick={() => team.onUnqueue(q.id)}>Remove</button>
+            </li>
+          ))}
+        </ul>
+      ) : <p className="text-body-sm text-ink-muted">No comments on this screen.</p>}
+      {writable && (
+        <div className="grid gap-2">
+          <label className="grid gap-1 text-caption text-ink-muted">On
+            <input value={on} onChange={(e) => setOn(e.target.value)} className="h-8 rounded-control border border-line bg-panel px-2 font-mono text-code text-ink" placeholder={`${screen}#node`} />
+          </label>
+          <label className="grid gap-1 text-caption text-ink-muted">Comment
+            <textarea value={text} onChange={(e) => setText(e.target.value)} rows={3} className="rounded-control border border-line bg-panel p-2 text-body-sm text-ink" placeholder="What should change, and why" />
+          </label>
+          <p className="text-caption text-ink-faint">Sent with your review as a file in design/comments/. Agents read open comments and reply with a fix.</p>
+          <button type="button" onClick={add} disabled={!text.trim()} className="h-8 justify-self-start rounded-control border border-line px-3 text-body-sm text-ink hover:border-accent disabled:opacity-50">Add comment</button>
+        </div>
+      )}
+    </section>
   );
 }

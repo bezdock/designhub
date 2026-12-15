@@ -1,3 +1,4 @@
+import { brandViolations } from './brand.js';
 import { contrast, flatten, hexOf, THRESHOLDS } from './color.js';
 import { items, type Design } from './load.js';
 import { buildManifest, GENERATOR_VERSION, manifestJson } from './manifest.js';
@@ -139,7 +140,7 @@ export function validateDesign(design: Design, opts: ValidateOptions = {}): Viol
   const base = sets.get(themes[0]) ?? new Map<string, Token>();
   for (const c of design.contracts) {
     if (!c.data) continue;
-    out.push(...validateContract(c.path, c.name, c.data, base, exists));
+    out.push(...validateContract(c.path, c.name, c.data, base, c.inherited ? () => true : exists));
   }
 
   /* flows */
@@ -168,6 +169,8 @@ export function validateDesign(design: Design, opts: ValidateOptions = {}): Viol
     const lines = design.brand.trimEnd().split('\n').length;
     if (lines > BRAND_MAX_LINES) push({ path: 'design/brand.md', rule: 'brand-length', severity: 'error', msg: `${lines} lines > ${BRAND_MAX_LINES}` });
   }
+
+  out.push(...brandViolations(design));
 
   /* status metadata */
   for (const it of items(design)) {

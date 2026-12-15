@@ -1,8 +1,12 @@
 // Turning a reviewer's queued decisions into one commit. Shared by the server (real repos) and demo mode.
-import { applyChanges, applyDecision, type Changes, decisionChanges, GENERATOR_VERSION, parseDesign, type ReviewItem, reviewItems, validateDesign } from '@designhub/format/core';
+import { addComment, applyChanges, applyDecision, type Changes, decisionChanges, GENERATOR_VERSION, parseDesign, type ReviewItem, resolveComment, reviewItems, validateDesign } from '@designhub/format/core';
 import type { Snapshot, Target } from './source';
 
-export interface DecisionInput { id: string; action: 'approve' | 'reject'; note?: string }
+/**
+ * approve/reject: a review item by id. comment: a new comment (id is a client key, `on` the anchor, note the text).
+ * resolve: close comment `id` (c-0001). Comments let teammates and agents talk about a design in the repo itself.
+ */
+export interface DecisionInput { id: string; action: 'approve' | 'reject' | 'comment' | 'resolve'; note?: string; on?: string }
 
 export interface SubmitResult {
   sha: string;
@@ -45,7 +49,26 @@ export function prepareReview(head: Snapshot, decisions: DecisionInput[], login:
   let files = head.files;
   const approved: ReviewItem[] = [];
   const rejected: ReviewItem[] = [];
+  const commented: string[] = [];
+  const resolved: string[] = [];
   for (const d of decisions) {
+    if (d.action === 'comment' || d.action === 'resolve') {
+      if (seen.has(d.id)) throw new ReviewError(400, `${d.id} decided twice`);
+      seen.add(d.id);
+      try {
+        if (d.action === 'comment') {
+          const r = addComment(files, String(d.on ?? ''), String(d.note ?? '').slice(0, 4000), login, date);
+          files = r.files;
+          commented.push(`${r.id} on ${String(d.on).trim()}`);
+        } else {
+          files = resolveComment(files, d.id, login);
+          resolved.push(d.id);
+        }
+      } catch (e) {
+        throw new ReviewError(400, (e as Error).message);
+      }
+      continue;
+    }
     const it = items.get(d.id);
     if (!it) throw new ReviewError(409, `${d.id} is no longer in this branch; reload`);
     if (it.status !== 'in_review') throw new ReviewError(409, `${it.token ?? it.name} is ${it.status}, not in review; reload`);
@@ -70,12 +93,14 @@ export function prepareReview(head: Snapshot, decisions: DecisionInput[], login:
   }
   const changes = decisionChanges(head.files, files);
   const label = (i: ReviewItem) => `${i.kind} ${i.token ?? i.name}`;
-  const counts = [approved.length ? `approve ${approved.length}` : '', rejected.length ? `reject ${rejected.length}` : ''].filter(Boolean).join(', ');
+  const counts = [approved.length ? `approve ${approved.length}` : '', rejected.length ? `reject ${rejected.length}` : '', commented.length ? `comment ${commented.length}` : '', resolved.length ? `resolve ${resolved.length}` : ''].filter(Boolean).join(', ');
   const message = [
     `design: review, ${counts}`,
     '',
     ...approved.map((i) => `Approved: ${label(i)}`),
     ...rejected.map((i) => `Rejected: ${label(i)}`),
+    ...commented.map((c) => `Commented: ${c}`),
+    ...resolved.map((c) => `Resolved: ${c}`),
     '',
     `Reviewed in DesignHub by @${login}.`,
   ].join('\n');

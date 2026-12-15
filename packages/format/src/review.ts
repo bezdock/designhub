@@ -23,13 +23,15 @@ export function reviewItems(design: Design): ReviewItem[] {
   const out: ReviewItem[] = [];
   const add = (kind: ReviewItem['kind'], name: string, path: string, m: Partial<Meta> & { status: Status }, token?: string) =>
     out.push({ id: token ? `${path}#${token}` : path, kind, name, path, status: m.status, by: m.by ?? 'agent', ...(m.note ? { note: m.note } : {}), ...(token ? { token } : {}) });
+  // the brand's files were reviewed in the brand repo; here they are read-only
   for (const f of design.tokenFiles) {
+    if (f.inherited) continue;
     if (f.meta) add('tokens', f.group, f.path, f.meta);
     for (const t of flattenFile(f)) if (t.override?.status) add('token', t.name, f.path, { ...t.override, status: t.override.status ?? t.status }, t.name);
   }
-  for (const c of design.contracts) if (c.data) add('component', c.name, c.path, c.data.$extensions.designhub);
+  for (const c of design.contracts) if (c.data && !c.inherited) add('component', c.name, c.path, c.data.$extensions.designhub);
   for (const f of design.flows) if (f.data) add('flow', f.name, f.path, f.data.$extensions.designhub);
-  for (const i of design.icons) if (i.meta) add('icon', i.name, i.path, i.meta.designhub);
+  for (const i of design.icons) if (i.meta && !i.inherited) add('icon', i.name, i.path, i.meta.designhub);
   for (const [path, src] of Object.entries(design.files).sort(([a], [b]) => a.localeCompare(b))) {
     const m = /^design\/(screens|patterns)\/([^/]+)\.screen$/.exec(path);
     if (!m) continue;
@@ -156,4 +158,31 @@ export function decisionChanges(before: Record<string, string>, after: Record<st
   const { files } = buildOutputs(parseDesign(after));
   for (const [p, c] of Object.entries(files)) if (before[p] !== c) changes[p] = c;
   return changes;
+}
+
+/** Where a review comment points: a screen, a node or interaction in it, or a token, component or flow. */
+export const COMMENT_ANCHOR_RE = /^(?:[a-z0-9][a-z0-9.-]*(?:#[\w-]+(?::[\w-]+)?)?|(?:token|component|flow) [\w.-]+)$/;
+
+const commentIds = (files: Record<string, string>) =>
+  Object.keys(files).map((p) => /^design\/comments\/c-(\d+)\.md$/.exec(p)?.[1]).filter(Boolean).map(Number);
+
+/** A new open comment in design/comments/, the same file `designhub comments add` writes. Returns its id. */
+export function addComment(files: Record<string, string>, on: string, text: string, by: string, at: string): { files: Record<string, string>; id: string } {
+  const anchor = on.trim();
+  if (!COMMENT_ANCHOR_RE.test(anchor)) throw new Error(`"${anchor}" is not a comment anchor (screen, screen#node, screen#node:event, or token/component/flow <name>)`);
+  const body = text.trim().replace(/\r\n/g, '\n');
+  if (!body) throw new Error('a comment needs text');
+  if (/^---$/m.test(body)) throw new Error('a comment cannot contain a line with only ---');
+  const id = `c-${String(Math.max(0, ...commentIds(files)) + 1).padStart(4, '0')}`;
+  return { id, files: { ...files, [`design/comments/${id}.md`]: `---\non: ${anchor}\nstatus: open\nby: ${by}\nat: ${at}\nfix: null\n---\n${body}\n` } };
+}
+
+/** A human closes a comment the agent addressed (or any open one): status resolved, with who resolved it. */
+export function resolveComment(files: Record<string, string>, id: string, by: string): Record<string, string> {
+  const path = `design/comments/${id}.md`;
+  const src = files[path];
+  if (src === undefined || !/^c-\d+$/.test(id)) throw new Error(`comment ${id} not found`);
+  const st = src.replace(/^status:[ \t]*\S+[ \t]*$/m, 'status: resolved');
+  const next = /^resolved_by:/m.test(st) ? st.replace(/^resolved_by:.*$/m, `resolved_by: ${by}`) : st.replace(/^---\n/, `---\nresolved_by: ${by}\n`);
+  return { ...files, [path]: next };
 }

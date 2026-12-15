@@ -78,6 +78,23 @@ describe('review submit', () => {
   });
 });
 
+describe('team comments', () => {
+  it('a teammate comments and resolves in the same review commit, under their own login', async () => {
+    const res = await submit(post('/api/review/submit', { target: pr, expectedSha: gh.head('agent/badge'), decisions: [
+      { id: 'comment:1', action: 'comment', on: 'ledger#balance', note: 'Make the balance the largest thing.' },
+      { id: 'c-0002', action: 'resolve' },
+    ] }), env);
+    const out = (await res.json()) as { sha: string };
+    expect(res.status, JSON.stringify(out)).toBe(200);
+    const files = gh.filesAt(out.sha);
+    expect(files['design/comments/c-0004.md']).toContain('on: ledger#balance\nstatus: open\nby: akhiakl');
+    expect(files['design/comments/c-0002.md']).toMatch(/^status: resolved$/m);
+    expect(gh.commits.get(out.sha)!.message).toContain('Commented: c-0004 on ledger#balance');
+    const bad = await submit(post('/api/review/submit', { target: pr, expectedSha: gh.head('agent/badge'), decisions: [{ id: 'comment:2', action: 'comment', on: '<script>', note: 'x' }] }), env);
+    expect(bad.status).toBe(400);
+  });
+});
+
 describe('approval check', () => {
   it('fails an approval an agent wrote with the developer\'s identity', async () => {
     gh.push('agent/badge', { [BADGE]: badge('approved', 'akhiakl') }, 'approve badge\n\nReviewed in DesignHub by @akhiakl.');

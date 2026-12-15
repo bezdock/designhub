@@ -136,6 +136,11 @@ pub fn is_alias(v: &Value) -> Option<&str> {
 }
 
 impl Design {
+    /// An icon's SVG: the project's own, else the inherited brand's.
+    pub fn icon_file(&self, name: &str) -> Option<&String> {
+        self.files.get(&format!("design/icons/{name}.svg")).or_else(|| self.files.get(&format!("design/brand/icons/{name}.svg")))
+    }
+
     pub fn from_files(files: BTreeMap<String, String>) -> Design {
         let mut d = Design { files, ..Default::default() };
         let mut problems = Vec::new();
@@ -154,23 +159,26 @@ impl Design {
         if let Some(m) = d.files.get("design/ia.json") {
             d.ia = parse_json("design/ia.json", m, &mut problems);
         }
+        // design/brand/ holds the inherited brand (designhub brand pull); local files override it by name
         let mut base = Vec::new();
-        for (p, s) in in_dir(&d.files, "tokens", ".tokens.json") {
+        for (p, s) in in_dir(&d.files, "brand/tokens", ".tokens.json").into_iter().chain(in_dir(&d.files, "tokens", ".tokens.json")) {
             if let Some(j) = parse_json(p, s, &mut problems) {
                 let fs = j.pointer("/$extensions/designhub/status").and_then(|v| v.as_str()).unwrap_or("draft").to_string();
                 flatten(&j, p, None, &fs, &mut base);
             }
         }
         let mut themes = Vec::new();
-        for (p, s) in in_dir(&d.files, "tokens/themes", ".tokens.json") {
+        for (p, s) in in_dir(&d.files, "brand/tokens/themes", ".tokens.json").into_iter().chain(in_dir(&d.files, "tokens/themes", ".tokens.json")) {
             let t = file_name(p).trim_end_matches(".tokens.json").to_string();
             if let Some(j) = parse_json(p, s, &mut problems) {
                 let fs = j.pointer("/$extensions/designhub/status").and_then(|v| v.as_str()).unwrap_or("draft").to_string();
                 let mut out = Vec::new();
                 flatten(&j, p, Some(&t), &fs, &mut out);
-                d.theme_tokens.insert(t.clone(), out.into_iter().map(|t| (t.name.clone(), t)).collect());
+                d.theme_tokens.entry(t.clone()).or_default().extend(out.into_iter().map(|t| (t.name.clone(), t)));
             }
-            themes.push(t);
+            if !themes.contains(&t) {
+                themes.push(t);
+            }
         }
         themes.sort_by(|a, b| {
             if a == "light" {
@@ -199,12 +207,12 @@ impl Design {
                 }
             }
         }
-        for (p, s) in in_dir(&d.files, "components", ".contract.json") {
+        for (p, s) in in_dir(&d.files, "brand/components", ".contract.json").into_iter().chain(in_dir(&d.files, "components", ".contract.json")) {
             if let Some(j) = parse_json(p, s, &mut problems) {
                 d.contracts.insert(file_name(p).trim_end_matches(".contract.json").to_string(), j);
             }
         }
-        for (p, _) in in_dir(&d.files, "icons", ".svg") {
+        for (p, _) in in_dir(&d.files, "brand/icons", ".svg").into_iter().chain(in_dir(&d.files, "icons", ".svg")) {
             d.icons.insert(file_name(p).trim_end_matches(".svg").to_string());
         }
         for (p, s) in in_dir(&d.files, "flows", ".flow.json") {
@@ -355,5 +363,27 @@ impl Design {
             return per.clone();
         }
         v.clone()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn local_tokens_override_the_inherited_brand() {
+        let tok = |v: &str| {
+            format!(
+                r#"{{"$extensions":{{"designhub":{{"status":"approved","by":"ana"}}}},"space":{{"$type":"dimension","4":{{"$value":{{"value":{v},"unit":"px"}}}}}}}}"#
+            )
+        };
+        let mut files = BTreeMap::new();
+        files.insert("design/brand/tokens/space.tokens.json".to_string(), tok("16"));
+        files.insert("design/brand/icons/logo.svg".to_string(), "<svg/>".to_string());
+        files.insert("design/tokens/space.tokens.json".to_string(), tok("20"));
+        let d = Design::from_files(files);
+        assert_eq!(d.tokens["space.4"].file, "design/tokens/space.tokens.json");
+        assert!(d.icons.contains("logo"));
+        assert!(d.icon_file("logo").is_some());
     }
 }

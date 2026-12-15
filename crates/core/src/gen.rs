@@ -876,7 +876,7 @@ pub fn react_helper(d: &Design, dir: &str, icons: &BTreeSet<String>) -> GenFile 
     o.push_str("export type Nav = {\n  go?: string;\n  params?: Record<string, unknown>;\n  back?: true;\n  open?: string;\n  overlay?: string;\n  close?: true;\n  /** transition token, e.g. motion.transition.push */\n  with?: string;\n};\n\n");
     o.push_str("const ICONS: Record<string, string> = {\n");
     for name in icons {
-        if let Some(svg) = d.files.get(&format!("design/icons/{name}.svg")) {
+        if let Some(svg) = d.icon_file(name) {
             let inner = svg.split_once('>').map(|x| x.1).unwrap_or("").rsplit_once("</svg>").map(|x| x.0).unwrap_or("");
             let inner = match (inner.find("<metadata>"), inner.find("</metadata>")) {
                 (Some(a), Some(b)) => format!("{}{}", &inner[..a], &inner[b + 11..]),
@@ -1643,7 +1643,7 @@ pub fn expo_helper(d: &Design, dir: &str, icons: &BTreeSet<String>, tokens: &BTr
     }
     o.push_str("const ICONS: Record<string, string> = {\n");
     for name in icons {
-        if let Some(svg) = d.files.get(&format!("design/icons/{name}.svg")) {
+        if let Some(svg) = d.icon_file(name) {
             let clean = match (svg.find("<metadata>"), svg.find("</metadata>")) {
                 (Some(a), Some(b)) => format!("{}{}", &svg[..a], &svg[b + 11..]),
                 _ => svg.clone(),

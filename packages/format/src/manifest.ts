@@ -40,17 +40,19 @@ export function buildManifest(design: Design, rev = designRev(design)): Manifest
   const nsToGroup = new Map<string, string>();
   let tokenOverridesPending = 0;
   const all = design.tokenFiles.map((f) => ({ f, tokens: flattenFile(f) }));
+  // inherited brand tokens count as one group; a local token of the same name is counted under its own group
   for (const { f, tokens } of all) {
     if (f.theme) continue;
-    counts[f.group] ??= new Set();
+    const g = f.inherited ? 'brand' : f.group;
+    counts[g] ??= new Set();
     for (const t of tokens) {
-      counts[f.group]!.add(t.name);
-      nsToGroup.set(t.name.split('.')[0]!, f.group);
+      counts[g]!.add(t.name);
+      if (!f.inherited || !nsToGroup.has(t.name.split('.')[0]!)) nsToGroup.set(t.name.split('.')[0]!, g);
     }
   }
   for (const { f, tokens } of all) {
     for (const t of tokens) {
-      if (t.override?.status === 'in_review') tokenOverridesPending++;
+      if (t.override?.status === 'in_review' && !f.inherited) tokenOverridesPending++;
       if (!f.theme) continue;
       const ns = t.name.split('.')[0]!;
       const g = nsToGroup.get(ns) ?? ns;
@@ -87,6 +89,7 @@ export function buildManifest(design: Design, rev = designRev(design)): Manifest
     gen: GENERATOR_VERSION,
     name: typeof raw.name === 'string' ? raw.name : design.root.split(/[\\/]/).filter(Boolean).pop() ?? 'design',
     stack: typeof raw.stack === 'string' ? raw.stack : 'unknown',
+    ...(design.brandLock ? { brand: `${design.brandLock.repo}@${design.brandLock.sha.slice(0, 7)}` } : {}),
     ...(typeof raw.preview === 'string' && PREVIEW_RE.test(raw.preview) ? { preview: raw.preview } : {}),
     themes: design.themes,
     tokens,
@@ -105,7 +108,7 @@ export function buildManifest(design: Design, rev = designRev(design)): Manifest
 
 /** Stable compact serialization (key order fixed by buildManifest). */
 export const manifestJson = (m: Manifest) =>
-  JSON.stringify({ v: m.v, ...(m.gen !== undefined ? { gen: m.gen } : {}), name: m.name, stack: m.stack, ...(m.preview ? { preview: m.preview } : {}), themes: m.themes, tokens: m.tokens, components: m.components, icons: m.icons, flows: m.flows, pending: m.pending, ...(m.rejected ? { rejected: m.rejected } : {}), ...(m.screens ? { screens: m.screens } : {}), ...(m.comments ? { comments: m.comments } : {}), ...(m.questions ? { questions: m.questions } : {}), rev: m.rev });
+  JSON.stringify({ v: m.v, ...(m.gen !== undefined ? { gen: m.gen } : {}), name: m.name, stack: m.stack, ...(m.brand ? { brand: m.brand } : {}), ...(m.preview ? { preview: m.preview } : {}), themes: m.themes, tokens: m.tokens, components: m.components, icons: m.icons, flows: m.flows, pending: m.pending, ...(m.rejected ? { rejected: m.rejected } : {}), ...(m.screens ? { screens: m.screens } : {}), ...(m.comments ? { comments: m.comments } : {}), ...(m.questions ? { questions: m.questions } : {}), rev: m.rev });
 
 /** A preview deployment URL template: https, placeholders {pr} {branch} {sha} {path} only. */
 export const PREVIEW_RE = /^https:\/\/[^\s"'<>{}]*(?:\{(?:pr|branch|sha|path)\}[^\s"'<>{}]*)*$/;

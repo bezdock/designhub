@@ -16,3 +16,4 @@ export * from './workspace.js';
 export * from './migrate.js';
 export * from './usage.js';
 export * from './convert.js';
+export * from './brand.js';

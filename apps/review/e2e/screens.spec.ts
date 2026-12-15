@@ -27,3 +27,22 @@ test('variants and comments show on the screen', async ({ page }) => {
   await page.getByRole('button', { name: 'Open screen ledger', exact: true }).click();
   await expect(page.getByRole('region', { name: 'Comments' }).getByRole('listitem')).not.toHaveCount(0);
 });
+
+test('a reviewer comments on a screen and resolves another; both land in one commit', async ({ page }) => {
+  await page.goto('/app?demo');
+  await page.getByRole('button', { name: /^Screens/ }).first().click();
+  await page.getByRole('button', { name: 'Open screen ledger', exact: true }).click();
+  const comments = page.getByRole('region', { name: 'Comments' });
+  await comments.getByLabel('On').fill('ledger#balance');
+  await comments.getByLabel('Comment').fill('Name who owes you next to the figure.');
+  await comments.getByRole('button', { name: 'Add comment' }).click();
+  await expect(comments.getByText('queued')).toBeVisible();
+  await comments.getByRole('button', { name: 'Resolve' }).first().click();
+  await expect(page.getByRole('region', { name: 'Review' })).toContainText('2 comment');
+  await page.getByRole('button', { name: 'Submit review' }).click();
+  await expect(page.getByTestId('log')).toContainText('Submitted 2 decisions');
+  const commits = await page.evaluate(() => (window as unknown as { __designhubDemo: { commits: { paths: string[]; message: string }[] } }).__designhubDemo.commits);
+  expect(commits).toHaveLength(1);
+  expect(commits[0]!.paths).toEqual(expect.arrayContaining(['design/comments/c-0004.md', 'design/comments/c-0001.md']));
+  expect(commits[0]!.message).toContain('Commented: c-0004 on ledger#balance');
+});

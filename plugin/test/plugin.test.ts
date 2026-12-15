@@ -6,7 +6,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { describe, expect, it } from 'vitest';
 import { readDesignFiles } from '@designhub/format';
-import { addedIgnores, APPROVAL_TRAILER, changedUiFiles, COMMENT_MARK, commentBody, pendingChanges, runCi, statusGuard, upsertComment, withUsage } from '../src/ci';
+import { addedIgnores, APPROVAL_TRAILER, brandChange, changedUiFiles, COMMENT_MARK, commentBody, pendingChanges, runCi, statusGuard, upsertComment, withUsage } from '../src/ci';
 import { shellWritesDesign } from '../src/hook';
 import { parsePatch } from '../src/agents';
 import { setup } from '../src/setup';
@@ -252,6 +252,19 @@ describe('shell guard', () => {
     expect(hook('post-bash', { cwd: root, tool_input: { command: 'node scripts/fix.js' } }, root)).toMatchObject({ decision: 'block' });
     writeFileSync(join(root, 'design/brand.md'), `${readFileSync(join(root, 'design/brand.md'), 'utf8')}more\n`);
     expect(hook('post-bash', { cwd: root, tool_input: { command: 'git stash pop' } }, root)).toBeUndefined();
+  });
+});
+
+describe('ci brand summary', () => {
+  it('says when a PR starts inheriting or updates the brand', () => {
+    const base = readDesignFiles(join(REPO, 'fixtures/sample'));
+    const brand = { 'design/brand/tokens/color.tokens.json': `${JSON.stringify({ $extensions: { designhub: { status: 'approved', by: 'ana' } }, color: { $type: 'color', ink: { $value: { colorSpace: 'oklch', components: [0.2, 0, 0] } } } })}\n` };
+    const lock = (sha: string) => JSON.stringify({ repo: 'acme/brand', ref: 'main', sha, path: 'design', hash: 'x' });
+    const added = { ...base, ...brand, 'design/brand.lock.json': lock('a'.repeat(40)) };
+    expect(brandChange(base, base)).toBeUndefined();
+    expect(brandChange(base, added)).toBe('Inherits the brand acme/brand@aaaaaaa (1 tokens).');
+    const moved = { ...added, 'design/brand.lock.json': lock('b'.repeat(40)), 'design/brand/tokens/color.tokens.json': brand['design/brand/tokens/color.tokens.json'].replace('0.2', '0.3') };
+    expect(brandChange(added, moved)).toBe('Brand acme/brand updated aaaaaaa to bbbbbbb: 1 token changed.');
   });
 });
 

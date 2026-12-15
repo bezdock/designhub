@@ -158,8 +158,7 @@ impl Cx<'_> {
     }
 
     fn icon_svg(&self, name: &str) -> String {
-        let path = format!("design/icons/{name}.svg");
-        match self.d.files.get(&path) {
+        match self.d.icon_file(name) {
             Some(svg) => {
                 let mut s = svg.clone();
                 if let (Some(a), Some(b)) = (s.find("<metadata>"), s.find("</metadata>")) {

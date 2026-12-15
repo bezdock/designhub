@@ -57,7 +57,7 @@ export function drift(root: string, ids: string[]): string[] {
 }
 
 /** Shell commands that change design/ through DesignHub itself (validated, review status kept). */
-export const DESIGNHUB_WRITE = /(?:^|[\s;&|(])(?:npx\s+(?:-y\s+)?@bezdock\/designhub(?:@\S+)?|designhub|designhub-native)\s+(?:--root\s+\S+\s+)?(?:op|new|put|ask|comments\s+(?:done|add))\b/;
+export const DESIGNHUB_WRITE = /(?:^|[\s;&|(])(?:npx\s+(?:-y\s+)?@bezdock\/designhub(?:@\S+)?|designhub|designhub-native)\s+(?:--root\s+\S+\s+)?(?:op|new|put|ask|comments\s+(?:done|add)|brand\s+(?:add|pull))\b/;
 
 type Finding = { file: string; line?: number; rule: string; msg: string; warn: boolean };
 
