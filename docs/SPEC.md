@@ -286,6 +286,39 @@ Beyond impeccable's detector, rules that need the design system:
 
 Goal: agents design whole screens and the interactions between and within them, not only the system; the human only views and approves; then code is built from the approved designs (11.10). Decided 2026-12-15: compact text syntax, hybrid rendering, screens are the source of truth, CLI rewritten in Rust now.
 
+### 11.0 Principles
+
+1. **Quality first.** DesignHub should design like an expert UX and UI designer. Token budgets (11.7, 11.11) cover tool overhead and the build path, never design thinking: discovery, research, critique and iteration take what they need. When a cheaper path fails a quality check, the cheaper path fails.
+2. **UX leads, UI stays high.** Work goes discovery, then journeys and information architecture, then wireframe screens, then visual design. Each stage is reviewed. Visual polish is never skipped; it just comes after the structure is right.
+3. **Mobile first, responsive by default.** Every screen is designed at phone size first; larger widths are overrides. A screen without a phone layout is invalid.
+4. **Web and native.** The same format designs web apps, iOS and Android apps, following each platform's conventions.
+
+### 11.0a Discovery: ask before designing
+
+Before an agent designs branding, a system or screens, it runs a discovery step, like a designer's kickoff. It asks the human questions as multiple-choice decisions (Claude Code's question prompt, or the review app's Questions panel), always with a recommended option and an "other" escape, never as free-text interviews.
+
+Topics, asked only when not already answered in `design/`:
+
+| Topic | Examples |
+| --- | --- |
+| Users | who they are, context of use (on the move, at a desk), expertise, accessibility needs |
+| Goals | the jobs the product does, the one task that must be effortless, success measures |
+| Brand | personality on 3 to 5 axes (calm or energetic, playful or serious), references liked and disliked, existing assets |
+| Content | real content types and volumes, languages, empty and extreme cases |
+| Platforms | web, iOS, Android, desktop; which first; native or cross-platform |
+| Constraints | stack, existing components, deadlines, compliance |
+
+Answers are written to `design/brief.md` (users, goals, platforms, constraints) and `design/brand.md` (as today), each with status, so the human approves the brief like any other item. Agents re-ask only when a later request conflicts with the brief. Pending questions are files in `design/questions/` so the review app can show them and agents can read the answers (`designhub questions`).
+
+UX artifacts produced after discovery, each reviewed before the next:
+
+1. **Journeys:** `design/flows/*.flow.json` with the user goal per flow and the steps, before any screen exists.
+2. **Information architecture:** `design/ia.json`, the screen map and navigation model (tabs, stack, sidebar).
+3. **Wireframes:** screens with `fidelity=wire`, rendered in neutral tokens so review focuses on structure, hierarchy and interactions.
+4. **Visual design:** the same screens at `fidelity=final` with the brand system applied.
+
+Agents critique their own work against the brief and the impeccable rules before proposing, and say in one line which brief goal each screen serves.
+
 ### 11.1 New folders
 
 ```
@@ -337,6 +370,7 @@ cond      = state | breakpoint ;                            -- @empty, @md, @lg
 
 Rules (validator errors unless noted):
 
+0. The base layout is the phone layout. `@md` and `@lg` only override upward; there are no max-width-only rules.
 1. Components must exist in `components/` and their props must match the contract enums. `draft` components are errors; `in_review` ones warn.
 2. Every size, gap, padding, colour, type and radius argument is a token name. Numbers are only allowed for `grid cols=`, `list max=` and `media ratio=`. There is no px or hex syntax.
 3. Every state listed in `states` has at least one `@state` override, except `default`.
@@ -344,6 +378,18 @@ Rules (validator errors unless noted):
 5. Copy follows the repo's copy rules (no em dashes, the slop word list). Strings over 160 characters warn.
 6. Max depth 12 and 200 nodes per screen (warn at 120). A bigger screen is split or uses patterns.
 7. Editing an approved screen sends it back to `in_review`, as with every other item.
+
+### 11.2a Platforms: web and native
+
+The header names the platforms: `screen inbox platform=web,ios,android`. One file, with platform overrides like breakpoints: `@ios`, `@android`, `@web`.
+
+- **Navigation models:** `ia.json` declares `stack`, `tabs`, `drawer` or `sidebar`. On native they map to the platform's own (navigation stack and tab bar on iOS, top app bar and navigation bar on Android).
+- **Native primitives:** `safe-area`, `nav-bar`, `tab-bar`, `sheet` (detents), `list` with native row styles, `action-sheet`, `toast` or snackbar. Platform components follow Human Interface Guidelines and Material 3 unless the contract overrides them.
+- **Platform behaviour:** iOS edge-swipe back and Android system back are implied for `go` and must lead somewhere; `haptic` is an action; Dynamic Type and font scaling are required, tested at the largest size.
+- **Tokens:** sizes in tokens resolve to px on web and pt or dp on native; motion tokens map to platform springs.
+- **Rendering:** native screens render in device frames (status bar, notch or island, home indicator, Android nav bar) with safe areas, at a compact and a large phone and a tablet.
+- **Checks added:** targets 44 pt (iOS) and 48 dp (Android), content under unsafe areas, unhandled system back, text truncation at the largest font scale.
+- **Code:** `gen` targets `react-tailwind4` (web) first, then `expo` (React Native, iOS and Android from one codebase), then SwiftUI and Jetpack Compose if needed.
 
 ### 11.3 Interactions
 
@@ -398,7 +444,7 @@ The `render` crate (also compiled to WebAssembly for the review app) turns a scr
 - **Contract tier:** each component is drawn from its contract: anatomy parts as elements, token bindings per part and state. Used when no kit exists.
 - **Kit tier:** when `design/kit.json` exists and the PR has a preview deployment or the repo builds the kit entry, components render as the real ones. Chosen automatically; the active tier is shown on every render.
 
-Deterministic checks on the rendered DOM, per state at 390, 768 and 1280 px, light and dark. One output line per issue: `<screen>@<width> <theme> <node>: <problem> -> <fix>`.
+Deterministic checks on the rendered DOM, per state at 390 (first), 768 and 1280 px for web, and at compact phone, large phone and tablet in device frames for native, light and dark. One output line per issue: `<screen>@<width> <theme> <node>: <problem> -> <fix>`.
 
 | Check | Fails when |
 | --- | --- |
@@ -518,7 +564,7 @@ Review app:
 
 ### 11.9 Demos
 
-Every screen feature ships with a demo that runs without sign-in:
+Every screen feature ships with a demo that runs without sign-in. The demo starts from discovery (the questions and the approved brief), then journeys, wireframes, final screens, and one flow on web and as a native app:
 
 - **Fixture:** the sample repo (Ledgerline) gets 4 screens (inbox, detail, settings, onboarding) with fixtures, all 4 states, a pattern, interactions between them (push, sheet, swipe to reject, keyboard j/k), and a PR fixture with one changed screen, open and addressed comments (one on a node, one on an interaction, one on a token), and a 3-variant proposal.
 - **`?demo` mode:** the review app's demo opens the Screens board on that fixture as a clickable prototype, with diff, comments (add, see an agent's fix, resolve), variant picking and drift shown on canned data.
@@ -544,6 +590,8 @@ Rules that enforce it:
 ### 11.11 Token economics: the hard goal
 
 Designing in DesignHub and then building must cost clearly fewer tokens than an agent coding the same UI directly. If it does not, the tool has no point, so this is a release gate, not a target.
+
+The gate measures overhead and the build path only: tool I/O, file reads, edits and code generation. Discovery questions, design reasoning and critique are excluded and never capped (11.0). Quality gates run first: a path that fails a render, interaction or contrast check fails the benchmark regardless of tokens.
 
 Where the savings come from:
 
@@ -577,12 +625,14 @@ If a phase makes the benchmark worse, the phase is not done.
 | Phase | Delivers | Done when |
 | --- | --- | --- |
 | 0 | This section | Akhil approves this PR |
+| 0.25 | Discovery: question flow, `brief.md`, `questions/`, `ia.json`, wireframe fidelity, designer skill rewrite | a fresh fixture goes from questions to an approved brief, journeys and wireframes with zero hand edits |
 | 0.5 | `bench/tokens` with direct-coding baselines for the 4 tasks in 11.11 | baselines recorded in CI |
 | 1 | `designhub-core` crate: parser, validator, screens, manifest, hooks; parity tests against the TypeScript format package | the existing suite passes against the Rust core |
 | 2 | `render` crate, contract tier, prototype player, render and interaction checks, `designhub render`, `flow`, `play` | fixture demo screens render the same in CLI and app; seeded faults are caught |
 | 3 | CLI commands in 11.6, cache, npm platform packages, skill rewrite | 11.6 timings, 11.7 budgets and the 11.11 deterministic gates pass in CI |
 | 4 | Review app Screens view, prototype player, interaction diff, diff, comments (11.8a) with CLI, MCP and hook support, variants, WebAssembly core, `?demo` screens, landing screen run, Screens docs page, `designhub demo` | e2e passes at 390 and desktop, including the demo |
 | 5 | Design-first gates (11.10), `gen` for react-tailwind4 including handlers and transitions, kit tier, `drift` (structure and interactions) in the hook and CI | a demo screen goes design PR, approval, generated build PR, and passes `check` and `drift` with zero hand edits; the live 11.11 benchmark meets every gate |
+| 5b | Native: platform overrides, native primitives, device-frame rendering, platform checks, `gen --stack expo` | a demo flow renders and passes checks on web, iOS and Android, and the Expo build matches it under `drift` |
 | 6 | DesignHub's own screens, then bezdock.com's screens moved into the format | both repos reviewed screen by screen |
 
 Each phase is its own PR. The TypeScript format package stays until phase 4 ships, then is removed.
