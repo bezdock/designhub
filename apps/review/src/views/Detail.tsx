@@ -1,5 +1,5 @@
 import { blastRadius, formatViolation, previewUrl, type ReviewItem } from '@designhub/format/core';
-import { type CSSProperties, type PointerEvent, useEffect, useRef, useState } from 'react';
+import { type CSSProperties, type PointerEvent, type ReactNode, useEffect, useRef, useState } from 'react';
 import { jsonDiff, type Row, tokenFileDiff } from '../lib/diff';
 import { blocking, changeOf, itemViolations, type Loaded } from '../lib/model';
 import { Button } from '../ui/Button';
@@ -28,6 +28,8 @@ export interface DetailProps {
   /** a decision already queued for this item */
   queued?: 'approve' | 'reject';
   onUndo: () => void;
+  /** shown above the item, such as the demo's first-visit hint */
+  hint?: ReactNode;
 }
 
 export function Detail(p: DetailProps) {
@@ -100,6 +102,7 @@ export function Detail(p: DetailProps) {
       </div>
 
       <div className="grid max-w-5xl gap-8 px-4 pt-6 md:px-8 md:pt-8">
+        {p.hint}
         {p.rejecting && (
           <>
             <div aria-hidden className="fixed inset-0 z-30 bg-canvas/70 backdrop-blur-sm md:hidden" onClick={p.onCancel} />

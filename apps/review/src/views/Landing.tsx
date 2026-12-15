@@ -4,7 +4,8 @@ import { fixtureFiles } from '../lib/demo';
 import { Button } from '../ui/Button';
 import { BezdockLockup, Icon, Mark } from '../ui/Icon';
 import { ItemRow } from '../ui/ItemRow';
-import { Ask, Diff, Input, Out, Say, Screen, Spinner, Tool, User, Welcome } from './Cli';
+import { Ask, Diff, Input, Out, Say, Screen, Spinner, Tool, User } from './Cli';
+import { Generate } from './Generate';
 import data from './story.json';
 import { FIXED, PAGE, TOKEN } from './story-consts';
 import { Tiles } from './Tiles';
@@ -30,8 +31,11 @@ const CHAPTERS = [
 ] as const;
 const END = 26500;
 
+/** The loop opens on the review step: the first frame shows DesignHub with the agent's proposal in it. */
+const START = 14200;
+
 function useTimeline() {
-  const [t, setT] = useState(calm() ? END - 1 : 0);
+  const [t, setT] = useState(calm() ? END - 1 : START);
   const [playing, setPlaying] = useState(!calm());
   const last = useRef<number | null>(null);
   useEffect(() => {
@@ -72,7 +76,6 @@ function Terminal({ t }: { t: number }) {
   return (
     <div ref={body} className="h-full overflow-y-auto p-4">
       <Screen>
-        <Welcome cwd="~/ledgerline" />
         {sent1 && <User>{ASK}</User>}
         {after(t, 1900) && (
           <Tool name="designhub - design_manifest (MCP)" tone={after(t, 2500) ? 'ok' : 'run'}>
@@ -297,25 +300,26 @@ function Copy({ text }: { text: string }) {
 export function Landing({ signedIn = false }: { signedIn?: boolean }) {
   return (
     <div className="min-h-dvh overflow-x-clip">
+      <a href="#main" className="sr-only z-40 rounded-control bg-raised px-3 py-2 text-body-sm text-ink focus:not-sr-only focus:fixed focus:top-2 focus:left-2">Skip to content</a>
       <header className="sticky top-0 z-30 border-b border-line bg-canvas/80 backdrop-blur-md">
         <div className="mx-auto flex h-14 max-w-6xl items-center gap-3 px-4 md:px-6">
           <a href="/" className="inline-flex items-center gap-3 text-title-sm text-ink"><Mark size={22} />DesignHub</a>
           {/* same links, order and sizes as siteHeader() in scripts/docs.mjs */}
           <nav aria-label="Site" className="ml-auto flex items-center gap-1 text-body-sm">
             <a href="/docs/" className="inline-flex h-9 items-center rounded-control px-2 text-ink-muted hover:text-ink sm:px-3">Docs</a>
-            <a href="/tools/contrast" className="inline-flex h-9 items-center rounded-control px-2 text-ink-muted hover:text-ink sm:px-3">Tools</a>
-            <a href="/app?demo" className="hidden h-9 items-center rounded-control px-3 text-ink-muted hover:text-ink sm:inline-flex">Demo</a>
+            <a href="/tools/contrast" className="hidden h-9 items-center rounded-control px-3 text-ink-muted hover:text-ink sm:inline-flex">Tools</a>
+            <a href="/app?demo" className="inline-flex h-9 items-center rounded-control px-2 text-ink-muted hover:text-ink sm:px-3">Demo</a>
             <a href="https://github.com/bezdock/designhub" rel="noopener" className="hidden h-9 items-center rounded-control px-3 text-ink-muted hover:text-ink sm:inline-flex">GitHub</a>
             <a href={signedIn ? '/app' : '/app?signin'} className="ml-2 inline-flex h-9 items-center rounded-control border border-line bg-raised px-2 font-medium text-ink hover:bg-sunken sm:px-3">{signedIn ? 'Open app' : 'Sign in'}</a>
           </nav>
         </div>
       </header>
 
-      <main>
+      <main id="main">
         <section className="mx-auto max-w-6xl px-4 pt-14 pb-16 md:px-6 md:pt-20">
-          <h1 className="max-w-3xl text-[clamp(2rem,5.2vw,3.5rem)] leading-[1.05] font-semibold tracking-[-0.035em] text-ink">Design systems your coding agents follow.</h1>
+          <h1 className="max-w-3xl text-[clamp(2rem,5.2vw,3.5rem)] leading-[1.05] font-semibold tracking-[-0.035em] text-ink">Agents design it. You approve it. The code follows.</h1>
           <p className="mt-5 max-w-2xl text-body text-ink-muted md:text-title-sm md:font-normal md:leading-relaxed">
-            DesignHub keeps tokens, components, icons and flows as files in your repo. Claude Code reads them before it writes UI, is stopped when it hardcodes a value, and proposes changes that you approve by looking at them.
+            Claude Code designs screens, tokens and components as files in your repo, with versions to compare. You and your team review them on the pull request and keep one. DesignHub builds approved screens as React, Expo or HTML, and stops agents from drifting off the system afterwards.
           </p>
           <div className="mt-7 flex flex-wrap gap-3">
             <a href="/app?demo" className="inline-flex h-11 items-center rounded-control bg-ink px-5 text-body font-medium text-canvas hover:opacity-90">Open the demo</a>
@@ -323,6 +327,15 @@ export function Landing({ signedIn = false }: { signedIn?: boolean }) {
           </div>
           <div className="mt-12 md:mt-16"><Flow /></div>
           <p className="mt-3 text-caption text-ink-faint">Played from the sample repo. The manifest, hook messages, proposal result, contrast and committed files are DesignHub's real output.</p>
+        </section>
+
+        <section className="border-t border-line" aria-labelledby="generate">
+          <div className="mx-auto max-w-6xl px-4 py-16 md:px-6 md:py-24">
+            <h2 id="generate" className="max-w-xl text-title text-ink">From a prompt to versions to code.</h2>
+            <p className="mt-3 max-w-2xl text-body text-ink-muted">Ask for a screen and the agent writes it to <code className="font-mono text-code text-ink">design/screens</code>, with its states, interactions and versions. You keep one. <code className="font-mono text-code text-ink">designhub gen</code> builds it without a model, so the same screen gives the same code every time. A shared brand repo keeps every product on one kit.</p>
+            <div className="mt-10"><Generate /></div>
+            <p className="mt-4 text-caption text-ink-faint">The sample repo's own screens and CLI output.</p>
+          </div>
         </section>
 
         <section className="border-t border-line">
@@ -376,6 +389,18 @@ export function Landing({ signedIn = false }: { signedIn?: boolean }) {
             </div>
           </div>
         </section>
+        <section className="border-t border-line bg-panel">
+          <div className="mx-auto flex max-w-6xl flex-col items-start gap-6 px-4 py-16 md:flex-row md:items-center md:justify-between md:px-6 md:py-20">
+            <div className="max-w-xl">
+              <h2 className="text-title text-ink">Try it on the sample repo.</h2>
+              <p className="mt-2 text-body text-ink-muted">The demo runs the review app on 25 sample proposals. Nothing is written to GitHub.</p>
+            </div>
+            <div className="flex flex-wrap gap-3">
+              <a href="/app?demo" className="inline-flex h-11 items-center rounded-control bg-ink px-5 text-body font-medium text-canvas hover:opacity-90">Open the demo</a>
+              <a href={signedIn ? '/app' : '/app?signin'} className="inline-flex h-11 items-center rounded-control border border-line bg-raised px-5 text-body font-medium text-ink shadow-sm shadow-edge hover:bg-sunken">{signedIn ? 'Open app' : 'Sign in with GitHub'}</a>
+            </div>
+          </div>
+        </section>
       </main>
 
       {/* Bezdock footer (bezdock.com guidelines): trademark notice left, maker lockup right; .bz-footer type, colour, rule and spacing; stacks on phones */}
@@ -387,6 +412,7 @@ export function Landing({ signedIn = false }: { signedIn?: boolean }) {
               <a href="/docs/" className="hover:text-ink">Docs</a>
               <a href="/tools/contrast" className="hover:text-ink">Contrast checker</a>
               <a href="/tools/tokens" className="hover:text-ink">Token checker</a>
+              <a href="https://github.com/bezdock/designhub" rel="noopener" className="hover:text-ink">GitHub</a>
             </nav>
             <nav aria-label="Legal" className="grid content-start gap-2 sm:flex sm:gap-x-4">
               <a href="/privacy" className="hover:text-ink">Privacy</a>

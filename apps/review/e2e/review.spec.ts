@@ -24,6 +24,22 @@ test('inbox lists PR items once, keyboard moves selection', async ({ page }) => 
   await expect(rows(page).first()).toHaveAttribute('aria-selected', 'true');
 });
 
+test('every view and item has its own address, so Back and shared links work', async ({ page }) => {
+  await expect(page).toHaveTitle('Inbox · DesignHub');
+  await page.getByRole('option', { name: /badge/ }).click();
+  await expect(page).toHaveURL(/\/app\/review\/component\/badge\?demo$/);
+  await expect(page).toHaveTitle('badge · Inbox · DesignHub');
+  await page.keyboard.press('2');
+  await expect(page).toHaveURL(/\/app\/tokens\?demo$/);
+  await page.goBack();
+  await expect(page.getByRole('heading', { level: 2, name: 'badge', exact: true })).toBeVisible();
+  await page.goto('/app/review/component/card?demo');
+  await expect(page.getByRole('heading', { level: 2, name: 'card', exact: true })).toBeVisible();
+  await page.goto('/app/screens/landing?demo');
+  await expect(page.getByRole('heading', { level: 2, name: 'landing' })).toBeVisible();
+  await expect(page.getByText('Goal: Log a shared expense in under 10 seconds.')).toBeVisible();
+});
+
 test('decisions queue until the review is submitted as one commit', async ({ page }) => {
   await page.getByRole('option', { name: /badge/ }).click();
   await expect(page.getByRole('heading', { level: 2, name: 'badge', exact: true })).toBeVisible();
@@ -113,8 +129,12 @@ test.describe('phone', () => {
     await expect(page.getByTestId('log')).toContainText('Submitted 1 decision');
     await page.getByRole('button', { name: 'Inbox' }).first().click();
     await expect(rows(page)).toHaveCount(24);
-    for (const v of ['Tokens', 'Icons', 'Parts', 'Flows']) {
-      await page.getByRole('navigation', { name: 'Views' }).getByRole('button', { name: v }).click();
+    const nav = page.getByRole('navigation', { name: 'Views' });
+    for (const v of ['Tokens', 'Components', 'Icons', 'Flows']) {
+      // Icons and Flows sit behind More, so the bar stays one row
+      if (v === 'Icons' || v === 'Flows') await nav.locator('[aria-expanded]').click();
+      await nav.getByRole('button', { name: v, exact: true }).first().click();
+      await expect(page).toHaveURL(new RegExp(`/app/${v.toLowerCase()}\\?demo$`));
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
       expect(await overflow(), v).toBeLessThanOrEqual(0);
     }
@@ -123,7 +143,14 @@ test.describe('phone', () => {
 
 test('landing explains the product and its demos respond', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('Design systems your coding agents follow.');
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Agents design it. You approve it.');
+  // the hero opens on DesignHub with the proposal in it, not an empty inbox
+  await expect(page.getByText('color.status.overdue').first()).toBeVisible();
+  const versions = page.getByRole('list', { name: 'Versions of the landing screen' });
+  await versions.scrollIntoViewIfNeeded();
+  await expect(versions.locator('iframe')).toHaveCount(2);
+  await page.getByRole('tab', { name: 'Expo' }).click();
+  await expect(page.getByText('src/native/screens/Ledgers.tsx').first()).toBeVisible();
   await page.getByRole('list', { name: 'Steps' }).getByRole('button').nth(3).click();
   await expect(page.getByText('Token · new in this pull request')).toBeVisible();
   await page.getByRole('link', { name: 'Open the demo' }).first().click();

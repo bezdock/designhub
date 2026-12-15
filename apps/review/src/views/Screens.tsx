@@ -2,6 +2,7 @@ import { type ReviewItem, tokensCss } from '@designhub/format/core';
 import { useEffect, useMemo, useState } from 'react';
 import { type CheckLine, core, designFiles, type ScreenInfo } from '../lib/core';
 import type { Loaded } from '../lib/model';
+import { Button } from '../ui/Button';
 import { Icon } from '../ui/Icon';
 import { StatusChip } from '../ui/StatusChip';
 
@@ -9,6 +10,51 @@ type Comment = { id: string; on: string; status: string; text: string; by: strin
 type Queued = { id: string; action: string; on?: string; note?: string };
 export type NoteDecision = { action: 'comment'; on: string; note: string } | { action: 'resolve'; id: string };
 type Notes = { queued: Queued[]; onNote: (d: NoteDecision) => void; onUnqueue: (id: string) => void };
+/** The open screen lives in the address (/app/screens/<id>); picking a variant queues its approval. */
+type Nav = { open?: string; onOpen: (id: string | undefined) => void; onPick: (name: string) => void; picked: string[] };
+
+/** design/brief.md goals, "- g1: text", by id. */
+const goals = (files: Record<string, string>) => new Map([...(files['design/brief.md'] ?? '').matchAll(/^- (g\d+): (.+)$/gm)].map((m) => [m[1]!, m[2]!.trim()]));
+
+/** Check lines in plain words: one row per finding, with every line it appears on. Errors first. */
+function Checks({ checks }: { checks: CheckLine[] }) {
+  const rows = new Map<string, { text: string; warn: boolean; lines: number[] }>();
+  for (const c of checks) {
+    const pending = /^component (\S+) is still in review$/.exec(c.msg);
+    const text = pending ? `Uses ${pending[1]}, a component that is still in review. Approve it first or in the same review.` : c.msg.charAt(0).toUpperCase() + c.msg.slice(1);
+    const row = rows.get(text) ?? { text, warn: c.warn, lines: [] };
+    if (c.line) row.lines.push(c.line);
+    rows.set(text, row);
+  }
+  const list = [...rows.values()].sort((a, b) => Number(a.warn) - Number(b.warn));
+  return (
+    <section aria-label="Checks" className="grid gap-2">
+      <h3 className="text-title-sm text-ink">Checks</h3>
+      {list.length ? (
+        <ul className="grid gap-2">
+          {list.map((r) => (
+            <li key={r.text} className="flex gap-2 text-body-sm">
+              <Icon name={r.warn ? 'more' : 'x'} size={16} className={`mt-0.5 ${r.warn ? 'text-ink-faint' : 'text-status-deprecated'}`} />
+              <span className={r.warn ? 'text-ink-muted' : 'text-ink'}>{r.text}{r.lines.length > 0 && <span className="text-ink-faint"> {r.lines.length === 1 ? 'Line' : 'Lines'} {r.lines.join(', ')}.</span>}</span>
+            </li>
+          ))}
+        </ul>
+      ) : <p className="flex items-center gap-2 text-body-sm text-ink-muted"><Icon name="check" size={16} className="text-status-approved" />Passes every check.</p>}
+    </section>
+  );
+}
+
+/** What changed against the base branch. Nothing when the screen is unchanged. */
+function Changes({ lines }: { lines?: string[] }) {
+  const real = lines?.filter((d) => d !== 'no changes') ?? [];
+  if (!real.length) return null;
+  return (
+    <section aria-label="Changes" className="grid gap-2">
+      <h3 className="text-title-sm text-ink">Changes in this pull request</h3>
+      <ul className="grid gap-1 font-mono text-code">{real.map((d, i) => <li key={i} className={d.startsWith('+') ? 'text-status-approved' : d.startsWith('-') ? 'text-status-deprecated' : 'text-ink'}>{d}</li>)}</ul>
+    </section>
+  );
+}
 
 /** design/comments/*.md: front matter (on, status) and the first paragraph. */
 function comments(files: Record<string, string>): Comment[] {
@@ -52,12 +98,11 @@ const useRender = (req: Record<string, unknown> | undefined) => {
 };
 
 /** Screens: every screen as a live render, and one screen as a clickable prototype with its checks, diff, comments and variants. */
-export function Screens({ loaded: l, ...team }: { loaded: Loaded } & Notes) {
+export function Screens({ loaded: l, open, onOpen: setOpen, onPick, picked, ...team }: { loaded: Loaded } & Notes & Nav) {
   const files = useMemo(() => designFiles(l.head.files), [l.head.files]);
   const css = useMemo(() => { try { return tokensCss(l.design); } catch { return ''; } }, [l.design]);
   const [list, setList] = useState<ScreenInfo[]>();
   const [checks, setChecks] = useState<CheckLine[]>([]);
-  const [open, setOpen] = useState<string>();
   const [err, setErr] = useState<string>();
   useEffect(() => {
     core<ScreenInfo[]>({ cmd: 'screens', files }).then(setList, (e: Error) => setErr(e.message));
@@ -69,7 +114,11 @@ export function Screens({ loaded: l, ...team }: { loaded: Loaded } & Notes) {
   const screens = list.filter((s) => s.kind === 'screen');
   if (!screens.length) return <p className="rounded-panel border border-dashed border-line-strong px-4 py-10 text-center text-body text-ink-muted">No screens in design/ yet. Agents add them with designhub new screen.</p>;
   const cur = screens.find((s) => s.id === open);
-  if (cur) return <ScreenDetail l={l} files={files} css={css} s={cur} variants={screens.filter((v) => v.variant_of === cur.id)} checks={checks.filter((c) => c.file === `design/screens/${cur.id}.screen`)} notes={notes.filter((n) => n.on.split('#')[0] === cur.id)} onBack={() => setOpen(undefined)} onOpen={setOpen} team={team} />;
+  if (cur) {
+    const group = cur.variant_of ?? cur.id;
+    const options = screens.filter((v) => v.id === group || v.variant_of === group);
+    return <ScreenDetail l={l} files={files} css={css} s={cur} options={options.length > 1 ? options : []} checks={checks.filter((c) => c.file === `design/screens/${cur.id}.screen`)} notes={notes.filter((n) => n.on.split('#')[0] === cur.id)} onBack={() => setOpen(undefined)} onOpen={setOpen} onPick={onPick} picked={picked} team={team} />;
+  }
   return (
     <ul className="grid grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] gap-x-6 gap-y-8" aria-label="Screens">
       {screens.filter((s) => !s.variant_of).map((s) => {
@@ -99,14 +148,15 @@ export function Screens({ loaded: l, ...team }: { loaded: Loaded } & Notes) {
   );
 }
 
-function Thumb({ files, css, id, platform }: { files: Record<string, string>; css: string; id: string; platform: string }) {
+function Thumb({ files, css, id, platform, scale = 0.45 }: { files: Record<string, string>; css: string; id: string; platform: string; scale?: number }) {
   const { html } = useRender({ cmd: 'render', files, id, platform, theme: 'dark', tokens_css: css, frame: false, player: '/proto-player.js' });
-  return <Frame html={html} title={`${id} preview`} scale={0.45} still />;
+  return <Frame html={html} title={`${id} preview`} scale={scale} still />;
 }
 
-function ScreenDetail({ l, files, css, s, variants, checks, notes, onBack, onOpen, team }: {
-  l: Loaded; files: Record<string, string>; css: string; s: ScreenInfo; variants: ScreenInfo[]; checks: CheckLine[]; notes: Comment[]; onBack: () => void; onOpen: (id: string) => void; team: Notes;
+function ScreenDetail({ l, files, css, s, options, checks, notes, onBack, onOpen, onPick, picked, team }: {
+  l: Loaded; files: Record<string, string>; css: string; s: ScreenInfo; options: ScreenInfo[]; checks: CheckLine[]; notes: Comment[]; onBack: () => void; onOpen: (id: string) => void; onPick: (name: string) => void; picked: string[]; team: Notes;
 }) {
+  const goal = s.goal ? goals(files).get(s.goal) : undefined;
   const [state, setState] = useState(s.states[0] ?? 'default');
   const [platform, setPlatform] = useState(s.platforms[0] ?? 'web');
   const [theme, setTheme] = useState<'light' | 'dark'>('dark');
@@ -142,27 +192,32 @@ function ScreenDetail({ l, files, css, s, variants, checks, notes, onBack, onOpe
         <header className="grid gap-1">
           <div className="flex items-center gap-3"><h2 className="text-title text-ink">{s.id}</h2><StatusChip status={s.status as never} /></div>
           {s.title && <p className="text-body text-ink-muted">{s.title}</p>}
-          {s.goal && <p className="text-caption text-ink-faint">Serves goal {s.goal}</p>}
+          {goal && <p className="text-body-sm text-ink-muted">Goal: {goal}</p>}
         </header>
-        {variants.length > 0 && (
-          <section aria-label="Variants" className="grid gap-2">
-            <h3 className="text-title-sm text-ink">Variants</h3>
-            <p className="text-caption text-ink-muted">Picking one replaces {s.id} and deletes the others in the same review commit.</p>
-            <div className="flex flex-wrap gap-2">{variants.map((v) => <button key={v.id} type="button" onClick={() => onOpen(v.id)} className="rounded-control border border-line px-3 py-1 text-body-sm text-ink hover:border-accent">{v.id}</button>)}</div>
+        {options.length > 0 && (
+          <section aria-label="Variants" className="grid gap-3">
+            <div>
+              <h3 className="text-title-sm text-ink">{options.length} versions of this screen</h3>
+              <p className="text-body-sm text-ink-muted">Keep one. The others are removed when you submit the review.</p>
+            </div>
+            <ul className="flex gap-4 overflow-x-auto pb-1">
+              {options.map((v) => {
+                const kept = picked.includes(v.id);
+                return (
+                  <li key={v.id} className={`grid shrink-0 gap-2 rounded-panel border p-2 ${kept ? 'border-ink' : v.id === s.id ? 'border-line-strong' : 'border-line'}`}>
+                    <button type="button" onClick={() => onOpen(v.id)} aria-label={`Show ${v.id}`} aria-current={v.id === s.id ? 'true' : undefined}><Thumb files={files} css={css} id={v.id} platform={platform} scale={0.32} /></button>
+                    <span className="truncate font-mono text-code text-ink-muted">{v.id}</span>
+                    {l.target.writable && v.status === 'in_review' && (
+                      <Button variant={kept ? 'approve' : 'quiet'} onClick={() => onPick(v.id)} aria-pressed={kept}>{kept ? <><Icon name="check" size={16} />Keeping</> : 'Use this one'}</Button>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
           </section>
         )}
-        <section aria-label="Checks" className="grid gap-2">
-          <h3 className="text-title-sm text-ink">Checks</h3>
-          {checks.length ? (
-            <ul className="grid gap-1 font-mono text-code">{checks.map((c, i) => <li key={i} className={c.warn ? 'text-ink-muted' : 'text-reject'}>{c.line ? `${c.line} ` : ''}{c.rule}: {c.msg}</li>)}</ul>
-          ) : <p className="text-body-sm text-ink-muted">No findings.</p>}
-        </section>
-        {diff && (
-          <section aria-label="Changes" className="grid gap-2">
-            <h3 className="text-title-sm text-ink">Changes in this PR</h3>
-            <ul className="grid gap-1 font-mono text-code">{diff.map((d, i) => <li key={i} className={d.startsWith('+') ? 'text-approve' : d.startsWith('-') ? 'text-reject' : 'text-ink'}>{d}</li>)}</ul>
-          </section>
-        )}
+        <Checks checks={checks} />
+        <Changes {...(diff ? { lines: diff } : {})} />
         <CommentsSection screen={s.id} notes={notes} team={team} writable={l.target.writable} />
       </div>
     </div>
@@ -186,20 +241,12 @@ export function ScreenReview({ loaded: l, item }: { loaded: Loaded; item: Review
     <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-6">
       {item.variantOf && (
         <p className="rounded-panel border border-line bg-panel p-3 text-body-sm text-ink">
-          A variant of {item.variantOf}. Approving picks it: it replaces {item.variantOf}.screen{siblings.length > 1 ? ` and the other ${siblings.length - 1} variant${siblings.length > 2 ? 's are' : ' is'} deleted` : ''} in the same review commit.
+          One of {siblings.length + 1} versions of {item.variantOf}. Approving keeps this one; the {siblings.length > 1 ? 'others are' : 'other is'} removed when you submit the review.
         </p>
       )}
       {!pattern && (err ? <p className="text-body-sm text-reject">{err}</p> : <Frame html={html} title={`${item.name} prototype`} scale={0.7} />)}
-      <section aria-label="Checks" className="grid gap-2">
-        <h3 className="text-title-sm text-ink">Checks</h3>
-        {checks.length ? <ul className="grid gap-1 break-words font-mono text-code">{checks.map((c, i) => <li key={i} className={c.warn ? 'text-ink-muted' : 'text-reject'}>{c.line ? `${c.line} ` : ''}{c.rule}: {c.msg}</li>)}</ul> : <p className="text-body-sm text-ink-muted">No findings.</p>}
-      </section>
-      {diff && diff.length > 0 && (
-        <section aria-label="Changes" className="grid gap-2">
-          <h3 className="text-title-sm text-ink">Changes in this PR</h3>
-          <ul className="grid gap-1 font-mono text-code">{diff.map((d, i) => <li key={i} className={d.startsWith('+') ? 'text-approve' : d.startsWith('-') ? 'text-reject' : 'text-ink'}>{d}</li>)}</ul>
-        </section>
-      )}
+      <Checks checks={checks} />
+      <Changes {...(diff ? { lines: diff } : {})} />
       <pre className="overflow-x-auto rounded-panel border border-line bg-sunken p-3 font-mono text-code text-ink">{files[item.path]}</pre>
     </div>
   );

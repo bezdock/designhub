@@ -63,12 +63,12 @@ describe('static files like Cloudflare Pages', () => {
   });
   it('answers unknown pages with a 404 page instead of the app', async () => {
     const get = await app();
-    for (const p of ['/nope', '/docs/nope', '/app/extra']) {
+    for (const p of ['/nope', '/docs/nope', '/app/extra', '/app/review/token', '/app/screens/a/b']) {
       const r = await get(p);
       expect(r.status, p).toBe(404);
       expect(await r.text()).toContain('Page not found');
     }
-    for (const p of ['/', '/app?demo', '/setup', '/docs/self-hosting']) expect((await get(p)).status, p).toBe(200);
+    for (const p of ['/', '/app?demo', '/setup', '/docs/self-hosting', '/app/tokens?demo', '/app/screens/landing.b', '/app/review/component/cta']) expect((await get(p)).status, p).toBe(200);
   });
   it('refuses writes to static paths', async () => {
     expect((await (await app())('/docs/', { method: 'POST' })).status).toBe(405);
@@ -123,6 +123,8 @@ describe('environment', () => {
     expect(home.headers.get('Location')).toBe('/?signin');
     expect((await get('/', { headers: { Cookie: 'dh_in=1' } })).status).toBe(200);
     expect((await get('/?demo')).status).toBe(200);
+    for (const p of ['/screens?demo', '/review/token/color.moss.600']) expect((await get(p, { headers: { Cookie: 'dh_in=1' } })).status, p).toBe(200);
+    expect((await get('/app/flows')).status).toBe(404);
     for (const p of ['/privacy', '/terms.html', '/security', '/tools', '/tools/contrast', '/sitemap.xml', '/llms.txt']) expect((await get(p)).status, p).toBe(404);
     expect(await (await get('/robots.txt')).text()).toContain('Disallow: /');
     const docs = await get('/docs/self-hosting');

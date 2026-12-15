@@ -5,28 +5,30 @@ import { readImport } from './lib/importLink';
 import { GitHubSource } from './lib/github';
 import { blocking, changeOf, itemViolations, load, type Loaded } from './lib/model';
 import type { DecisionInput } from './lib/review';
+import { readRoute, routePath, type View } from './lib/route';
 import { getSession, isDemo, signOut, takeAuthError } from './lib/session';
 import { repoKey, type Source, type Target, targetKey } from './lib/source';
 import { Button } from './ui/Button';
 import { ItemRow } from './ui/ItemRow';
 import { Icon, type IconName, Mark } from './ui/Icon';
 import { Kbd } from './ui/Kbd';
-import { Catalog, type CatalogView } from './views/Catalog';
+import { Catalog } from './views/Catalog';
 import { Screens } from './views/Screens';
 import { Detail } from './views/Detail';
 import { Thumb } from './views/previews';
 import { SignIn } from './views/SignIn';
 import { type LoadStep, LoadingInbox } from './views/Shell';
 
-type View = 'inbox' | CatalogView | 'screens';
-const VIEWS: { id: View; label: string; short: string; key: string; icon: IconName }[] = [
-  { id: 'inbox', label: 'Inbox', short: 'Inbox', key: '1', icon: 'inbox' },
-  { id: 'screens', label: 'Screens', short: 'Screens', key: '6', icon: 'screens' },
-  { id: 'tokens', label: 'Tokens', short: 'Tokens', key: '2', icon: 'tokens' },
-  { id: 'icons', label: 'Icons', short: 'Icons', key: '3', icon: 'icons' },
-  { id: 'components', label: 'Components', short: 'Parts', key: '4', icon: 'components' },
-  { id: 'flows', label: 'Flows', short: 'Flows', key: '5', icon: 'flows' },
+const VIEWS: { id: View; label: string; key: string; icon: IconName }[] = [
+  { id: 'inbox', label: 'Inbox', key: '1', icon: 'inbox' },
+  { id: 'screens', label: 'Screens', key: '6', icon: 'screens' },
+  { id: 'tokens', label: 'Tokens', key: '2', icon: 'tokens' },
+  { id: 'icons', label: 'Icons', key: '3', icon: 'icons' },
+  { id: 'components', label: 'Components', key: '4', icon: 'components' },
+  { id: 'flows', label: 'Flows', key: '5', icon: 'flows' },
 ];
+/** Phones show four views in the tab bar; the rest sit behind More, so the bar stays one row at 320px. */
+const PHONE_TABS: View[] = ['inbox', 'screens', 'tokens', 'components'];
 
 interface Entry { key: string; loaded: Loaded }
 /** A decision waiting for "Submit review". Keyed by `${entry key}|${item id}`. */
@@ -66,7 +68,11 @@ export function App() {
   const [entries, setEntries] = useState<Entry[]>([]);
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading');
   const [error, setError] = useState<string>();
-  const [view, setView] = useState<View>('inbox');
+  const [initial] = useState(() => readRoute());
+  const [view, setView] = useState<View>(initial.view);
+  const [screen, setScreen] = useState(initial.screen);
+  const [more, setMore] = useState(false);
+  const [hintSeen, setHintSeen] = useState(() => { try { return localStorage.getItem('dh-demo-hint') === '1'; } catch { return false; } });
   const [sel, setSel] = useState<{ key: string; id: string }>();
   const [catalogKey, setCatalogKey] = useState<string>();
   const [rejecting, setRejecting] = useState(false);
@@ -113,7 +119,11 @@ export function App() {
         // deep link from a check run or PR comment: ?repo=owner/name&pr=12
         const q = new URLSearchParams(location.search);
         const want = loaded.find((x) => [repoKey(x.loaded.target.repo), `${x.loaded.target.repo.owner}/${x.loaded.target.repo.repo}`].includes(q.get('repo') ?? '') && String(x.loaded.target.number) === q.get('pr'));
-        if (want) {
+        // a shared /app/review/<item> link opens that item
+        const ref = (i: ReviewItem) => `${i.kind}/${i.name}`;
+        const linked = initial.item ? loaded.map((x) => ({ x, it: x.loaded.pending.find((i) => ref(i) === initial.item) })).find((m) => m.it) : undefined;
+        if (linked?.it) { setSel({ key: linked.x.key, id: linked.it.id }); setOpen(true); }
+        else if (want) {
           setCatalogKey(want.key);
           const first = want.loaded.pending[0];
           if (first) { setSel({ key: want.key, id: first.id }); setOpen(true); }
@@ -125,7 +135,7 @@ export function App() {
       }
     })();
     return () => { live = false; };
-  }, [source]);
+  }, [source, initial.item]);
 
   /** Inbox: pending items, PRs first, grouped by repo and target. */
   const inbox = useMemo(() => {
@@ -149,6 +159,31 @@ export function App() {
   const current = sel ? entries.find((e) => e.key === sel.key) : undefined;
   const item = current?.loaded.pending.find((i) => i.id === sel?.id);
   const catalog = entries.find((e) => e.key === (catalogKey ?? current?.key)) ?? entries[0];
+
+  // The address follows the view: Back, reload and shared links land in the same place. Moving between items replaces the entry.
+  const path = routePath(view === 'inbox' ? { view, ...(open && item ? { item: `${item.kind}/${item.name}` } : {}) } : { view, ...(view === 'screens' && screen ? { screen } : {}) });
+  useEffect(() => {
+    if (state !== 'ready' || location.pathname === path) return;
+    const sameView = readRoute().view === view && !!readRoute().item === (view === 'inbox' && open);
+    history[sameView ? 'replaceState' : 'pushState'](null, '', path + location.search);
+  }, [path, view, open, state]);
+  useEffect(() => {
+    const onPop = () => {
+      const r = readRoute();
+      setView(r.view);
+      setScreen(r.screen);
+      setOpen(!!r.item);
+      if (r.item) { const f = flat.find((x) => `${x.item.kind}/${x.item.name}` === r.item); if (f) setSel({ key: f.key, id: f.item.id }); }
+    };
+    addEventListener('popstate', onPop);
+    return () => removeEventListener('popstate', onPop);
+  }, [flat]);
+  const label = VIEWS.find((v) => v.id === view)!.label;
+  useEffect(() => {
+    const name = view === 'inbox' && open && item ? item.name : view === 'screens' ? screen : undefined;
+    document.title = `${name ? `${name} · ` : ''}${label} · DesignHub`;
+  }, [view, open, item, screen, label]);
+  const go = useCallback((v: View) => { setView(v); setOpen(false); setMore(false); if (v === 'screens') setScreen(undefined); }, []);
 
   const move = useCallback((d: number) => {
     if (!flat.length) return;
@@ -208,6 +243,14 @@ export function App() {
     }
   }, [source, busy, queued, entries, say]);
 
+  /** Keep one screen of a variant group: queue its approval and drop any other pick in the group. */
+  const pick = useCallback((entry: Entry, name: string) => {
+    const it = entry.loaded.pending.find((i) => i.name === name);
+    if (!it) return;
+    const group = it.variantOf ?? it.name;
+    for (const o of entry.loaded.pending) if (o !== it && (o.name === group || o.variantOf === group)) unqueue(entry.key, o.id);
+    queueUp(entry, [it], { action: 'approve' });
+  }, [queueUp, unqueue]);
   const approve = useCallback(() => { if (current && item) { queueUp(current, [item], { action: 'approve' }); move(1); } }, [current, item, queueUp, move]);
   const reject = useCallback(() => {
     if (!current || !item || !note.trim()) return;
@@ -227,7 +270,7 @@ export function App() {
       const t = e.target as HTMLElement;
       if (t.closest('input, textarea, select') || e.metaKey || e.ctrlKey || e.altKey) return;
       const v = VIEWS.find((x) => x.key === e.key);
-      if (v) { setView(v.id); setOpen(false); return; }
+      if (v) { go(v.id); return; }
       if (view !== 'inbox') return;
       if (e.key === 'j' || e.key === 'ArrowDown') { e.preventDefault(); move(1); }
       else if (e.key === 'k' || e.key === 'ArrowUp') { e.preventDefault(); move(-1); }
@@ -240,7 +283,7 @@ export function App() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [view, move, approve, approveAll, unqueue, submit, current, item, rejecting]);
+  }, [view, go, move, approve, approveAll, unqueue, submit, current, item, rejecting]);
 
   if (source === undefined) return <LoadingInbox />;
   if (!source) {
@@ -258,7 +301,7 @@ export function App() {
         <span className="flex items-center gap-2 pr-2"><Mark /><span className="text-title-sm text-ink">DesignHub</span></span>
         <nav aria-label="Views" className="ml-4 hidden gap-0.5 rounded-panel border border-line bg-sunken p-0.5 md:flex">
           {VIEWS.map((v) => (
-            <button key={v.id} type="button" onClick={() => setView(v.id)} aria-current={view === v.id ? 'page' : undefined} title={`${v.label} (${v.key})`}
+            <button key={v.id} type="button" onClick={() => go(v.id)} aria-current={view === v.id ? 'page' : undefined} title={`${v.label} (${v.key})`}
               className={`inline-flex h-8 items-center gap-2 rounded-control px-3 text-body-sm font-medium transition-colors duration-(--motion-duration-fast) ${view === v.id ? 'bg-raised text-ink shadow-sm shadow-edge' : 'text-ink-muted hover:text-ink'}`}>
               <Icon name={v.icon} size={16} className={view === v.id ? 'text-accent' : ''} />{v.label}
               {v.id === 'inbox' && flat.length > 0 && <Count n={flat.length} />}
@@ -349,6 +392,7 @@ export function App() {
             {current && item ? (
               <Detail loaded={current.loaded} item={item} busy={busy} rejecting={rejecting} note={note} setNote={setNote} queued={itemAction(queue[qid(current.key, item.id)]?.action)} onUndo={() => unqueue(current.key, item.id)}
                 position={position} total={flat.length} onBack={() => { setOpen(false); setRejecting(false); }} onMove={move}
+                {...(source.mode === 'demo' && !hintSeen ? { hint: <DemoHint onClose={() => { setHintSeen(true); try { localStorage.setItem('dh-demo-hint', '1'); } catch { /* private mode */ } }} /> } : {})}
                 onApprove={approve} onStartReject={() => setRejecting(true)} onReject={reject} onCancel={() => setRejecting(false)} />
             ) : null}
           </main>
@@ -359,7 +403,7 @@ export function App() {
         <main className="min-w-0 flex-1 px-4 pt-5 pb-24 md:overflow-y-auto md:px-8 md:pt-8 md:pb-10">
           <div className="mx-auto max-w-6xl">
             <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-              <h1 className="text-display text-ink">{VIEWS.find((v) => v.id === view)!.label}</h1>
+              <h1 className="text-display text-ink">{label}</h1>
               {entries.length > 1 && (
                 <label className="grid gap-1 text-caption text-ink-muted sm:w-80">
                   Showing
@@ -370,21 +414,44 @@ export function App() {
                 </label>
               )}
             </div>
-            {view === 'screens' ? <Screens loaded={catalog.loaded} queued={queued.filter((x) => x.key === catalog.key)} onNote={(d) => queueNote(catalog, d)} onUnqueue={(id) => unqueue(catalog.key, id)} /> : <Catalog loaded={catalog.loaded} view={view} />}
+            {view === 'screens' ? <Screens loaded={catalog.loaded} open={screen} onOpen={setScreen} onPick={(name) => pick(catalog, name)} picked={catalog.loaded.pending.filter((i) => queue[qid(catalog.key, i.id)]?.action === 'approve').map((i) => i.name)} queued={queued.filter((x) => x.key === catalog.key)} onNote={(d) => queueNote(catalog, d)} onUnqueue={(id) => unqueue(catalog.key, id)} /> : <Catalog loaded={catalog.loaded} view={view} />}
           </div>
         </main>
       )}
 
       {!detailOpen && (
-        <nav aria-label="Views" className="fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-20 grid grid-cols-5 rounded-sheet border border-line bg-raised/90 p-1 shadow-lg shadow-edge backdrop-blur-md md:hidden">
-          {VIEWS.map((v) => (
-            <button key={v.id} type="button" onClick={() => { setView(v.id); window.scrollTo({ top: 0 }); }} aria-current={view === v.id ? 'page' : undefined}
-              className={`relative flex h-14 flex-col items-center justify-center gap-0.5 rounded-panel text-caption transition-colors duration-(--motion-duration-fast) ${view === v.id ? 'bg-selection text-ink' : 'text-ink-muted'}`}>
-              <Icon name={v.icon} className={view === v.id ? 'text-accent' : ''} />
-              {v.short}
-              {v.id === 'inbox' && flat.length > 0 && <span className="absolute top-1 left-1/2 ml-1.5"><Count n={flat.length} /></span>}
-            </button>
-          ))}
+        <nav aria-label="Views" className="fixed inset-x-2 bottom-[max(0.5rem,env(safe-area-inset-bottom))] z-20 rounded-sheet border border-line bg-raised/90 p-1 shadow-lg shadow-edge backdrop-blur-md md:hidden">
+          {more && (
+            <div className="grid grid-cols-2 gap-1 border-b border-line pb-1 mb-1">
+              {VIEWS.filter((v) => !PHONE_TABS.includes(v.id)).map((v) => (
+                <button key={v.id} type="button" onClick={() => { go(v.id); window.scrollTo({ top: 0 }); }} aria-current={view === v.id ? 'page' : undefined}
+                  className={`flex h-12 items-center justify-center gap-2 rounded-panel text-body-sm ${view === v.id ? 'bg-selection text-ink' : 'text-ink-muted'}`}>
+                  <Icon name={v.icon} className={view === v.id ? 'text-accent' : ''} />{v.label}
+                </button>
+              ))}
+            </div>
+          )}
+          <div className="grid grid-cols-5">
+            {VIEWS.filter((v) => PHONE_TABS.includes(v.id)).map((v) => (
+              <button key={v.id} type="button" onClick={() => { go(v.id); window.scrollTo({ top: 0 }); }} aria-current={view === v.id ? 'page' : undefined}
+                className={`relative flex h-14 min-w-0 flex-col items-center justify-center gap-0.5 rounded-panel text-caption transition-colors duration-(--motion-duration-fast) ${view === v.id ? 'bg-selection text-ink' : 'text-ink-muted'}`}>
+                <Icon name={v.icon} className={view === v.id ? 'text-accent' : ''} />
+                <span className="max-w-full truncate">{v.label}</span>
+                {v.id === 'inbox' && flat.length > 0 && <span className="absolute top-1 left-1/2 ml-1.5"><Count n={flat.length} /></span>}
+              </button>
+            ))}
+            {(() => {
+              const inMore = !PHONE_TABS.includes(view);
+              const shown = inMore ? VIEWS.find((v) => v.id === view)! : undefined;
+              return (
+                <button type="button" onClick={() => setMore(!more)} aria-expanded={more} aria-current={inMore ? 'page' : undefined}
+                  className={`flex h-14 min-w-0 flex-col items-center justify-center gap-0.5 rounded-panel text-caption ${inMore ? 'bg-selection text-ink' : 'text-ink-muted'}`}>
+                  <Icon name={shown?.icon ?? 'more'} className={inMore ? 'text-accent' : ''} />
+                  <span className="max-w-full truncate">{shown?.label ?? 'More'}</span>
+                </button>
+              );
+            })()}
+          </div>
         </nav>
       )}
 
@@ -406,6 +473,20 @@ export function App() {
           </li>
         ))}
       </ol>
+    </div>
+  );
+}
+
+/** The demo's first screen opens on an item with no context; this says what it is and what to do. */
+function DemoHint({ onClose }: { onClose: () => void }) {
+  return (
+    <div role="note" className="flex items-start gap-3 rounded-panel border border-line bg-panel p-4 shadow-edge">
+      <span className="mt-1.5 size-2 shrink-0 rounded-full bg-accent" aria-hidden />
+      <p className="min-w-0 flex-1 text-body-sm text-ink">
+        An agent proposed this change on a pull request. Check the preview and the contrast, then approve it or reject it with a note.
+        <span className="text-ink-muted"><span className="pointer-coarse:hidden"> Keys: <Kbd>a</Kbd> approve, <Kbd>r</Kbd> reject, <Kbd>j</Kbd> next.</span><span className="pointer-fine:hidden"> Swipe the card right to approve, left to reject.</span> Decisions are queued and sent together with Submit review.</span>
+      </p>
+      <button type="button" onClick={onClose} aria-label="Hide this tip" className="inline-flex size-8 shrink-0 items-center justify-center rounded-control text-ink-muted hover:bg-sunken hover:text-ink"><Icon name="x" size={16} /></button>
     </div>
   );
 }
