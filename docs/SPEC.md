@@ -1,6 +1,6 @@
-# DesignHub Spec v0.1
+# DesignHub Spec v0.2
 
-Status: draft for review. Scope: step 1 of 4 (spec only, no code).
+Status: v0.1 (sections 1 to 10) is built. v0.2 (section 11) adds screens, rendering and a native CLI, and is in review.
 
 ## 1. Goal
 
@@ -12,7 +12,7 @@ Priorities, in order of tie-breaking: **quality, low token usage, anti-AI-slop, 
 
 - Freeform canvas editing, pixel layout tools, multiplayer cursors.
 - Cross-repo shared brand kits (each repo is self-contained; copying is an explicit agent action).
-- Full screen mockups as the source of truth. Code is the screen; `design/` is the system and contracts.
+- Pixel mockups as the source of truth. Since v0.2, screens are structured files (section 11) that code must match, not drawings.
 
 ## 2. Architecture
 
@@ -281,3 +281,171 @@ Beyond impeccable's detector, rules that need the design system:
 2. Review app hosting: Vercel (switched from Cloudflare Pages on 2026-11-30: Vercel is the host Claude can deploy to; Cloudflare wrappers kept).
 3. Approve: agents propose `design/` changes on a PR branch; Approve and Reject commit to that branch; Akhil merges on GitHub.
 4. First target: the sample fixture repo inside designhub only. Real repos come later.
+
+## 11. v0.2: screens, rendering, native CLI
+
+Goal: agents design whole screens, not only the system, and the human still only views and approves. Decided 2026-12-15: compact text syntax, hybrid rendering, screens are the source of truth, CLI rewritten in Rust now.
+
+### 11.1 New folders
+
+```
+design/
+  screens/inbox.screen        # one screen, every state and breakpoint
+  patterns/list-detail.screen # approved reusable layouts, same syntax, header "pattern"
+  fixtures/inbox.json         # sample data for rendering (<= 4 KB each)
+  kit.json                    # optional: contract name -> real component import, for the kit tier
+```
+
+Flow nodes gain `"screen": "inbox"` (a screen id). The old code-path value stays valid and means "no screen yet". The manifest adds `"screens": {"inbox": "in_review"}` with the same 25-entry collapse rule as components, and the 1,200-byte cap holds.
+
+### 11.2 Screen syntax
+
+Indent-based, two spaces, one node per line. Compiled by the core to a JSON tree that every tool shares.
+
+```
+screen inbox route=/app impl=src/app/inbox/page.tsx
+  states default empty loading error
+  data fixtures/inbox.json
+  status in_review by=agent note=reviews/2026-12-15-inbox.md
+
+shell app-shell
+  main stack gap=space.6 pad=space.8
+    #header row justify=between
+      text type.title "Inbox"
+      button variant=secondary size=sm icon=filter "Filter"
+    list each=items
+      item-row name={.name} status={.status}
+    @empty text type.body color.ink-muted "Nothing to review"
+  @md main pad=space.12
+```
+
+Grammar (EBNF, comments with `--`):
+
+```
+file      = header { line } ;
+header    = ("screen" | "pattern") id { attr } NL { meta } ;
+meta      = INDENT ("states" id+ | "data" path | "status" status { attr }) NL ;
+line      = INDENT [ "#" id ] [ "@" cond ] node { arg } NL ;
+node      = primitive | component | "use" id ;            -- use = insert a pattern
+primitive = "shell" | "stack" | "row" | "grid" | "frame" | "scroll" | "text" | "media" | "slot" | "list" ;
+arg       = token | attr | string | binding ;
+attr      = key "=" ( token | id | number | binding ) ;
+token     = dotted name present in tokens/ ;
+binding   = "{" "." path "}" ;                              -- field of the fixture row
+cond      = state | breakpoint ;                            -- @empty, @md, @lg
+```
+
+Rules (validator errors unless noted):
+
+1. Components must exist in `components/` and their props must match the contract enums. `draft` components are errors; `in_review` ones warn.
+2. Every size, gap, padding, colour, type and radius argument is a token name. Numbers are only allowed for `grid cols=`, `list max=` and `media ratio=`. There is no px or hex syntax.
+3. Every state listed in `states` has at least one `@state` override, except `default`.
+4. Node ids: explicit `#id`, otherwise a path id (`main/list/item-row`). Ids are unique per file.
+5. Copy follows the repo's copy rules (no em dashes, the slop word list). Strings over 160 characters warn.
+6. Max depth 12 and 200 nodes per screen (warn at 120). A bigger screen is split or uses patterns.
+7. Editing an approved screen sends it back to `in_review`, as with every other item.
+
+### 11.3 Rendering
+
+The `render` crate (also compiled to WebAssembly for the review app) turns a screen tree, tokens and component renderers into static HTML and CSS. No JavaScript in the output.
+
+- **Contract tier:** each component is drawn from its contract: anatomy parts as elements, token bindings per part and state. Used when no kit exists.
+- **Kit tier:** when `design/kit.json` exists and the PR has a preview deployment or the repo builds the kit entry, components render as the real ones. Chosen automatically; the active tier is shown on every render.
+
+Deterministic checks on the rendered DOM, per state at 390, 768 and 1280 px, light and dark. One output line per issue: `<screen>@<width> <theme> <node>: <problem> -> <fix>`.
+
+| Check | Fails when |
+| --- | --- |
+| overflow | text is clipped or a node overflows its parent |
+| overlap | two sibling boxes intersect |
+| phone-scroll | the page scrolls sideways at 390 |
+| target | an interactive box is under 24 px (warns under 44 on phones) |
+| contrast | an actual text and background pair fails the 3.3 thresholds |
+| primary | more than one primary action is visible |
+| accent | more than one accent hue is visible, unless a contract allows it |
+| headings | heading levels skip |
+| measure | a text block runs over 80 characters per line |
+| states | a declared state renders the same as `default` |
+
+### 11.4 Edit ops
+
+Agents change screens with ops instead of rewriting files. Ops apply in order, are validated as a whole, and the changed lines are printed.
+
+```
+set <node> <arg>...                       set #header/text "Review"
+insert <before|after|in> <node>: <line>   insert after #header: banner variant=info "Synced"
+move <node> <before|after|in> <node>
+remove <node>
+use <pattern> <before|after|in> <node>
+state <name> [remove]
+```
+
+### 11.5 CLI (Rust)
+
+One static binary per platform, published as `@bezdock/designhub-<os>-<arch>` optional packages of `@bezdock/designhub`, so `npx @bezdock/designhub` keeps working. Targets: linux x64 and arm64, macOS x64 and arm64, windows x64. The format logic moves to the crate `designhub-core`; the MCP server and review app use the same core through WebAssembly, so there is one implementation.
+
+Output is terse lines by default, JSON with `--json`. Every response starts with `rev <sha>`; reads are cached in `.designhub/cache` by rev.
+
+| Command | Returns |
+| --- | --- |
+| `ctx [files...]` | manifest plus only the tokens, components and screens those files use |
+| `q <text>` | top 5 matches across tokens, components, patterns and screens, one line each |
+| `tokens <glob> [--theme t] [--resolved]` | `name: value` lines |
+| `component <name> [--fields a,b]` | contract or chosen fields |
+| `screen <name> [--outline \| --node id \| --state s]` | outline (ids and node kinds), one node, or one state |
+| `op <screen> '<op>'...` | applies ops (11.4), prints changed lines and violations |
+| `render <screen> [--w 390,1280] [--theme both] [--png]` | check report (11.3); PNG paths only with `--png` |
+| `gen <screen> --stack react-tailwind4` | code scaffold with `data-dh="<node id>"` attributes |
+| `drift <screen>` | differences between the screen tree and the rendered code's `data-dh` tree |
+| `diff [--since rev]` | changed `design/` items since a rev |
+
+`init`, `check`, `build`, `migrate`, `mcp`, `hook` and `host` keep their behaviour. `render` and `drift` need a browser: they use Playwright's Chromium when present and print the install command otherwise. Nothing else has a runtime dependency.
+
+Budgets, measured in CI on the fixture: cold start under 10 ms, `hook` under 20 ms p95, `ctx` under 30 ms.
+
+### 11.6 Token budgets (tool I/O)
+
+| Task | Budget |
+| --- | --- |
+| Orient | 200 |
+| Read one screen outline | 150 |
+| Change copy or one prop | 100 |
+| Check a rendered screen | 120 |
+| Propose a new screen with 4 states | 1,500 |
+
+### 11.7 Review app
+
+- **Screens:** the screens of a flow on one board. Width (390, 768, 1280), theme and state toggles. View only.
+- **Diff:** tree diff first (`#header/button: variant primary -> secondary`), then side by side and an overlay slider.
+- **Pinned notes:** Reject with a note anchored to a node (`inbox#header`). The note records the anchor; the agent changes that node.
+- **Variants:** an agent may propose up to 3 variants (`inbox.a.screen`, `inbox.b.screen`). Picking one approves it and deletes the others in the same commit.
+- **Code:** when the PR has a preview deployment, the real route shows next to the screen with `drift` results.
+- **Phones:** one card per screen state, swipe to approve or reject.
+
+### 11.8 Demos
+
+Every screen feature ships with a demo that runs without sign-in:
+
+- **Fixture:** the sample repo (Ledgerline) gets 4 screens (inbox, detail, settings, onboarding) with fixtures, all 4 states, a pattern, a flow that links them, and a PR fixture with one changed screen, one pinned note and a 3-variant proposal.
+- **`?demo` mode:** the review app's demo opens the Screens board on that fixture, with diff, pinned notes, variant picking and drift shown on canned data.
+- **Landing:** the hero flow gains a screen run, using the real CLI and app UI (no invented UI): the agent runs `designhub op` and `render`, the report lines appear, the screen renders, the human picks a variant and approves. One more animated tile shows a screen at 390 and 1280 switching states.
+- **Docs:** a Screens page with the syntax, ops and an embedded live demo screen, and a recorded terminal demo of the CLI.
+- **CLI:** `designhub demo` copies the fixture into a temp folder and prints the commands to try, so anyone can run the loop locally.
+
+### 11.9 Source of truth and drift
+
+An approved screen is the intent; code must match it. `gen` writes the first version. The Stop hook and the CI check run `drift` on changed screens and on UI files whose `data-dh` ids belong to a screen. Structural differences (missing node, wrong component, wrong variant) fail; pixel differences are reported only.
+
+### 11.10 Delivery plan
+
+| Phase | Delivers | Done when |
+| --- | --- | --- |
+| 0 | This section | Akhil approves this PR |
+| 1 | `designhub-core` crate: parser, validator, screens, manifest, hooks; parity tests against the TypeScript format package | the existing suite passes against the Rust core |
+| 2 | `render` crate, contract tier, DOM checks, `designhub render` | fixture demo screens render the same in CLI and app; seeded faults are caught |
+| 3 | CLI commands in 11.5, cache, npm platform packages, skill rewrite | 11.5 timings and 11.6 budgets pass in CI |
+| 4 | Review app Screens view, diff, pinned notes, variants, WebAssembly core, `?demo` screens, landing screen run, Screens docs page, `designhub demo` | e2e passes at 390 and desktop, including the demo |
+| 5 | `gen` for react-tailwind4, kit tier, `drift` in the hook and CI | generated code passes `check` and `drift` |
+| 6 | DesignHub's own screens, then bezdock.com's screens moved into the format | both repos reviewed screen by screen |
+
+Each phase is its own PR. The TypeScript format package stays until phase 4 ships, then is removed.
