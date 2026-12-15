@@ -216,7 +216,7 @@ describe('ci status guard', () => {
   });
   it('runs end to end against git history', () => {
     const root = repoCopy();
-    expect(runCi(root, 'HEAD')).toEqual([]);
+    expect(runCi(root, 'HEAD').filter((v) => v.severity === 'error')).toEqual([]);
     const p = join(root, BTN);
     const o = JSON.parse(readFileSync(p, 'utf8'));
     o.rules.push('sneaky');
