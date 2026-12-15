@@ -5,6 +5,14 @@ description: What changed in DesignHub, newest first. New features in the plugin
 
 Subscribe with the [Atom feed](/changelog.xml). Releases of the plugin and CLI are on [GitHub](https://github.com/bezdock/designhub/releases).
 
+## 2026-12-15
+
+- Screens and interactions: `design/screens/*.screen` describes every screen, state and interaction with approved tokens and components. See [Screens and interactions](/docs/screens).
+- The review app has a Screens view with live renders and clickable prototypes, and screens join the review queue. Approving a variant picks it.
+- `designhub gen` builds React, Expo or static HTML from approved screens, and `designhub drift` checks the code still matches.
+- New agent skills for discovery questions, design research and UX/UI expertise, and review comments that agents act on.
+- Screen commands run in a native binary, so agents read less: the sample app takes 16% of the tokens of coding it directly.
+
 ## 2026-12-13
 
 - New CLI on npm, `@bezdock/designhub`. `npx @bezdock/designhub init` sets up a repo in one step: the Claude Code plugin through the project's settings, or Cursor, Codex CLI and Gemini CLI with `--agent`, plus the CI check. It also runs `check`, `build`, `migrate` and the MCP server. See [CLI](/docs/cli).

@@ -1,0 +1,19 @@
+screen queue route=/app platform=web entry title="Review queue"
+  states default empty
+  data fixtures/queue.json
+  status in_review by=agent
+
+#page stack gap=space.4 pad=space.4 bg=color.canvas h=fill
+  row gap=space.2 align=center
+    text as=h1 type.title color.ink "PR #7"
+    text type.caption color.ink-muted "agent/ledger-badges"
+  #list list each=items
+    item-row kind={.kind} name={.name} status="In review"
+      on click -> go item id={.id}
+  @empty #none stack gap=space.2 pad=space.8
+    text type.title-sm color.ink "Nothing to review"
+    text type.body-sm color.ink-muted "Agents propose design changes on pull requests. They appear here."
+  row gap=space.2
+    #approve button variant=approve "Approve all"
+    #submit button variant=quiet "Submit review"
+@md #page pad=space.8

@@ -23,6 +23,9 @@ To call it as `designhub`, install it globally with `npm i -g @bezdock/designhub
 | `mcp [--root <dir>]` | Runs the MCP server over stdio |
 | `hook <event> --agent=<name>` | Runs a guard hook, for Codex CLI and Gemini CLI |
 | `host [dir]` | Sets up your own review app with Docker |
+| `demo [dir]` | Writes a sample app with screens and opens its clickable prototype |
+
+Screen commands (`ctx`, `q`, `screens`, `screen`, `op`, `new`, `play`, `render`, `gen`, `drift`, `diff`, `comments`, `ask`, `put`) run in a native binary that npm installs for your platform. See [Screens and interactions](/docs/screens).
 
 Every command takes `--help`.
 
