@@ -206,6 +206,11 @@ impl Screen {
     pub fn is_native(&self) -> bool {
         self.platforms().iter().any(|p| p != "web")
     }
+    /// `inbox.b` is variant b of `inbox`: an alternative proposal; picking one in review replaces the base.
+    pub fn variant_of(&self) -> Option<(String, String)> {
+        let (base, v) = self.id.rsplit_once('.')?;
+        Some((base.to_string(), v.to_string()))
+    }
     pub fn fidelity(&self) -> String {
         self.head_word("fidelity").unwrap_or_else(|| "final".into())
     }

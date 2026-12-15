@@ -318,6 +318,17 @@ pub fn validate_screen(d: &Design, s: &Screen, file_id: &str) -> Vec<Diag> {
     if s.id != file_id {
         c.e(s.header_line, "header", format!("id `{}` does not match the file name `{file_id}`", s.id));
     }
+    if let Some((base, v)) = s.variant_of() {
+        if !matches!(v.as_str(), "a" | "b" | "c") {
+            c.e(s.header_line, "variant", format!("variant `{v}`: use a, b or c (up to 3 per screen)"));
+        }
+        if !d.screens.contains_key(&base) {
+            c.e(s.header_line, "variant", format!("variant of `{base}`, which does not exist"));
+        }
+        if s.status == "approved" {
+            c.e(s.header_line, "variant", "a variant is approved by picking it, which replaces the base".to_string());
+        }
+    }
     if !STATUSES.contains(&s.status.as_str()) {
         c.e(s.header_line, "status", format!("status `{}`: expected one of {}", s.status, STATUSES.join(", ")));
     }

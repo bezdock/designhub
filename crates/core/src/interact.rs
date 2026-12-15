@@ -124,7 +124,7 @@ pub fn check(d: &Design) -> Vec<(String, Diag)> {
                 diag(s.header_line, "dead-end", "no way forward or back: add a go/back action, a tab-bar, or mark the header `end`".into(), false),
             ));
         }
-        if !incoming && !s.has_flag("entry") && s.overlay().is_none() && d.screens.len() > 1 && !entries(d).contains(id) {
+        if !incoming && !s.has_flag("entry") && s.overlay().is_none() && s.variant_of().is_none() && d.screens.len() > 1 && !entries(d).contains(id) {
             out.push((path.clone(), diag(s.header_line, "unreachable", "no screen leads here".into(), true)));
         }
         for (n, h) in &hs {

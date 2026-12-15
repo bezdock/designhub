@@ -27,7 +27,7 @@ afterAll(() => rmSync(root, { recursive: true, force: true }));
 describe('designhub-native on the sample', () => {
   it('lists screens and validates them with no errors', () => {
     expect(ok('screens')).toContain('screen ledger [in_review] states=default,empty platform=web,ios,android comments=1');
-    expect(ok('check')).toMatch(/8 screens, 1 patterns: 0 errors/);
+    expect(ok('check')).toMatch(/9 screens, 1 patterns: 0 errors/);
   });
 
   it('answers small reads in few tokens', () => {

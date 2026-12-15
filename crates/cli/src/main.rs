@@ -235,13 +235,14 @@ fn cmd(root: &Path, a: &Args, o: &mut Out) -> R {
             for (id, s) in d.screens.iter().chain(d.patterns.iter()) {
                 let open = d.comments.iter().filter(|c| c.status == "open" && c.on.split('#').next() == Some(id)).count();
                 o.line(format!(
-                    "{} {id} [{}] states={} platform={}{}{}{}",
+                    "{} {id} [{}] states={} platform={}{}{}{}{}",
                     s.kind,
                     s.status,
                     s.all_states().join(","),
                     s.platforms().join(","),
                     s.overlay().map(|k| format!(" overlay={k}")).unwrap_or_default(),
                     if s.fidelity() == "wire" { " fidelity=wire" } else { "" },
+                    s.variant_of().map(|(b, _)| format!(" variant-of={b}")).unwrap_or_default(),
                     if open > 0 { format!(" comments={open}") } else { String::new() }
                 ));
             }
@@ -482,9 +483,11 @@ fn cmd(root: &Path, a: &Args, o: &mut Out) -> R {
                 diag_lines(&mut e, &diags);
                 return Err(format!("not written:\n{}", e.buf.trim_end()));
             }
-            write_file(root, &file, &body)?;
+            if !a.has("dry") {
+                write_file(root, &file, &body)?;
+            }
             diag_lines(o, &diags);
-            o.line(format!("{file} rev {}", gen::rev(&body)));
+            o.line(format!("{file} rev {}{}", gen::rev(&body), if a.has("dry") { " (dry run, not written)" } else { "" }));
         }
         "put" => {
             let rel = rest.first().ok_or("put needs a path inside design/")?.trim_start_matches("design/").to_string();
@@ -584,7 +587,7 @@ fn cmd(root: &Path, a: &Args, o: &mut Out) -> R {
             let ids: Vec<String> = if a.has("all") || rest.is_empty() {
                 d.screens
                     .iter()
-                    .filter(|(_, s)| s.kind == "screen" && (target != "expo" || s.is_native()))
+                    .filter(|(_, s)| s.kind == "screen" && s.variant_of().is_none() && (target != "expo" || s.is_native()))
                     .filter(|(_, s)| a.has("all") || s.status == "approved")
                     .map(|(k, _)| k.clone())
                     .collect()
