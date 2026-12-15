@@ -88,6 +88,9 @@ const VAR_RE = /var\(\s*(--[a-z0-9-]+)/g;
 
 /** Hardcoded values and unapproved token usage in a UI source file. */
 export function checkCode(path: string, text: string, ctx: CodeContext): Violation[] {
+  // `designhub-ignore-file: reason` in the first lines skips a file that styles something other than this product
+  const head = /designhub-ignore-file(?::\s*(\S[^*]*?))?\s*(?:\*\/|-->)?\s*$/m.exec(text.split('\n').slice(0, 3).join('\n'));
+  if (head) return head[1] ? [] : [{ path, line: 1, rule: 'ignore-reason', severity: 'error', msg: 'designhub-ignore-file needs a reason', fix: 'designhub-ignore-file: why this file is not product UI' }];
   const out: Violation[] = [];
   const knownPrefixes = new Set([...ctx.byVar.keys()].map((v) => v.split('-').slice(0, 3).join('-')));
   const lines = text.split('\n');

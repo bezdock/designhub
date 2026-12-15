@@ -166,6 +166,10 @@ describe('code checks', () => {
     const root = fixtureCopy();
     writeFileSync(join(root, 'src/x.css'), '.a { color: #fff; } /* designhub-ignore: canvas API needs hex */\n.b { margin: 0; border: 1px solid var(--color-border-default); }\n');
     expect(checkPaths(root, ['src/x.css'])).toEqual([]);
+    writeFileSync(join(root, 'src/y.css'), '/* designhub-ignore-file: renderer chrome for other projects */\n.a { color: #fff; padding: 13px; }\n');
+    expect(checkPaths(root, ['src/y.css'])).toEqual([]);
+    writeFileSync(join(root, 'src/z.css'), '/* designhub-ignore-file */\n.a { color: #fff; }\n');
+    expect(checkPaths(root, ['src/z.css']).map((v) => v.rule)).toEqual(['ignore-reason']);
   });
   it('designhub-ignore needs a reason, and [rules] narrow what it skips', () => {
     const root = fixtureCopy();

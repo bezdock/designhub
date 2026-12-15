@@ -1,3 +1,4 @@
+/* designhub-ignore-file: renderer chrome for other projects' screens, which bring their own tokens */
 /* DesignHub renderer base. Product values come from tokens; these rules only lay out primitives and frames. */
 *,*::before,*::after{box-sizing:border-box;margin:0}
 html,body{height:100%}

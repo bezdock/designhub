@@ -41,8 +41,12 @@ jobs:
       - run: pnpm e2e
       - name: DesignHub's own design/
         uses: ./check
+        env:
+          DESIGNHUB_NATIVE: ${{ github.workspace }}/target/debug/designhub-native
       - name: Sample fixture
         uses: ./check
+        env:
+          DESIGNHUB_NATIVE: ${{ github.workspace }}/target/debug/designhub-native
         with:
           root: fixtures/sample
           comment: 'false'
