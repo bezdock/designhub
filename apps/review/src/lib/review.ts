@@ -1,5 +1,5 @@
 // Turning a reviewer's queued decisions into one commit. Shared by the server (real repos) and demo mode.
-import { applyDecision, decisionChanges, GENERATOR_VERSION, parseDesign, type ReviewItem, reviewItems, validateDesign } from '@designhub/format/core';
+import { applyChanges, applyDecision, type Changes, decisionChanges, GENERATOR_VERSION, parseDesign, type ReviewItem, reviewItems, validateDesign } from '@designhub/format/core';
 import type { Snapshot, Target } from './source';
 
 export interface DecisionInput { id: string; action: 'approve' | 'reject'; note?: string }
@@ -17,7 +17,7 @@ export class ReviewError extends Error {
 }
 
 export interface PreparedReview {
-  changes: Record<string, string>;
+  changes: Changes;
   message: string;
   approved: ReviewItem[];
   rejected: ReviewItem[];
@@ -40,6 +40,8 @@ export function prepareReview(head: Snapshot, decisions: DecisionInput[], login:
   const items = new Map(reviewItems(design).map((i) => [i.id, i]));
   const violations = validateDesign(design, { drift: false }).filter((v) => v.severity === 'error');
   const seen = new Set<string>();
+  // a screen and its variants are alternatives: approve at most one of them per review
+  const picks = new Map<string, string>();
   let files = head.files;
   const approved: ReviewItem[] = [];
   const rejected: ReviewItem[] = [];
@@ -52,6 +54,11 @@ export function prepareReview(head: Snapshot, decisions: DecisionInput[], login:
     if (d.action === 'approve') {
       const bad = violations.filter((v) => v.path === it.path && (!it.token || v.msg.includes(it.token)));
       if (bad.length) throw new ReviewError(422, `${it.token ?? it.name} has ${bad.length} blocking problem${bad.length === 1 ? '' : 's'}; reject it instead`);
+      if (it.kind === 'screen') {
+        const base = it.variantOf ?? it.name;
+        if (picks.has(base)) throw new ReviewError(400, `${picks.get(base)!} and ${it.name} are alternatives; approve one of them`);
+        picks.set(base, it.name);
+      }
       files = applyDecision(files, it, { action: 'approve' }, login, date);
       approved.push(it);
     } else if (d.action === 'reject') {
@@ -72,5 +79,5 @@ export function prepareReview(head: Snapshot, decisions: DecisionInput[], login:
     '',
     `Reviewed in DesignHub by @${login}.`,
   ].join('\n');
-  return { changes, message, approved, rejected, files: { ...head.files, ...changes } };
+  return { changes, message, approved, rejected, files: applyChanges(head.files, changes) };
 }

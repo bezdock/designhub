@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import type { Change } from '../lib/model';
 import { Icon } from './Icon';
 
-export const KIND_LABEL: Record<ReviewItem['kind'], string> = { tokens: 'Token file', token: 'Token', component: 'Component', flow: 'Flow', icon: 'Icon' };
+export const KIND_LABEL: Record<ReviewItem['kind'], string> = { tokens: 'Token file', token: 'Token', component: 'Component', flow: 'Flow', icon: 'Icon', screen: 'Screen' };
 
 /** One pending item. Status is always "in review" here, so the row shows what changed instead. */
 export function ItemRow({ item, selected, change, errors, thumb, queued, onSelect }: { item: ReviewItem; selected: boolean; change: Change; errors: number; thumb: ReactNode; queued?: 'approve' | 'reject'; onSelect: () => void }) {

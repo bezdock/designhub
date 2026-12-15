@@ -1,5 +1,5 @@
 import type { DecisionInput, SubmitResult } from './review';
-import { fromSystem, parseWorkspace, WORKSPACE_FILE } from '@designhub/format/core';
+import { type Changes, fromSystem, parseWorkspace, WORKSPACE_FILE } from '@designhub/format/core';
 import { type CommitResult, type RepoRef, repoKey, type Snapshot, type Source, type Target } from './source';
 
 export const API = 'https://api.github.com';
@@ -189,7 +189,7 @@ export class GitHubSource implements Source {
    * Server: one commit with all changes on the target branch, on top of `parent`. The ref update is not forced,
    * so if anyone pushed meanwhile GitHub refuses it and nothing is lost. Decisions on the default branch go to a new PR.
    */
-  async commit(target: Target, changes: Record<string, string>, message: string, parentSha?: string): Promise<CommitResult> {
+  async commit(target: Target, changes: Changes, message: string, parentSha?: string): Promise<CommitResult> {
     if (!target.writable) throw new Error('this pull request comes from a fork; DesignHub cannot commit to it');
     const { owner, repo } = target.repo;
     const base = `/repos/${owner}/${repo}`;
@@ -205,7 +205,8 @@ export class GitHubSource implements Source {
       method: 'POST',
       body: JSON.stringify({
         base_tree: parent.tree.sha,
-        tree: Object.entries(changes).map(([path, content]) => ({ path: fromSystem(target.repo.dir ?? '', path), mode: '100644', type: 'blob', content })),
+        // sha null deletes the path
+        tree: Object.entries(changes).map(([path, content]) => ({ path: fromSystem(target.repo.dir ?? '', path), mode: '100644', type: 'blob', ...(content === null ? { sha: null } : { content }) })),
       }),
     });
     const commit = await this.req<{ sha: string }>(`${base}/git/commits`, {

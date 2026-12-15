@@ -1,4 +1,4 @@
-import { tokensCss } from '@designhub/format/core';
+import { type ReviewItem, tokensCss } from '@designhub/format/core';
 import { useEffect, useMemo, useState } from 'react';
 import { type CheckLine, core, designFiles, type ScreenInfo } from '../lib/core';
 import type { Loaded } from '../lib/model';
@@ -171,6 +171,42 @@ function ScreenDetail({ l, files, css, s, variants, checks, notes, onBack, onOpe
           ) : <p className="text-body-sm text-ink-muted">No comments on this screen.</p>}
         </section>
       </div>
+    </div>
+  );
+}
+
+/** A screen in the review queue: its render, its checks and diff, and for a variant what approving it does. */
+export function ScreenReview({ loaded: l, item }: { loaded: Loaded; item: ReviewItem }) {
+  const files = useMemo(() => designFiles(l.head.files), [l.head.files]);
+  const css = useMemo(() => { try { return tokensCss(l.design); } catch { return ''; } }, [l.design]);
+  const [checks, setChecks] = useState<CheckLine[]>([]);
+  const [diff, setDiff] = useState<string[]>();
+  const pattern = item.path.startsWith('design/patterns/');
+  useEffect(() => {
+    core<CheckLine[]>({ cmd: 'check', files }).then((c) => setChecks(c.filter((x) => x.file === item.path)), () => setChecks([]));
+    if (l.base && !pattern) core<{ lines: string[] }>({ cmd: 'diff', id: item.name, files, base: designFiles(l.base.files) }).then((r) => setDiff(r.lines), () => setDiff(undefined));
+  }, [files, item.path, item.name, l.base, pattern]);
+  const { html, err } = useRender(pattern ? undefined : { cmd: 'prototype', files, id: item.name, theme: 'dark', tokens_css: css, frame: true, player: '/proto-player.js' });
+  const siblings = item.variantOf ? Object.keys(files).filter((p) => p.startsWith(`design/screens/${item.variantOf}.`) && p !== item.path) : [];
+  return (
+    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-6">
+      {item.variantOf && (
+        <p className="rounded-panel border border-line bg-panel p-3 text-body-sm text-ink">
+          A variant of {item.variantOf}. Approving picks it: it replaces {item.variantOf}.screen{siblings.length > 1 ? ` and the other ${siblings.length - 1} variant${siblings.length > 2 ? 's are' : ' is'} deleted` : ''} in the same review commit.
+        </p>
+      )}
+      {!pattern && (err ? <p className="text-body-sm text-reject">{err}</p> : <Frame html={html} title={`${item.name} prototype`} scale={0.7} />)}
+      <section aria-label="Checks" className="grid gap-2">
+        <h3 className="text-title-sm text-ink">Checks</h3>
+        {checks.length ? <ul className="grid gap-1 break-words font-mono text-code">{checks.map((c, i) => <li key={i} className={c.warn ? 'text-ink-muted' : 'text-reject'}>{c.line ? `${c.line} ` : ''}{c.rule}: {c.msg}</li>)}</ul> : <p className="text-body-sm text-ink-muted">No findings.</p>}
+      </section>
+      {diff && diff.length > 0 && (
+        <section aria-label="Changes" className="grid gap-2">
+          <h3 className="text-title-sm text-ink">Changes in this PR</h3>
+          <ul className="grid gap-1 font-mono text-code">{diff.map((d, i) => <li key={i} className={d.startsWith('+') ? 'text-approve' : d.startsWith('-') ? 'text-reject' : 'text-ink'}>{d}</li>)}</ul>
+        </section>
+      )}
+      <pre className="overflow-x-auto rounded-panel border border-line bg-sunken p-3 font-mono text-code text-ink">{files[item.path]}</pre>
     </div>
   );
 }

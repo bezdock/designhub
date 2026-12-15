@@ -333,6 +333,8 @@ export function Thumb({ design, item, size = 'md' }: { design: Design; item: Rev
     }
     case 'flow':
       return glyph('flows');
+    case 'screen':
+      return glyph('screens');
   }
 }
 

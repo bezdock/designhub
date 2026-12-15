@@ -7,7 +7,9 @@ import { flattenFile } from './tokens.js';
 /** A reviewable unit: a whole file, or one token with a per-token status override. */
 export interface ReviewItem {
   id: string;
-  kind: 'tokens' | 'token' | 'component' | 'flow' | 'icon';
+  kind: 'tokens' | 'token' | 'component' | 'flow' | 'icon' | 'screen';
+  /** for kind=screen: the screen this one is a variant of (`inbox.b` -> `inbox`) */
+  variantOf?: string;
   name: string;
   path: string;
   status: Status;
@@ -28,7 +30,30 @@ export function reviewItems(design: Design): ReviewItem[] {
   for (const c of design.contracts) if (c.data) add('component', c.name, c.path, c.data.$extensions.designhub);
   for (const f of design.flows) if (f.data) add('flow', f.name, f.path, f.data.$extensions.designhub);
   for (const i of design.icons) if (i.meta) add('icon', i.name, i.path, i.meta.designhub);
+  for (const [path, src] of Object.entries(design.files).sort(([a], [b]) => a.localeCompare(b))) {
+    const m = /^design\/(screens|patterns)\/([^/]+)\.screen$/.exec(path);
+    if (!m) continue;
+    const st = screenStatus(src);
+    const name = m[2]!;
+    const dot = m[1] === 'screens' ? name.lastIndexOf('.') : -1;
+    out.push({ id: path, kind: 'screen', name, path, status: st.status, by: st.by, ...(st.note ? { note: st.note } : {}), ...(dot > 0 ? { variantOf: name.slice(0, dot) } : {}) });
+  }
   return out;
+}
+
+const STATUS_LINE = /^([ \t]+)status[ \t]+(draft|in_review|approved|deprecated)\b(.*)$/m;
+
+/** The `status` line under a screen header: `  status in_review by=agent note=reviews/x.md`. */
+export function screenStatus(src: string): { status: Status; by: string; note?: string } {
+  const m = STATUS_LINE.exec(src);
+  const rest = m?.[3] ?? '';
+  return { status: (m?.[2] ?? 'draft') as Status, by: /\bby=(\S+)/.exec(rest)?.[1] ?? 'agent', ...(/\bnote=(\S+)/.exec(rest) ? { note: /\bnote=(\S+)/.exec(rest)![1]! } : {}) };
+}
+
+function setScreenStatus(src: string, line: string): string {
+  if (STATUS_LINE.test(src)) return src.replace(STATUS_LINE, (_m, ind: string) => `${ind}${line}`);
+  const nl = src.indexOf('\n');
+  return nl < 0 ? `${src}\n  ${line}\n` : `${src.slice(0, nl + 1)}  ${line}\n${src.slice(nl + 1)}`;
 }
 
 export type Decision = { action: 'approve' } | { action: 'reject'; note: string };
@@ -68,6 +93,24 @@ export function applyDecision(files: Record<string, string>, item: ReviewItem, d
   const rel = notePath?.slice('design/'.length);
   const approved: Meta = { status: 'approved', by: login };
 
+  if (item.kind === 'screen') {
+    if (decision.action === 'reject') {
+      out[item.path] = setScreenStatus(src, `status draft by=${screenStatus(src).by} note=${rel!}`);
+      return out;
+    }
+    const base = item.variantOf ?? item.name;
+    const dir = item.path.slice(0, item.path.lastIndexOf('/') + 1);
+    let body = setScreenStatus(src, `status approved by=${login}`);
+    if (item.variantOf) {
+      // picking a variant: it becomes the screen, under the screen's id; the other variants go
+      body = body.replace(/^(screen|pattern)([ \t]+)\S+/m, `$1$2${base}`);
+      delete out[item.path];
+    }
+    out[`${dir}${base}.screen`] = body;
+    for (const p of Object.keys(out)) if (p.startsWith(`${dir}${base}.`) && p.endsWith('.screen') && p !== `${dir}${base}.screen`) delete out[p];
+    return out;
+  }
+
   if (item.kind === 'icon') {
     const old = parseIconMeta(src).meta;
     const meta = decision.action === 'approve' ? approved : { status: 'draft' as const, by: old?.designhub.by ?? 'agent', note: rel! };
@@ -97,9 +140,19 @@ export function applyDecision(files: Record<string, string>, item: ReviewItem, d
  * Everything a decision commit should write: changed design/ files plus the rebuilt
  * manifest.json and generated/ outputs. Values are file contents.
  */
-export function decisionChanges(before: Record<string, string>, after: Record<string, string>): Record<string, string> {
-  const changes: Record<string, string> = {};
+/** Files a review commit writes; `null` deletes the file (picking a screen variant removes the others). */
+export type Changes = Record<string, string | null>;
+
+export function applyChanges(files: Record<string, string>, changes: Changes): Record<string, string> {
+  const out = { ...files };
+  for (const [p, c] of Object.entries(changes)) if (c === null) delete out[p]; else out[p] = c;
+  return out;
+}
+
+export function decisionChanges(before: Record<string, string>, after: Record<string, string>): Changes {
+  const changes: Changes = {};
   for (const [p, c] of Object.entries(after)) if (before[p] !== c && p !== 'design/manifest.json') changes[p] = c;
+  for (const p of Object.keys(before)) if (!(p in after) && p.startsWith('design/') && !p.startsWith('design/generated/')) changes[p] = null;
   const { files } = buildOutputs(parseDesign(after));
   for (const [p, c] of Object.entries(files)) if (before[p] !== c) changes[p] = c;
   return changes;

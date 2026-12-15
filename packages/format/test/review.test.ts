@@ -14,6 +14,15 @@ describe('review decisions', () => {
       'design/components/cta.contract.json',
       'design/components/input.contract.json',
       'design/icons/search.svg',
+      'design/patterns/empty-state.screen',
+      'design/screens/add-entry.screen',
+      'design/screens/entry-actions.screen',
+      'design/screens/landing.b.screen',
+      'design/screens/landing.screen',
+      'design/screens/ledger.screen',
+      'design/screens/ledgers.screen',
+      'design/screens/new-ledger.screen',
+      'design/screens/welcome.screen',
       'design/tokens/color.tokens.json#color.clay.600',
       'design/tokens/marketing.tokens.json',
       'design/tokens/motion.tokens.json',
@@ -34,6 +43,19 @@ describe('review decisions', () => {
     const clay = JSON.parse(after['design/tokens/color.tokens.json']!).color.clay['600'];
     expect(clay.$extensions).toBeUndefined();
     expect(buildManifest(parseDesign(after)).pending).toBe(5);
+  });
+
+  it('approves a screen and picks a variant in one commit', () => {
+    const base = applyDecision(files, find('design/screens/ledgers.screen'), { action: 'approve' }, 'akhiakl', '2026-11-30');
+    expect(base['design/screens/ledgers.screen']).toMatch(/^  status approved by=akhiakl$/m);
+    const pick = applyDecision(files, find('design/screens/landing.b.screen'), { action: 'approve' }, 'akhiakl', '2026-11-30');
+    expect(pick['design/screens/landing.b.screen']).toBeUndefined();
+    expect(pick['design/screens/landing.screen']).toMatch(/^screen landing\b/m);
+    expect(pick['design/screens/landing.screen']).toBe(files['design/screens/landing.b.screen']!.replace(/^screen landing\.b/m, 'screen landing').replace(/^  status in_review by=agent$/m, '  status approved by=akhiakl'));
+    const changes = decisionChanges(files, pick);
+    expect(changes['design/screens/landing.b.screen']).toBeNull();
+    const rej = applyDecision(files, find('design/screens/ledgers.screen'), { action: 'reject', note: 'Empty state needs a primary action.' }, 'akhiakl', '2026-11-30');
+    expect(rej['design/screens/ledgers.screen']).toMatch(/^  status draft by=agent note=reviews\/\S+\.md$/m);
   });
 
   it('rejects with a note the agent reads next', () => {

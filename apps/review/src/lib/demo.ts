@@ -1,5 +1,6 @@
 import { asImportedFile, IMPORT_PATH } from './importLink';
 import { type DecisionInput, prepareReview, type SubmitResult } from './review';
+import { applyChanges, type Changes } from '@designhub/format/core';
 import type { CommitResult, RepoRef, Snapshot, Source, Target } from './source';
 
 const raw = import.meta.glob('../../../../fixtures/sample/**/*', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
@@ -93,7 +94,7 @@ export class DemoSource implements Source {
     const res = await this.commit(target, p.changes, p.message);
     return { ...res, check: 'demo' };
   }
-  async commit(target: Target, changes: Record<string, string>, message: string): Promise<CommitResult> {
+  async commit(target: Target, changes: Changes, message: string): Promise<CommitResult> {
     let branch = target.ref;
     let opened: Target | undefined;
     if (target.kind === 'branch') {
@@ -101,7 +102,7 @@ export class DemoSource implements Source {
       this.branches[branch] = { ...this.branches[target.ref]! };
       opened = { repo: target.repo, kind: 'pr', ref: branch, number: 100 + this.seq, title: 'Design review decisions', baseRef: target.ref, writable: true };
     }
-    this.branches[branch] = { ...this.branches[branch]!, ...changes };
+    this.branches[branch] = applyChanges(this.branches[branch]!, changes);
     const sha = (this.commits.length + 1).toString(16).padStart(7, '0');
     this.heads[branch] = sha;
     this.commits.push({ sha, branch, message, paths: Object.keys(changes).sort() });

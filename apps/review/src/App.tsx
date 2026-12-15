@@ -211,7 +211,8 @@ export function App() {
   }, [current, item, note, queueUp, move]);
   const approveAll = useCallback(() => {
     const e = inbox.find((x) => x.key === current?.key) ?? inbox[0];
-    if (e) queueUp(e, e.items, { action: 'approve' });
+    // a screen variant is picked one at a time; approving the screen itself drops its variants
+    if (e) queueUp(e, e.items.filter((i) => !i.variantOf), { action: 'approve' });
   }, [inbox, current, queueUp]);
 
   useEffect(() => {
@@ -317,7 +318,7 @@ export function App() {
                     <p className="truncate font-mono text-code text-ink-muted">{repoKey(e.loaded.target.repo)}</p>
                   </div>
                   {e.items.length > 1 && e.loaded.target.writable && (
-                    <Button variant="ghost" kbd="A" title="Approve every item here that has no blocking problems" onClick={() => queueUp(e, e.items, { action: 'approve' })} disabled={busy} className="shrink-0">
+                    <Button variant="ghost" kbd="A" title="Approve every item here that has no blocking problems" onClick={() => queueUp(e, e.items.filter((i) => !i.variantOf), { action: 'approve' })} disabled={busy} className="shrink-0">
                       <Icon name="check" size={16} />Approve all
                     </Button>
                   )}
