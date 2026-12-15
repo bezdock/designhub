@@ -21,6 +21,8 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - name: No slop (em dashes, hype words, dead code, unused exports and deps)
+        run: pnpm lint
       - run: pnpm test
       - name: Built files are committed (design/generated, schemas)
         run: git diff --exit-code

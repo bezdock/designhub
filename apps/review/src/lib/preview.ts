@@ -7,7 +7,7 @@ export interface Cell { root: CSSProperties; parts: PartPreview[]; styled: boole
 export interface Matrix { axis?: string; variants: string[]; states: string[]; cell: (variant: string | undefined, state: string) => Cell }
 
 /** Pick the prop that becomes the matrix rows: "variant" if present, else the first enum prop. */
-export function variantAxis(c: Contract): { axis?: string; values: string[]; defaults: Set<string> } {
+function variantAxis(c: Contract): { axis?: string; values: string[]; defaults: Set<string> } {
   const enums = Object.entries(c.props ?? {}).filter((e): e is [string, string[]] => Array.isArray(e[1]));
   const axis = enums.find(([k]) => k === 'variant') ?? enums[0];
   const defaults = new Set<string>();

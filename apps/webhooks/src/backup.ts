@@ -4,8 +4,8 @@ import { logEvent, redact } from '../../review/server/log';
 
 export interface BackupEnv { DB: D1Database; BACKUPS?: R2Bucket }
 
-export const BACKUP_PREFIX = 'd1/';
-export const KEEP_DAYS = 30;
+const BACKUP_PREFIX = 'd1/';
+const KEEP_DAYS = 30;
 const PAGE = 500;
 const KEY = /^d1\/designhub-(\d{4}-\d{2}-\d{2})\.sql\.gz$/;
 
@@ -27,7 +27,7 @@ export function sqlValue(v: unknown): string {
 }
 
 /** The whole database as SQL: tables with their rows, then indexes, views and triggers. */
-export async function dumpSql(db: D1Database): Promise<{ sql: string; tables: number; rows: number }> {
+async function dumpSql(db: D1Database): Promise<{ sql: string; tables: number; rows: number }> {
   const { results } = await db.prepare(
     "SELECT type, name, sql FROM sqlite_master WHERE sql IS NOT NULL AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%' " +
     "ORDER BY CASE type WHEN 'table' THEN 0 WHEN 'index' THEN 1 WHEN 'view' THEN 2 ELSE 3 END, name",

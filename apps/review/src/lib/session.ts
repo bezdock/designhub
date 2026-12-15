@@ -1,7 +1,4 @@
 // The GitHub token lives only in an HttpOnly cookie set by /api/auth/callback; this file never sees it.
-// `dh_in` is a non-secret hint cookie that says a session exists, so the page can skip the landing.
-
-export const hasSessionHint = () => /(?:^|;\s*)dh_in=1/.test(document.cookie);
 
 /** The signed-in login and where to install the GitHub App, or undefined when signed out. */
 export async function getSession(): Promise<{ login: string; installUrl?: string | null } | undefined> {

@@ -1,0 +1,12 @@
+{
+  "$schema": "https://unpkg.com/knip@5/schema.json",
+  "rules": { "types": "off" },
+  "ignore": ["design/generated/**", "fixtures/**", "apps/review/public/**"],
+  "workspaces": {
+    "apps/review": {
+      "entry": ["functions/**/*.ts", "src/prerender.tsx", "src/tools/*.ts", "scripts/*.mjs", "vercel/index.ts", "node/server.ts"],
+      "ignoreDependencies": ["geist"]
+    },
+    "plugin": { "ignoreDependencies": ["@designhub/mcp"] }
+  }
+}

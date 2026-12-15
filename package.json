@@ -9,6 +9,7 @@
   "scripts": {
     "build": "pnpm -r build",
     "typecheck": "pnpm -r typecheck",
+    "lint": "node scripts/slop-check.mjs && knip",
     "test": "pnpm build && vitest run",
     "e2e": "pnpm --filter @designhub/review e2e",
     "test:all": "pnpm test && pnpm e2e",
@@ -19,6 +20,7 @@
   "devDependencies": {
     "@types/node": "^22.19.0",
     "js-tiktoken": "^1.0.21",
+    "knip": "^5.88.1",
     "typescript": "^5.9.3",
     "vitest": "^5.1.2"
   },

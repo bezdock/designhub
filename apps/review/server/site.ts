@@ -12,8 +12,8 @@ export interface SiteEnv extends FlagsEnv {
 }
 
 /** The hosted app's domain. Sign-in only works on the domain the GitHub App's callback URL names. */
-export const CANONICAL = 'designhub.bezdock.com';
-export const HOSTED_URL = `https://${CANONICAL}`;
+const CANONICAL = 'designhub.bezdock.com';
+const HOSTED_URL = `https://${CANONICAL}`;
 /** Other domains of the hosted app, redirected to CANONICAL instead of each needing its own callback. */
 const ALIASES = new Set(['dh.bezdock.com', 'designhub-7j9.pages.dev']);
 
@@ -24,7 +24,7 @@ const siteHost = (env?: SiteEnv) => {
 };
 
 /** True when this install is only the review app, as a self-hosted one usually is. */
-export const appOnly = (env?: SiteEnv) => env?.DESIGNHUB_MODE?.trim().toLowerCase() === 'app';
+const appOnly = (env?: SiteEnv) => env?.DESIGNHUB_MODE?.trim().toLowerCase() === 'app';
 
 /** Where the review app lives: /app on the public website, where / is the landing page; / on an app-only install. */
 export const appPath = (env?: SiteEnv) => (appOnly(env) ? '/' : '/app');
@@ -61,7 +61,7 @@ const notFoundPage = (app: boolean) => new Response(`<!doctype html>
 `, { status: 404, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' } });
 
 /** Public pages search engines may index, on the canonical domain only. */
-export const INDEXABLE_PATHS = new Set(['/', '/privacy', '/terms', '/security', '/tools/contrast', '/tools/tokens']);
+const INDEXABLE_PATHS = new Set(['/', '/privacy', '/terms', '/security', '/tools/contrast', '/tools/tokens']);
 
 /** Only the signed-out landing, the legal pages, the free tools and /docs/* on the canonical domain are for search engines. The review app (?demo, ?signin, /setup,
  *  any other path), staging and preview deploys serve the same HTML, so they are marked noindex. */

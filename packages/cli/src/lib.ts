@@ -2,7 +2,7 @@
 import { randomBytes } from 'node:crypto';
 
 export const DEFAULT_IMAGE = 'ghcr.io/bezdock/designhub:latest';
-export const DEFAULT_PORT = 8787;
+const DEFAULT_PORT = 8787;
 
 export interface Options {
   dir: string;
@@ -64,7 +64,7 @@ export function normalizeUrl(input: string): string {
 }
 
 /** GitHub refuses webhook addresses it can't reach, so a local install gets the hook switched off. */
-export const isLocal = (url: string) => ['localhost', '127.0.0.1'].includes(new URL(url).hostname);
+const isLocal = (url: string) => ['localhost', '127.0.0.1'].includes(new URL(url).hostname);
 
 /** The GitHub App, created on github.com from this manifest: same name and permissions as the /setup page. */
 export function manifest(url: string, redirectUrl: string) {

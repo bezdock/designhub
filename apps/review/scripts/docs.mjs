@@ -12,7 +12,7 @@ export const SITE = 'https://designhub.bezdock.com';
 export const ORDER = ['index', 'getting-started', 'design-folder', 'reviewing', 'agents', 'ci', 'cli', 'self-hosting', 'migrate-to-dtcg', 'changelog'];
 
 const esc = (s) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-export const slugify = (s) => s.toLowerCase().replace(/<[^>]+>/g, '').replace(/&[a-z#0-9]+;/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+const slugify = (s) => s.toLowerCase().replace(/<[^>]+>/g, '').replace(/&[a-z#0-9]+;/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 /** Where a docs page's share card is written by scripts/share-cards.mjs. */
 export const ogImageFor = (slug) => `/og/docs/${slug}.png`;
 export const urlFor = (slug) => (slug === 'index' ? '/docs/' : `/docs/${slug}`);
