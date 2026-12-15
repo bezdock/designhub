@@ -67,25 +67,25 @@ export function Screens({ loaded: l }: { loaded: Loaded }) {
   const cur = screens.find((s) => s.id === open);
   if (cur) return <ScreenDetail l={l} files={files} css={css} s={cur} variants={screens.filter((v) => v.variant_of === cur.id)} checks={checks.filter((c) => c.file === `design/screens/${cur.id}.screen`)} notes={notes.filter((n) => n.on.split('#')[0] === cur.id)} onBack={() => setOpen(undefined)} onOpen={setOpen} />;
   return (
-    <ul className="grid grid-cols-[repeat(auto-fill,minmax(11rem,1fr))] gap-4" aria-label="Screens">
+    <ul className="grid grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] gap-x-6 gap-y-8" aria-label="Screens">
       {screens.filter((s) => !s.variant_of).map((s) => {
         const errors = checks.filter((c) => c.file === `design/screens/${s.id}.screen` && !c.warn).length;
         const open = notes.filter((n) => n.status === 'open' && n.on.split('#')[0] === s.id).length;
         const vs = screens.filter((v) => v.variant_of === s.id).length;
         return (
-          <li key={s.id}>
-            <button type="button" onClick={() => setOpen(s.id)} className="group grid w-full gap-2 text-left" aria-label={`Open screen ${s.id}`}>
+          <li key={s.id} className="min-w-0">
+            <button type="button" onClick={() => setOpen(s.id)} className="group grid w-full min-w-0 justify-items-start gap-2 text-left" aria-label={`Open screen ${s.id}`}>
               <Thumb files={files} css={css} id={s.id} platform={s.platforms[0] ?? 'web'} />
-              <span className="flex items-center justify-between gap-2">
-                <span className="truncate text-body-sm font-medium text-ink group-hover:text-accent">{s.id}</span>
+              <span className="flex w-full min-w-0 items-center justify-between gap-2">
+                <span className="min-w-0 truncate text-body-sm font-medium text-ink group-hover:text-accent">{s.id}</span>
                 <StatusChip status={s.status as never} />
               </span>
               <span className="flex flex-wrap gap-x-3 text-caption text-ink-muted">
-                <span>{s.states.length} states</span>
+                <span>{s.states.length} {s.states.length === 1 ? 'state' : 'states'}</span>
                 <span>{s.platforms.join(', ')}</span>
                 {vs > 0 && <span>{vs + 1} variants</span>}
-                {open > 0 && <span className="text-ink">{open} comments</span>}
-                {errors > 0 && <span className="text-reject">{errors} errors</span>}
+                {open > 0 && <span className="text-ink">{open} {open === 1 ? 'comment' : 'comments'}</span>}
+                {errors > 0 && <span className="text-reject">{errors} {errors === 1 ? 'error' : 'errors'}</span>}
               </span>
             </button>
           </li>
