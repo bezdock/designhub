@@ -47,6 +47,7 @@ export function Detail(p: DetailProps) {
   const priorNote = item.note ? l.design.reviews.get(item.note)?.replace(/^---[\s\S]*?---\s*/, '').trim() : undefined;
   const pending = item.status === 'in_review';
   const canApprove = !p.busy && errors.length === 0;
+  const body = parts(p);
   const swipe = useSwipe(pending && !p.rejecting, (dir) => { if (dir > 0) { if (canApprove) p.onApprove(); } else p.onStartReject(); });
 
   return (
@@ -75,10 +76,7 @@ export function Detail(p: DetailProps) {
               <div className="min-w-0">
                 <p className="text-caption text-ink-muted">{KIND_LABEL[item.kind]}{change ? ` · ${change === 'added' ? 'new in this pull request' : 'changed in this pull request'}` : ''}</p>
                 <h2 className="mt-0.5 font-mono text-title break-words text-ink">{item.name}</h2>
-                <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
-                  <StatusChip status={item.status} />
-                  <span className="font-mono text-code break-all text-ink-faint">{item.path}</span>
-                </div>
+                <div className="mt-1.5"><StatusChip status={item.status} /></div>
                 {p.queued && (
                   <p className="mt-1.5 flex items-center gap-2 text-body-sm text-ink-muted">
                     Queued to {p.queued}. Nothing is written until you submit the review.
@@ -133,13 +131,13 @@ export function Detail(p: DetailProps) {
           </>
         )}
 
-        {vs.length > 0 && (
-          <div className={`rounded-panel border bg-panel p-4 shadow-edge ${errors.length ? 'border-reject' : 'border-line'}`}>
-            <h3 className="text-body font-medium text-ink">{errors.length ? `${errors.length} blocking ${errors.length > 1 ? 'problems' : 'problem'}` : 'Warnings'}</h3>
-            <ul className="mt-2 grid gap-1 font-mono text-code break-words">
-              {vs.map((v) => <li key={formatViolation(v)} className={v.severity === 'error' ? 'text-status-deprecated' : 'text-ink-muted'}>{formatViolation(v).replace(`${item.path} `, '')}</li>)}
+        {errors.length > 0 && (
+          <div className="border-l-2 border-reject pl-4">
+            <h3 className="text-body font-medium text-ink">{errors.length} {errors.length > 1 ? 'problems block' : 'problem blocks'} approval</h3>
+            <ul className="mt-2 grid gap-1 font-mono text-code break-words text-status-deprecated">
+              {errors.map((v) => <li key={formatViolation(v)}>{formatViolation(v).replace(`${item.path} `, '')}</li>)}
             </ul>
-            {errors.length > 0 && <p className="mt-2 text-body-sm text-ink-muted">Approve stays off until these are fixed. Reject with a note and the agent fixes them.</p>}
+            <p className="mt-2 text-body-sm text-ink-muted">Reject with a note and the agent fixes them.</p>
           </div>
         )}
 
@@ -149,7 +147,11 @@ export function Detail(p: DetailProps) {
           </Section>
         )}
 
-        <div><Body {...p} /><Reach loaded={l} item={item} /></div>
+        <div>{body.main}</div>
+        <More warnings={vs.filter((v) => v.severity !== 'error').map((v) => formatViolation(v).replace(`${item.path} `, ''))} path={item.path}>
+          {body.more}
+          <Reach loaded={l} item={item} />
+        </More>
       </div>
 
       {/* phone: decisions within thumb reach */}
@@ -160,6 +162,25 @@ export function Detail(p: DetailProps) {
         </div>
       )}
     </article>
+  );
+}
+
+/** Diff, contract, contrast, blast radius and warnings: closed by default, one click away. */
+function More({ warnings, path, children }: { warnings: string[]; path: string; children: ReactNode }) {
+  return (
+    <details className="group border-t border-line pt-4">
+      <summary className="flex cursor-pointer list-none items-center gap-2 text-body-sm text-ink-muted hover:text-ink [&::-webkit-details-marker]:hidden">
+        <Icon name="down" size={16} className="transition-transform duration-(--motion-duration-fast) group-open:rotate-180" />
+        Details{warnings.length > 0 && <span className="text-ink-faint">· {warnings.length} {warnings.length === 1 ? 'warning' : 'warnings'}</span>}
+      </summary>
+      <div className="mt-6">
+        {warnings.length > 0 && (
+          <Section title="Warnings"><ul className="grid gap-1 font-mono text-code break-words text-ink-muted">{warnings.map((w) => <li key={w}>{w}</li>)}</ul></Section>
+        )}
+        {children}
+        <p className="mt-8 font-mono text-code break-all text-ink-faint">{path}</p>
+      </div>
+    </details>
   );
 }
 
@@ -204,62 +225,60 @@ function LivePreview({ loaded: l, path }: { loaded: Loaded; path?: string }) {
   );
 }
 
-function Body({ loaded: l, item }: DetailProps) {
+/** What a reviewer needs to decide (main), and what backs it up (more), which sits behind Details. */
+function parts({ loaded: l, item }: DetailProps): { main: ReactNode; more: ReactNode } {
   const before = l.base?.files[item.path];
   const after = l.head.files[item.path];
   const isNew = changeOf(l, item) === 'added';
   const diff = (rows: Row[]) => (l.base && !isNew ? <DiffRows rows={rows} /> : null);
   switch (item.kind) {
     case 'tokens':
-      return (
-        <>
-          <Section title="Tokens"><TokenTable design={l.design} path={item.path} /></Section>
-          <ContrastTable design={l.design} path={item.path} />
-          {diff(tokenFileDiff(l.baseDesign, l.design, item.path))}
-        </>
-      );
+      return {
+        main: <Section title="Tokens"><TokenTable design={l.design} path={item.path} /></Section>,
+        more: <><ContrastTable design={l.design} path={item.path} />{diff(tokenFileDiff(l.baseDesign, l.design, item.path))}</>,
+      };
     case 'token': {
       const rows = l.base ? tokenFileDiff(l.baseDesign, l.design, item.path).filter((r) => r.key === item.token) : [];
       const was = rows[0]?.before !== undefined && l.baseDesign;
-      return (
-        <>
-          <Section title={was ? 'After' : 'Preview'}><TokenPreview design={l.design} name={item.token!} /></Section>
-          {was && <Section title="Before"><TokenPreview design={l.baseDesign!} name={item.token!} /></Section>}
-          {diff(rows)}
-        </>
-      );
+      return {
+        main: (
+          <>
+            <Section title={was ? 'After' : 'Preview'}><TokenPreview design={l.design} name={item.token!} /></Section>
+            {was && <Section title="Before"><TokenPreview design={l.baseDesign!} name={item.token!} /></Section>}
+          </>
+        ),
+        more: diff(rows),
+      };
     }
     case 'component': {
       const c = l.design.contracts.find((x) => x.path === item.path)?.data;
       const old = l.baseDesign?.contracts.find((x) => x.path === item.path)?.data;
-      if (!c) return null;
-      return (
-        <>
-          <Section title="States"><ComponentPreview design={l.design} contract={c} /></Section>
-          <LivePreview loaded={l} path={c.preview} />
-          {old && before !== after && <Section title="Before"><ComponentPreview design={l.baseDesign!} contract={old} /></Section>}
-          <Section title="Contract"><ContractFacts contract={c} /></Section>
-          {diff(jsonDiff(before, after))}
-        </>
-      );
+      if (!c) return { main: null, more: null };
+      return {
+        main: (
+          <>
+            <Section title="States"><ComponentPreview design={l.design} contract={c} /></Section>
+            {old && before !== after && <Section title="Before"><ComponentPreview design={l.baseDesign!} contract={old} /></Section>}
+          </>
+        ),
+        more: <><LivePreview loaded={l} path={c.preview} /><Section title="Contract"><ContractFacts contract={c} /></Section>{diff(jsonDiff(before, after))}</>,
+      };
     }
     case 'icon':
-      return (
-        <>
-          <Section title={before && before !== after ? 'After' : 'Preview'}><IconPreview design={l.design} svg={after!} name={item.name} /></Section>
-          {before && before !== after && <Section title="Before"><IconPreview design={l.baseDesign!} svg={before} name={item.name} /></Section>}
-        </>
-      );
+      return {
+        main: (
+          <>
+            <Section title={before && before !== after ? 'After' : 'Preview'}><IconPreview design={l.design} svg={after!} name={item.name} /></Section>
+            {before && before !== after && <Section title="Before"><IconPreview design={l.baseDesign!} svg={before} name={item.name} /></Section>}
+          </>
+        ),
+        more: null,
+      };
     case 'screen':
-      return <ScreenReview loaded={l} item={item} />;
+      return { main: <ScreenReview loaded={l} item={item} part="main" />, more: <ScreenReview loaded={l} item={item} part="more" /> };
     case 'flow': {
       const f = l.design.flows.find((x) => x.path === item.path)?.data;
-      return f ? (
-        <>
-          <Section title="Flow"><FlowGraph flow={f} /></Section>
-          {diff(jsonDiff(before, after))}
-        </>
-      ) : null;
+      return f ? { main: <Section title="Flow"><FlowGraph flow={f} /></Section>, more: diff(jsonDiff(before, after)) } : { main: null, more: null };
     }
   }
 }

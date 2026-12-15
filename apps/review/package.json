@@ -10,7 +10,8 @@
     "preview": "vite preview --port 4317 --strictPort",
     "e2e": "playwright test",
     "build:node": "node scripts/build-node.mjs",
-    "start": "node dist-node/server.mjs"
+    "start": "node dist-node/server.mjs",
+    "shots": "node scripts/landing-shots.mjs"
   },
   "dependencies": {
     "@designhub/format": "workspace:*",
