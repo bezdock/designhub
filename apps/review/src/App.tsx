@@ -12,14 +12,16 @@ import { ItemRow } from './ui/ItemRow';
 import { Icon, type IconName, Mark } from './ui/Icon';
 import { Kbd } from './ui/Kbd';
 import { Catalog, type CatalogView } from './views/Catalog';
+import { Screens } from './views/Screens';
 import { Detail } from './views/Detail';
 import { Thumb } from './views/previews';
 import { SignIn } from './views/SignIn';
 import { type LoadStep, LoadingInbox } from './views/Shell';
 
-type View = 'inbox' | CatalogView;
+type View = 'inbox' | CatalogView | 'screens';
 const VIEWS: { id: View; label: string; short: string; key: string; icon: IconName }[] = [
   { id: 'inbox', label: 'Inbox', short: 'Inbox', key: '1', icon: 'inbox' },
+  { id: 'screens', label: 'Screens', short: 'Screens', key: '6', icon: 'screens' },
   { id: 'tokens', label: 'Tokens', short: 'Tokens', key: '2', icon: 'tokens' },
   { id: 'icons', label: 'Icons', short: 'Icons', key: '3', icon: 'icons' },
   { id: 'components', label: 'Components', short: 'Parts', key: '4', icon: 'components' },
@@ -360,7 +362,7 @@ export function App() {
                 </label>
               )}
             </div>
-            <Catalog loaded={catalog.loaded} view={view} />
+            {view === 'screens' ? <Screens loaded={catalog.loaded} /> : <Catalog loaded={catalog.loaded} view={view} />}
           </div>
         </main>
       )}

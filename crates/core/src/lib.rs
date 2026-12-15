@@ -2,6 +2,7 @@
 //! Shared by the native CLI and the WebAssembly build used in the review app.
 
 pub mod design;
+pub mod diff;
 pub mod drift;
 pub mod gen;
 pub mod interact;
