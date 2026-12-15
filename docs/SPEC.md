@@ -448,6 +448,7 @@ Output is terse lines by default, JSON with `--json`. Every response starts with
 | `gen <screen> --stack react-tailwind4` | code scaffold with `data-dh="<node id>"` attributes |
 | `drift <screen>` | differences between the screen tree and the rendered code's `data-dh` tree |
 | `diff [--since rev]` | changed `design/` items since a rev |
+| `comments [id] [--open] [--on x]`, `comments done <id> --fix <sha> "reply"` | open comments one line each, a thread in full, or marks one addressed (11.8a) |
 
 `init`, `check`, `build`, `migrate`, `mcp`, `hook` and `host` keep their behaviour. `render` and `drift` need a browser: they use Playwright's Chromium when present and print the install command otherwise. Nothing else has a runtime dependency.
 
@@ -471,18 +472,57 @@ Budgets, measured in CI on the fixture: cold start under 10 ms, `hook` under 20 
 - **Prototype:** play any flow as a clickable prototype at phone or desktop width: tap, swipe, keys and real transitions. Hotspots can be shown, and every handler is listed beside the screen. Approve and reject work on interactions too (`inbox#approve on click`).
 - **Interaction diff:** changed handlers and transitions listed (`#approve click: go detail -> state approving`), with a side by side replay of the old and new path.
 - **Diff:** tree diff first (`#header/button: variant primary -> secondary`), then side by side and an overlay slider.
-- **Pinned notes:** Reject with a note anchored to a node (`inbox#header`). The note records the anchor; the agent changes that node.
+- **Comments:** comment on any node, interaction, token, component or flow edge; agents act on them (11.8a). Reject with note is a comment.
 - **Variants:** an agent may propose up to 3 variants (`inbox.a.screen`, `inbox.b.screen`). Picking one approves it and deletes the others in the same commit.
 - **Code:** when the PR has a preview deployment, the real route shows next to the screen with `drift` results.
 - **Phones:** one card per screen state, swipe to approve or reject.
+
+### 11.8a Comments for agents
+
+The human can comment on anything in the review app, and agents pick comments up and act on them. Comments are the only way the human gives direction besides Approve and Reject. No database: comments are files in the repo, written in the same batched review commit as approvals.
+
+Storage, one file per thread:
+
+```
+design/comments/c-0012.md
+---
+on: inbox#header            # screen node, inbox#approve:click (interaction), token color.ink, component button.primary@hover, flow onboarding
+status: open                # open | addressed | resolved
+by: akhiakl
+at: 2026-12-15T10:51Z
+fix: null                   # commit sha set by the agent when addressed
+---
+Title reads as generic. Use "Review" and drop the subtitle on phones.
+
+> agent (2026-12-15): Changed #header/text, removed subtitle @sm. Commit 3f1c2aa.
+```
+
+- Anchors use the same ids as ops and diffs, so a comment always points at one node, interaction, token, component state or flow edge. Comments can also sit on a whole screen or on a pixel point of a render (stored as the nearest node id plus offset).
+- Status rules match approval rules: agents may set `addressed` and must fill `fix` with the commit; only the human sets `resolved` (or reopens). Rejecting an item writes an open comment, so Reject with note and comments are one mechanism.
+- Replies are appended to the same file. The agent replies once per fix, in one line.
+- When the PR has a GitHub review thread on the same item, the review app mirrors the comment there with a link back, so it is visible on GitHub too.
+
+Agent access, cheap by design:
+
+- The SessionStart hook adds one line: `3 open comments (designhub comments)`.
+- `designhub comments [--open] [--on inbox]` prints one line per thread: `c-0012 inbox#header akhiakl: Title reads as generic. Use "Review"...`. Full text with `designhub comments c-0012`.
+- MCP gets the same through `design_comments`.
+- `designhub comments done c-0012 --fix <sha> "one-line reply"` sets `addressed`, records the fix and appends the reply.
+- The Stop hook warns when a session changed an anchored item but left its open comment untouched.
+
+Review app:
+
+- Comment button on every node, interaction, token, component state and flow edge, and on the prototype while playing. Keyboard: `c`.
+- A Comments panel lists open, addressed and resolved threads; addressed ones show the before and after of the fix so the human resolves in one click.
+- Phones: long-press a part of a screen to comment.
 
 ### 11.9 Demos
 
 Every screen feature ships with a demo that runs without sign-in:
 
-- **Fixture:** the sample repo (Ledgerline) gets 4 screens (inbox, detail, settings, onboarding) with fixtures, all 4 states, a pattern, interactions between them (push, sheet, swipe to reject, keyboard j/k), and a PR fixture with one changed screen, one pinned note and a 3-variant proposal.
-- **`?demo` mode:** the review app's demo opens the Screens board on that fixture as a clickable prototype, with diff, pinned notes, variant picking and drift shown on canned data.
-- **Landing:** the hero flow gains a screen run, using the real CLI and app UI (no invented UI): the agent runs `designhub op`, `render` and `play`, the report lines appear, the screen renders and plays its transitions, the human picks a variant and approves. One more animated tile shows a screen at 390 and 1280 switching states.
+- **Fixture:** the sample repo (Ledgerline) gets 4 screens (inbox, detail, settings, onboarding) with fixtures, all 4 states, a pattern, interactions between them (push, sheet, swipe to reject, keyboard j/k), and a PR fixture with one changed screen, open and addressed comments (one on a node, one on an interaction, one on a token), and a 3-variant proposal.
+- **`?demo` mode:** the review app's demo opens the Screens board on that fixture as a clickable prototype, with diff, comments (add, see an agent's fix, resolve), variant picking and drift shown on canned data.
+- **Landing:** the hero flow gains a screen run, using the real CLI and app UI (no invented UI): the agent runs `designhub op`, `render` and `play`, the report lines appear, the screen renders and plays its transitions, the human leaves a comment, the agent runs `designhub comments` and fixes it, and the human resolves it, picks a variant and approves. One more animated tile shows a screen at 390 and 1280 switching states.
 - **Docs:** a Screens page and an Interactions page with the syntax, ops and embedded live prototypes, and a recorded terminal demo of the CLI.
 - **CLI:** `designhub demo` copies the fixture into a temp folder and prints the commands to try, so anyone can run the loop locally.
 
@@ -521,7 +561,7 @@ Targets, total tokens per task (agent input plus output, design plus build), aga
 | New screen, 4 states, 3 interactions | baseline | at most 40% of baseline | fail above 50% |
 | Copy or prop change on an approved screen | baseline | at most 25% | fail above 40% |
 | Add one interaction (sheet or push) | baseline | at most 35% | fail above 50% |
-| Apply a rejection note to one node | baseline | at most 30% | fail above 50% |
+| Act on one comment on a node | baseline | at most 30% | fail above 50% |
 
 Baselines are measured, not guessed: phase 1 records them before any feature is built.
 
@@ -541,7 +581,7 @@ If a phase makes the benchmark worse, the phase is not done.
 | 1 | `designhub-core` crate: parser, validator, screens, manifest, hooks; parity tests against the TypeScript format package | the existing suite passes against the Rust core |
 | 2 | `render` crate, contract tier, prototype player, render and interaction checks, `designhub render`, `flow`, `play` | fixture demo screens render the same in CLI and app; seeded faults are caught |
 | 3 | CLI commands in 11.6, cache, npm platform packages, skill rewrite | 11.6 timings, 11.7 budgets and the 11.11 deterministic gates pass in CI |
-| 4 | Review app Screens view, prototype player, interaction diff, diff, pinned notes, variants, WebAssembly core, `?demo` screens, landing screen run, Screens docs page, `designhub demo` | e2e passes at 390 and desktop, including the demo |
+| 4 | Review app Screens view, prototype player, interaction diff, diff, comments (11.8a) with CLI, MCP and hook support, variants, WebAssembly core, `?demo` screens, landing screen run, Screens docs page, `designhub demo` | e2e passes at 390 and desktop, including the demo |
 | 5 | Design-first gates (11.10), `gen` for react-tailwind4 including handlers and transitions, kit tier, `drift` (structure and interactions) in the hook and CI | a demo screen goes design PR, approval, generated build PR, and passes `check` and `drift` with zero hand edits; the live 11.11 benchmark meets every gate |
 | 6 | DesignHub's own screens, then bezdock.com's screens moved into the format | both repos reviewed screen by screen |
 
