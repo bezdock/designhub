@@ -282,9 +282,9 @@ Beyond impeccable's detector, rules that need the design system:
 3. Approve: agents propose `design/` changes on a PR branch; Approve and Reject commit to that branch; Akhil merges on GitHub.
 4. First target: the sample fixture repo inside designhub only. Real repos come later.
 
-## 11. v0.2: screens, rendering, native CLI
+## 11. v0.2: screens, interactions, rendering, native CLI
 
-Goal: agents design whole screens, not only the system, and the human still only views and approves. Decided 2026-12-15: compact text syntax, hybrid rendering, screens are the source of truth, CLI rewritten in Rust now.
+Goal: agents design whole screens and the interactions between and within them, not only the system, and the human still only views and approves. Decided 2026-12-15: compact text syntax, hybrid rendering, screens are the source of truth, CLI rewritten in Rust now.
 
 ### 11.1 New folders
 
@@ -345,9 +345,55 @@ Rules (validator errors unless noted):
 6. Max depth 12 and 200 nodes per screen (warn at 120). A bigger screen is split or uses patterns.
 7. Editing an approved screen sends it back to `in_review`, as with every other item.
 
-### 11.3 Rendering
+### 11.3 Interactions
 
-The `render` crate (also compiled to WebAssembly for the review app) turns a screen tree, tokens and component renderers into static HTML and CSS. No JavaScript in the output.
+Interactions are part of the screen file, not a separate tool, so one approval covers how a screen looks and how it behaves. Every interaction uses motion tokens (3.2) and is reviewed as a clickable prototype.
+
+```
+    button variant=primary "Approve"
+      on click -> state approving
+      on done -> go detail with=motion.push
+    item-row name={.name}
+      on click -> go detail id={.id} with=motion.push
+      on swipe-left -> state rejecting
+      on long-press -> open sheet actions
+    @approving button loading
+  on key j -> focus next item-row
+  on key esc -> back with=motion.pop
+```
+
+Grammar addition:
+
+```
+handler = INDENT "on" event "->" action { attr } NL ;
+event   = "click" | "hover" | "focus" | "submit" | "done" | "error"
+        | "swipe-left" | "swipe-right" | "long-press" | "scroll-end"
+        | "key" key | "enter" | "leave" ;                 -- enter/leave = screen lifecycle
+action  = "go" screen | "back" | "state" id | "open" overlay id | "close"
+        | "focus" target | "toggle" id | "set" binding value ;
+overlay = "sheet" | "dialog" | "popover" | "toast" ;
+```
+
+- `with=` names a motion token that holds a transition (duration, easing, and a preset: `fade`, `push`, `pop`, `slide-up`, `scale`, `shared` for shared-element moves by node id). Raw durations are invalid, as everywhere else.
+- Overlays (`sheet`, `dialog`, `popover`, `toast`) are screens with `kind=overlay` and use the same syntax.
+- Component-level interaction (hover, pressed, loading) stays in the contract's states; a screen only says when a state is entered.
+- Flows (3.6) are derived from `go` and `back` actions, so the flow graph cannot drift from the screens. Hand-written flow edges become optional labels.
+
+Interaction checks, reported like render checks:
+
+| Check | Fails when |
+| --- | --- |
+| dead-end | a screen has no way back or forward, except declared end states |
+| target | `go` names a screen or `open` names an overlay that does not exist |
+| keyboard | an action reachable by click or gesture has no keyboard or focus path |
+| gesture-only | a swipe or long-press action has no visible alternative |
+| reduced-motion | a transition token has no reduced-motion variant |
+| state-cover | every async action (`done`, `error`) has the matching states declared |
+| loop | an `enter` handler sends to a screen whose `enter` sends back |
+
+### 11.4 Rendering
+
+The `render` crate (also compiled to WebAssembly for the review app) turns a screen tree, tokens and component renderers into static HTML and CSS. Static renders carry no JavaScript. Prototype renders add one small player script (under 8 KB) that runs the handlers from 11.3: navigation, states, overlays, gestures, keys and token-driven transitions, with View Transitions where the browser has them.
 
 - **Contract tier:** each component is drawn from its contract: anatomy parts as elements, token bindings per part and state. Used when no kit exists.
 - **Kit tier:** when `design/kit.json` exists and the PR has a preview deployment or the repo builds the kit entry, components render as the real ones. Chosen automatically; the active tier is shown on every render.
@@ -367,7 +413,7 @@ Deterministic checks on the rendered DOM, per state at 390, 768 and 1280 px, lig
 | measure | a text block runs over 80 characters per line |
 | states | a declared state renders the same as `default` |
 
-### 11.4 Edit ops
+### 11.5 Edit ops
 
 Agents change screens with ops instead of rewriting files. Ops apply in order, are validated as a whole, and the changed lines are printed.
 
@@ -378,9 +424,11 @@ move <node> <before|after|in> <node>
 remove <node>
 use <pattern> <before|after|in> <node>
 state <name> [remove]
+on <node> <event> -> <action>              on #approve click -> go detail with=motion.push
+off <node> <event>
 ```
 
-### 11.5 CLI (Rust)
+### 11.6 CLI (Rust)
 
 One static binary per platform, published as `@bezdock/designhub-<os>-<arch>` optional packages of `@bezdock/designhub`, so `npx @bezdock/designhub` keeps working. Targets: linux x64 and arm64, macOS x64 and arm64, windows x64. The format logic moves to the crate `designhub-core`; the MCP server and review app use the same core through WebAssembly, so there is one implementation.
 
@@ -393,8 +441,10 @@ Output is terse lines by default, JSON with `--json`. Every response starts with
 | `tokens <glob> [--theme t] [--resolved]` | `name: value` lines |
 | `component <name> [--fields a,b]` | contract or chosen fields |
 | `screen <name> [--outline \| --node id \| --state s]` | outline (ids and node kinds), one node, or one state |
-| `op <screen> '<op>'...` | applies ops (11.4), prints changed lines and violations |
-| `render <screen> [--w 390,1280] [--theme both] [--png]` | check report (11.3); PNG paths only with `--png` |
+| `op <screen> '<op>'...` | applies ops (11.5), prints changed lines and violations |
+| `flow [name]` | the interaction graph derived from screens, one `from -event-> to` line per edge, plus interaction check results |
+| `play <flow> [--steps 'click #approve,swipe-left main/list/0']` | runs a scripted path through the prototype and prints each screen, state and transition reached |
+| `render <screen> [--w 390,1280] [--theme both] [--png] [--video]` | check report (11.4); `--video` records a prototype path; PNG paths only with `--png` |
 | `gen <screen> --stack react-tailwind4` | code scaffold with `data-dh="<node id>"` attributes |
 | `drift <screen>` | differences between the screen tree and the rendered code's `data-dh` tree |
 | `diff [--since rev]` | changed `design/` items since a rev |
@@ -403,7 +453,7 @@ Output is terse lines by default, JSON with `--json`. Every response starts with
 
 Budgets, measured in CI on the fixture: cold start under 10 ms, `hook` under 20 ms p95, `ctx` under 30 ms.
 
-### 11.6 Token budgets (tool I/O)
+### 11.7 Token budgets (tool I/O)
 
 | Task | Budget |
 | --- | --- |
@@ -412,40 +462,44 @@ Budgets, measured in CI on the fixture: cold start under 10 ms, `hook` under 20 
 | Change copy or one prop | 100 |
 | Check a rendered screen | 120 |
 | Propose a new screen with 4 states | 1,500 |
+| Add an interaction (one handler) | 80 |
+| Read a flow's interaction graph | 150 |
 
-### 11.7 Review app
+### 11.8 Review app
 
 - **Screens:** the screens of a flow on one board. Width (390, 768, 1280), theme and state toggles. View only.
+- **Prototype:** play any flow as a clickable prototype at phone or desktop width: tap, swipe, keys and real transitions. Hotspots can be shown, and every handler is listed beside the screen. Approve and reject work on interactions too (`inbox#approve on click`).
+- **Interaction diff:** changed handlers and transitions listed (`#approve click: go detail -> state approving`), with a side by side replay of the old and new path.
 - **Diff:** tree diff first (`#header/button: variant primary -> secondary`), then side by side and an overlay slider.
 - **Pinned notes:** Reject with a note anchored to a node (`inbox#header`). The note records the anchor; the agent changes that node.
 - **Variants:** an agent may propose up to 3 variants (`inbox.a.screen`, `inbox.b.screen`). Picking one approves it and deletes the others in the same commit.
 - **Code:** when the PR has a preview deployment, the real route shows next to the screen with `drift` results.
 - **Phones:** one card per screen state, swipe to approve or reject.
 
-### 11.8 Demos
+### 11.9 Demos
 
 Every screen feature ships with a demo that runs without sign-in:
 
-- **Fixture:** the sample repo (Ledgerline) gets 4 screens (inbox, detail, settings, onboarding) with fixtures, all 4 states, a pattern, a flow that links them, and a PR fixture with one changed screen, one pinned note and a 3-variant proposal.
-- **`?demo` mode:** the review app's demo opens the Screens board on that fixture, with diff, pinned notes, variant picking and drift shown on canned data.
-- **Landing:** the hero flow gains a screen run, using the real CLI and app UI (no invented UI): the agent runs `designhub op` and `render`, the report lines appear, the screen renders, the human picks a variant and approves. One more animated tile shows a screen at 390 and 1280 switching states.
-- **Docs:** a Screens page with the syntax, ops and an embedded live demo screen, and a recorded terminal demo of the CLI.
+- **Fixture:** the sample repo (Ledgerline) gets 4 screens (inbox, detail, settings, onboarding) with fixtures, all 4 states, a pattern, interactions between them (push, sheet, swipe to reject, keyboard j/k), and a PR fixture with one changed screen, one pinned note and a 3-variant proposal.
+- **`?demo` mode:** the review app's demo opens the Screens board on that fixture as a clickable prototype, with diff, pinned notes, variant picking and drift shown on canned data.
+- **Landing:** the hero flow gains a screen run, using the real CLI and app UI (no invented UI): the agent runs `designhub op`, `render` and `play`, the report lines appear, the screen renders and plays its transitions, the human picks a variant and approves. One more animated tile shows a screen at 390 and 1280 switching states.
+- **Docs:** a Screens page and an Interactions page with the syntax, ops and embedded live prototypes, and a recorded terminal demo of the CLI.
 - **CLI:** `designhub demo` copies the fixture into a temp folder and prints the commands to try, so anyone can run the loop locally.
 
-### 11.9 Source of truth and drift
+### 11.10 Source of truth and drift
 
-An approved screen is the intent; code must match it. `gen` writes the first version. The Stop hook and the CI check run `drift` on changed screens and on UI files whose `data-dh` ids belong to a screen. Structural differences (missing node, wrong component, wrong variant) fail; pixel differences are reported only.
+An approved screen is the intent; code must match it. `gen` writes the first version. The Stop hook and the CI check run `drift` on changed screens and on UI files whose `data-dh` ids belong to a screen. Structural differences (missing node, wrong component, wrong variant) fail. `drift` also replays the flow's interaction graph against the running app (Playwright clicks by `data-dh` id) and fails when a handler leads somewhere else; pixel differences are reported only.
 
-### 11.10 Delivery plan
+### 11.11 Delivery plan
 
 | Phase | Delivers | Done when |
 | --- | --- | --- |
 | 0 | This section | Akhil approves this PR |
 | 1 | `designhub-core` crate: parser, validator, screens, manifest, hooks; parity tests against the TypeScript format package | the existing suite passes against the Rust core |
-| 2 | `render` crate, contract tier, DOM checks, `designhub render` | fixture demo screens render the same in CLI and app; seeded faults are caught |
-| 3 | CLI commands in 11.5, cache, npm platform packages, skill rewrite | 11.5 timings and 11.6 budgets pass in CI |
-| 4 | Review app Screens view, diff, pinned notes, variants, WebAssembly core, `?demo` screens, landing screen run, Screens docs page, `designhub demo` | e2e passes at 390 and desktop, including the demo |
-| 5 | `gen` for react-tailwind4, kit tier, `drift` in the hook and CI | generated code passes `check` and `drift` |
+| 2 | `render` crate, contract tier, prototype player, render and interaction checks, `designhub render`, `flow`, `play` | fixture demo screens render the same in CLI and app; seeded faults are caught |
+| 3 | CLI commands in 11.6, cache, npm platform packages, skill rewrite | 11.6 timings and 11.7 budgets pass in CI |
+| 4 | Review app Screens view, prototype player, interaction diff, diff, pinned notes, variants, WebAssembly core, `?demo` screens, landing screen run, Screens docs page, `designhub demo` | e2e passes at 390 and desktop, including the demo |
+| 5 | `gen` for react-tailwind4 including handlers and transitions, kit tier, `drift` (structure and interactions) in the hook and CI | generated code passes `check` and `drift` |
 | 6 | DesignHub's own screens, then bezdock.com's screens moved into the format | both repos reviewed screen by screen |
 
 Each phase is its own PR. The TypeScript format package stays until phase 4 ships, then is removed.
