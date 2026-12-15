@@ -95,7 +95,9 @@ export const TransitionValue = z
     timingFunction: orAlias(CubicBezierValue),
   })
   .strict();
-export const MOTION_PRESETS = ['fade', 'push', 'pop', 'slide-up', 'scale', 'shared', 'none'] as const;
+export const MOTION_PRESETS = ['fade', 'push', 'pop', 'slide-up', 'scale', 'shared', 'rise', 'none'] as const;
+/** DTCG gradient: color stops. The angle (linear) or shape (radial) lives in $extensions.designhub. */
+export const GradientValue = z.array(z.object({ color: orAlias(ColorValue), position: orAlias(z.number().min(0).max(1)) }).strict()).min(2);
 
 export const TOKEN_TYPES = {
   color: ColorValue,
@@ -108,6 +110,7 @@ export const TOKEN_TYPES = {
   typography: TypographyValue,
   shadow: ShadowValue,
   transition: TransitionValue,
+  gradient: GradientValue,
 } as const;
 export type TokenType = keyof typeof TOKEN_TYPES;
 export const TokenTypeEnum = z.enum(Object.keys(TOKEN_TYPES) as [TokenType, ...TokenType[]]);
@@ -121,7 +124,7 @@ export const TokenNode = z
     $deprecated: z.union([z.boolean(), z.string()]).optional(),
     $extensions: Ext(
       Meta.partial()
-        .extend({ preset: z.enum(MOTION_PRESETS).optional(), reduced: z.enum(MOTION_PRESETS).optional() })
+        .extend({ preset: z.enum(MOTION_PRESETS).optional(), reduced: z.enum(MOTION_PRESETS).optional(), angle: z.number().min(0).max(360).optional(), shape: z.enum(['linear', 'radial']).optional() })
         .strict(),
     ).optional(),
   })

@@ -51,7 +51,7 @@ struct Args {
     flags: BTreeMap<String, Vec<String>>,
 }
 
-const VALUE_FLAGS: &[&str] = &["root", "theme", "state", "platform", "out", "node", "target", "base", "fix", "option", "recommended", "player", "by"];
+const VALUE_FLAGS: &[&str] = &["assets", "root", "theme", "state", "platform", "out", "node", "target", "base", "fix", "option", "recommended", "player", "by"];
 
 fn parse_args(raw: Vec<String>) -> Args {
     let mut pos = Vec::new();
@@ -110,6 +110,9 @@ fn walk(dir: &Path, base: &Path, out: &mut BTreeMap<String, String>) {
             if let Ok(s) = fs::read_to_string(&p) {
                 out.insert(rel, s);
             }
+        } else if [".png", ".jpg", ".jpeg", ".webp", ".avif"].iter().any(|x| rel.ends_with(x)) {
+            // binary assets: only their presence matters here
+            out.insert(rel, String::new());
         }
     }
 }
@@ -551,6 +554,10 @@ fn cmd(root: &Path, a: &Args, o: &mut Out) -> R {
                 tokens_css,
                 frame: !a.has("no-frame"),
                 player: Some(a.flag("player").unwrap_or("inline").into()),
+                assets: a.flag("assets").map(String::from).unwrap_or_else(|| {
+                    let abs = fs::canonicalize(root).unwrap_or_else(|_| root.to_path_buf());
+                    format!("file://{}/design/", abs.to_string_lossy().replace('\\', "/"))
+                }),
             };
             let html = if a.has("proto") { render::prototype(&d, id, &opts)? } else { render::render(&d, id, &opts)? };
             match a.flag("out") {

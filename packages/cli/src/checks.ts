@@ -2,10 +2,13 @@
 // Each finding is one line: `rule #node message`. The page marks nodes with data-dh="screen#path".
 
 export type Finding = { rule: string; node: string; msg: string };
+/** Text over imagery, gradients or glass: contrast is measured from pixels (see measureOverImagery). */
+export type Backdrop = { i: number; node: string; fg: number[]; need: number; rect: { x: number; y: number; width: number; height: number } };
 
 /** The function body is serialized into the page, so it must not close over anything. */
-export function pageChecks(): Finding[] {
+export function pageChecks(): { findings: Finding[]; backdrops: Backdrop[] } {
   const out: Finding[] = [];
+  const backdrops: Backdrop[] = [];
   const ref = (el: Element | null) => (el?.closest('[data-dh]')?.getAttribute('data-dh') ?? '').replace(/^[^#]*#/, '#');
   const add = (rule: string, el: Element | null, msg: string) => out.push({ rule, node: ref(el), msg });
   const root = document.scrollingElement ?? document.documentElement;
@@ -77,6 +80,20 @@ export function pageChecks(): Finding[] {
     }
     return [255, 255, 255, 1];
   };
+  // a backdrop that is not one flat colour: an image under the text, a gradient, or a translucent (glass) fill
+  const imgs = [...document.querySelectorAll('img')].filter(visible);
+  const complex = (el: Element) => {
+    const r = el.getBoundingClientRect();
+    if (imgs.some((im) => { const q = im.getBoundingClientRect(); return !im.contains(el) && q.left < r.right && q.right > r.left && q.top < r.bottom && q.bottom > r.top; })) return true;
+    for (let e: Element | null = el; e; e = e.parentElement) {
+      const cs = getComputedStyle(e);
+      if (cs.backgroundImage !== 'none') return true;
+      const c = toRgb(cs.backgroundColor);
+      if (c && c[3]! > 0.9) return false;
+      if (c && c[3]! > 0.02) return true;
+    }
+    return false;
+  };
   const seen = new Set<Element>();
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   for (let n = walker.nextNode(); n; n = walker.nextNode()) {
@@ -86,6 +103,13 @@ export function pageChecks(): Finding[] {
     const s = getComputedStyle(el);
     const fg = toRgb(s.color);
     if (!fg) continue;
+    const large0 = parseFloat(s.fontSize) >= 24 || (parseFloat(s.fontSize) >= 18.66 && +s.fontWeight >= 700);
+    if (complex(el)) {
+      const r = el.getBoundingClientRect();
+      el.setAttribute('data-dh-cx', String(backdrops.length));
+      backdrops.push({ i: backdrops.length, node: ref(el), fg, need: large0 ? 3 : 4.5, rect: { x: r.x + scrollX, y: r.y + scrollY, width: r.width, height: r.height } });
+      continue;
+    }
     const bg = bgOf(el);
     const [l1, l2] = [lum(fg), lum(bg)].sort((a, b) => b - a) as [number, number];
     const ratio = (l1 + 0.05) / (l2 + 0.05);
@@ -120,5 +144,47 @@ export function pageChecks(): Finding[] {
     const name = el.getAttribute('aria-label') || el.textContent?.trim() || (el as HTMLInputElement).placeholder;
     if (!name) add('name', el, 'interactive element without an accessible name');
   }
-  return out;
+  return { findings: out, backdrops };
+}
+
+/** Settle entrance animations so checks and screenshots see the final frame. Loops (marquee) keep running. */
+export function settleAnimations(): void {
+  for (const a of document.getAnimations()) {
+    const t = a.effect?.getComputedTiming();
+    if (t && t.iterations !== Infinity) a.finish();
+  }
+}
+
+/** Hide or show the text of one backdrop node so its background can be captured. */
+export function hideText([i, hide]: [number, boolean]): void {
+  const el = document.querySelector<HTMLElement>(`[data-dh-cx="${i}"]`);
+  if (el) el.style.color = hide ? 'transparent' : '';
+}
+
+/**
+ * Worst-case contrast of a text colour against a captured backdrop (PNG as base64).
+ * Uses the 5th percentile so a few stray pixels (grain, anti-aliasing) do not decide it.
+ */
+export async function backdropContrast([png, fg]: [string, number[]]): Promise<number> {
+  const img = new Image();
+  img.src = `data:image/png;base64,${png}`;
+  await img.decode();
+  const cv = document.createElement('canvas');
+  cv.width = img.width;
+  cv.height = img.height;
+  const cx = cv.getContext('2d');
+  if (!cx || !cv.width || !cv.height) return 21;
+  cx.drawImage(img, 0, 0);
+  const d = cx.getImageData(0, 0, cv.width, cv.height).data;
+  const f = (v: number) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
+  const lum = (r: number, g: number, b: number) => 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+  const lf = lum(fg[0]!, fg[1]!, fg[2]!);
+  const ratios: number[] = [];
+  const step = Math.max(4, Math.floor(d.length / 4 / 4000)) * 4;
+  for (let p = 0; p < d.length; p += step) {
+    const lb = lum(d[p]!, d[p + 1]!, d[p + 2]!);
+    ratios.push((Math.max(lf, lb) + 0.05) / (Math.min(lf, lb) + 0.05));
+  }
+  ratios.sort((a, b) => a - b);
+  return ratios[Math.floor(ratios.length * 0.05)] ?? 21;
 }

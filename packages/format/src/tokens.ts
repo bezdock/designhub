@@ -148,6 +148,8 @@ export function formatValue(type: TokenType | undefined, v: unknown): string {
       const t = v as Record<string, unknown>;
       return `${formatValue('duration', t.duration)} ${formatValue('cubicBezier', t.timingFunction)}${t.delay !== undefined ? ` +${formatValue('duration', t.delay)}` : ''}`;
     }
+    case 'gradient':
+      return `gradient(${(v as Record<string, unknown>[]).map((x) => `${isAlias(x.color) ? x.color : cssColor(x.color as ColorValue)} ${String(x.position)}`).join(', ')})`;
     default: return JSON.stringify(v);
   }
 }

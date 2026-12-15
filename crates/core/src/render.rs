@@ -24,11 +24,21 @@ pub struct Opts {
     pub frame: bool,
     /// `inline` to embed the player, or a URL for <script src>
     pub player: Option<String>,
+    /// prefix for `src=assets/...` (a file:// URL to design/, or the review app's raw file URL)
+    pub assets: String,
 }
 
 impl Default for Opts {
     fn default() -> Self {
-        Opts { state: "default".into(), platform: "web".into(), theme: "light".into(), tokens_css: String::new(), frame: true, player: None }
+        Opts {
+            state: "default".into(),
+            platform: "web".into(),
+            theme: "light".into(),
+            tokens_css: String::new(),
+            frame: true,
+            player: None,
+            assets: String::new(),
+        }
     }
 }
 
@@ -42,6 +52,45 @@ pub fn esc(s: &str) -> String {
             '"' => o.push_str("&quot;"),
             '\'' => o.push_str("&#39;"),
             _ => o.push(c),
+        }
+    }
+    o
+}
+
+/// Keyframes name for an entrance: the transition token's preset (rise, fade, scale, slide-up).
+pub fn enter_preset(d: &Design, token: &str) -> String {
+    let p = d.tokens.get(token).and_then(|t| t.ext.as_ref()).and_then(|e| e.get("preset")).and_then(|v| v.as_str()).unwrap_or("rise");
+    match p {
+        "fade" | "scale" | "slide-up" | "rise" => p.to_string(),
+        _ => "rise".into(),
+    }
+}
+
+/// Edges for a layer placed inside a frame.
+pub fn place_css(p: &str) -> String {
+    match p {
+        "top-start" => "top:0;left:0;",
+        "top" => "top:0;left:50%;translate:-50% 0;",
+        "top-end" => "top:0;right:0;",
+        "start" => "top:50%;left:0;translate:0 -50%;",
+        "center" => "top:50%;left:50%;translate:-50% -50%;",
+        "end" => "top:50%;right:0;translate:0 -50%;",
+        "bottom-start" => "bottom:0;left:0;",
+        "bottom" => "bottom:0;left:50%;translate:-50% 0;",
+        "bottom-end" => "bottom:0;right:0;",
+        _ => "inset:0;",
+    }
+    .to_string()
+}
+
+/// Percent-encode for a data: URL.
+fn pct(s: &str) -> String {
+    let mut o = String::with_capacity(s.len());
+    for b in s.bytes() {
+        match b {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b' ' | b'-' | b'.' | b'_' | b'=' | b':' | b'/' | b',' | b';' | b'(' | b')' => o.push(b as char),
+            b'\n' | b'\r' | b'\t' => o.push(' '),
+            _ => o.push_str(&format!("%{b:02X}")),
         }
     }
     o
@@ -143,6 +192,8 @@ impl Cx<'_> {
                         ("h", "fill") => write!(c, "flex:1 1 auto;min-height:100%;").ok(),
                         ("h", "screen") => write!(c, "min-height:100dvh;").ok(),
                         ("h", _) => write!(c, "height:{tokv};flex:none;").ok(),
+                        // text keeps its alignment: maxw sets the measure; containers center
+                        ("maxw", _) if kind == "text" => write!(c, "max-width:{tokv};").ok(),
                         ("maxw", _) => write!(c, "max-width:{tokv};width:100%;margin-inline:auto;").ok(),
                         ("minh", _) => write!(c, "min-height:{tokv};").ok(),
                         ("size", _) => write!(c, "width:{tokv};height:{tokv};").ok(),
@@ -174,6 +225,14 @@ impl Cx<'_> {
                         )
                         .ok(),
                         ("cols", n) => write!(c, "grid-template-columns:repeat({n},minmax(0,1fr));").ok(),
+                        ("maxh", _) => write!(c, "max-height:{tokv};").ok(),
+                        ("minw", _) => write!(c, "min-width:{tokv};").ok(),
+                        ("inset", _) => write!(c, "position:absolute;inset:{tokv};").ok(),
+                        ("top", _) | ("bottom", _) | ("left", _) | ("right", _) => write!(c, "position:absolute;{k}:{tokv};").ok(),
+                        ("z", z) => write!(c, "z-index:{z};").ok(),
+                        ("glass", _) => write!(c, "backdrop-filter:blur({tokv}) saturate(1.4);-webkit-backdrop-filter:blur({tokv}) saturate(1.4);").ok(),
+                        ("enter", _) => write!(c, "animation:dh-{} {tokv} both;", enter_preset(self.d, w)).ok(),
+                        ("place", p) => write!(c, "position:absolute;{}", place_css(p)).ok(),
                         ("ratio", r) => write!(c, "aspect-ratio:{};", r.replace(':', "/")).ok(),
                         _ => None,
                     };
@@ -199,6 +258,8 @@ impl Cx<'_> {
                     "hide" => c.push_str("display:none;"),
                     "show" => c.push_str("display:revert;"),
                     "sticky" => c.push_str("position:sticky;top:0;z-index:2;"),
+                    "clip" => c.push_str("overflow:hidden;"),
+                    "layer" => c.push_str("position:absolute;"),
                     "center" => c.push_str("text-align:center;"),
                     "end" => c.push_str("text-align:end;"),
                     _ => {}
@@ -448,7 +509,19 @@ impl Cx<'_> {
             }
             "media" => {
                 let alt = n.attr("alt").and_then(|t| self.tok_text(t, row)).unwrap_or_default();
-                format!("<div class=\"{cls}\" role=\"img\" aria-label=\"{}\" {dh}></div>", esc(&alt))
+                let fit = n.attr_word("fit").unwrap_or("cover");
+                match n.attr("src").and_then(|t| self.tok_text(t, row)).filter(|s| !s.is_empty()) {
+                    Some(src) => {
+                        // SVG assets are inlined so a rendered page stands alone (review app, screenshots, CI)
+                        let url = match self.d.files.get(&format!("design/{src}")) {
+                            _ if src.starts_with("https://") => src,
+                            Some(svg) if src.ends_with(".svg") && !svg.is_empty() => format!("data:image/svg+xml,{}", pct(svg)),
+                            _ => format!("{}{src}", self.o.assets),
+                        };
+                        format!("<img class=\"{cls}\" src=\"{}\" alt=\"{}\" style=\"object-fit:{fit}\" {dh}>", esc(&url), esc(&alt))
+                    }
+                    None => format!("<div class=\"{cls}\" role=\"img\" aria-label=\"{}\" {dh}></div>", esc(&alt)),
+                }
             }
             "divider" => format!("<hr class=\"{cls}\" {dh}>"),
             "spacer" => format!("<div class=\"{cls}\" {dh}></div>"),
@@ -510,6 +583,12 @@ impl Cx<'_> {
             }
             "use" => format!("<div class=\"{cls}\" {dh}>{}</div>", kids(self, row)),
             "scroll" => format!("<div class=\"{cls}\" data-dir=\"{}\" {dh}>{}</div>", n.attr_word("dir").unwrap_or("y"), kids(self, row)),
+            _ if n.has_word("marquee") => {
+                let inner = kids(self, row);
+                format!(
+                    "<div class=\"{cls} dh-marquee\" {dh}><div class=\"dh-track\">{inner}<div class=\"dh-dup\" aria-hidden=\"true\">{inner}</div></div></div>"
+                )
+            }
             _ => format!("<div class=\"{cls}\" {dh}>{}</div>", kids(self, row)),
         }
     }

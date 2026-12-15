@@ -24,14 +24,14 @@ export function findIgnores(text: string): Ignore[] {
   return out;
 }
 
-interface Scale { name: string; px: number }
+interface Scale { name: string; px: number; ok?: boolean }
 export interface CodeContext {
   byVar: Map<string, Token>;
-  colors: { name: string; css: string; semantic: boolean }[];
+  colors: { name: string; css: string; semantic: boolean; ok?: boolean }[];
   space: Scale[];
   radius: Scale[];
   fontSize: Scale[];
-  durations: { name: string; ms: number }[];
+  durations: { name: string; ms: number; ok?: boolean }[];
 }
 
 const toPx = (d: DimensionValue) => (d.unit === 'rem' ? d.value * 16 : d.value);
@@ -45,23 +45,25 @@ export function codeContext(design: Design): CodeContext {
     try { r = resolveToken(set, t.name); } catch { continue; }
     const ns = t.name.split('.')[0];
     if (t.status === 'deprecated') continue;
-    if (r.type === 'color') ctx.colors.push({ name: t.name, css: hexOf(r.value as ColorValue), semantic: t.tier === 'semantic' });
-    else if (r.type === 'dimension' && ns === 'space') ctx.space.push({ name: t.name, px: toPx(r.value as DimensionValue) });
-    else if (r.type === 'dimension' && ns === 'radius') ctx.radius.push({ name: t.name, px: toPx(r.value as DimensionValue) });
-    else if (r.type === 'typography') ctx.fontSize.push({ name: t.name, px: toPx((r.value as { fontSize: DimensionValue }).fontSize) });
+    const ok = t.status === 'approved';
+    if (r.type === 'color') ctx.colors.push({ name: t.name, css: hexOf(r.value as ColorValue), semantic: t.tier === 'semantic', ok });
+    else if (r.type === 'dimension' && ns === 'space') ctx.space.push({ name: t.name, px: toPx(r.value as DimensionValue), ok });
+    else if (r.type === 'dimension' && ns === 'radius') ctx.radius.push({ name: t.name, px: toPx(r.value as DimensionValue), ok });
+    else if (r.type === 'typography') ctx.fontSize.push({ name: t.name, px: toPx((r.value as { fontSize: DimensionValue }).fontSize), ok });
     else if (r.type === 'duration') {
       const d = r.value as DurationValue;
-      ctx.durations.push({ name: t.name, ms: d.unit === 's' ? d.value * 1000 : d.value });
+      ctx.durations.push({ name: t.name, ms: d.unit === 's' ? d.value * 1000 : d.value, ok });
     }
   }
   return ctx;
 }
 
-function nearest<T extends { name: string }>(list: T[], score: (x: T) => number): T | undefined {
+/** Closest token; approved tokens win over closer ones still in review, since code must ship on approved tokens. */
+function nearest<T extends { name: string; ok?: boolean }>(list: T[], score: (x: T) => number): T | undefined {
   let best: T | undefined;
   let bs = Infinity;
   for (const x of list) {
-    const s = score(x);
+    const s = score(x) + (x.ok === false ? 1e6 : 0);
     if (s < bs) { bs = s; best = x; }
   }
   return best;

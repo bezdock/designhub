@@ -125,7 +125,10 @@ export function validateDesign(design: Design, opts: ValidateOptions = {}): Viol
   }))].sort((a, b) => a - b);
   if (sizes.length >= 4) {
     const ratios = sizes.slice(1).map((s, i) => s / sizes[i]!);
-    const spread = Math.max(...ratios) - Math.min(...ratios);
+    // a scale may skip steps (display sizes often do): compare each gap as a whole number of base steps
+    const base = [...ratios].sort((x, y) => x - y)[Math.floor(ratios.length / 2)]!;
+    const steps = ratios.map((r) => r ** (1 / Math.max(1, Math.round(Math.log(r) / Math.log(base)))));
+    const spread = Math.max(...steps) - Math.min(...steps);
     if (spread > 0.2) {
       const typeFile = design.tokenFiles.find((f) => f.group === 'type')?.path ?? design.tokenFiles[0]!.path;
       push({ path: typeFile, rule: 'type-scale', severity: 'warn', msg: `font sizes ${sizes.join('/')} use inconsistent steps (ratios ${ratios.map((r) => r.toFixed(2)).join(', ')})`, fix: 'derive sizes from one ratio' });

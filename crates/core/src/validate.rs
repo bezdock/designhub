@@ -9,7 +9,10 @@ pub const EVENTS: &[&str] =
 pub const VERBS: &[&str] = &["go", "back", "state", "open", "close", "focus", "toggle", "set", "haptic"];
 pub const STATUSES: &[&str] = &["draft", "in_review", "approved", "deprecated"];
 
-const DIM_ATTRS: &[&str] = &["gap", "pad", "padx", "pady", "radius", "w", "h", "maxw", "minh", "size", "inset", "top", "bottom"];
+const DIM_ATTRS: &[&str] =
+    &["gap", "pad", "padx", "pady", "radius", "w", "h", "maxw", "maxh", "minh", "minw", "size", "inset", "top", "bottom", "left", "right", "glass"];
+/// Positions for a layer inside a `frame`.
+pub const PLACES: &[&str] = &["top-start", "top", "top-end", "start", "center", "end", "bottom-start", "bottom", "bottom-end", "fill"];
 const COLOR_ATTRS: &[&str] = &["bg", "fg", "border"];
 const SIZE_WORDS: &[&str] = &["fill", "hug", "screen"];
 const ENUM_ATTRS: &[(&str, &[&str])] = &[
@@ -19,10 +22,11 @@ const ENUM_ATTRS: &[(&str, &[&str])] = &[
     ("dir", &["x", "y"]),
     ("fit", &["cover", "contain"]),
     ("style", &["large", "inline", "prominent"]),
+    ("place", PLACES),
 ];
 const FREE_ATTRS: &[&str] =
     &["each", "max", "cols", "ratio", "slot", "name", "alt", "title", "src", "label", "placeholder", "href", "badge", "detents", "value"];
-const FLAGS: &[&str] = &["wrap", "grow", "hide", "show", "sticky", "center", "end", "back", "large", "selected", "scroll"];
+const FLAGS: &[&str] = &["wrap", "grow", "hide", "show", "sticky", "center", "end", "back", "large", "selected", "scroll", "marquee", "clip", "layer"];
 
 /// Words that read as filler or hype in product copy.
 pub const SLOP: &[&str] = &[
@@ -45,6 +49,18 @@ pub const SLOP: &[&str] = &[
     "best-in-class",
     "robust",
     "leverage",
+    "unlock",
+    "reimagine",
+    "reimagined",
+    "all-in-one",
+    "streamline",
+    "harness",
+    "skyrocket",
+    "synergy",
+    "groundbreaking",
+    "unparalleled",
+    "transformative",
+    "stunning",
 ];
 
 pub fn copy_problems(s: &str) -> Vec<String> {
@@ -54,6 +70,9 @@ pub fn copy_problems(s: &str) -> Vec<String> {
     }
     if s.contains('!') {
         out.push("exclamation mark in copy".into());
+    }
+    if s.chars().any(|c| matches!(c as u32, 0x1F300..=0x1FAFF | 0x2600..=0x27BF)) {
+        out.push("emoji in copy: use an icon from design/icons".into());
     }
     let lower = s.to_lowercase();
     for w in SLOP {
@@ -212,6 +231,10 @@ impl Ctx<'_> {
                         }
                     } else if COLOR_ATTRS.contains(&k) {
                         match v.word() {
+                            Some(w) if w.contains('.') && k == "fg" && self.d.token_type(w).as_deref() == Some("gradient") => {
+                                self.e(line, "slop", "gradient text reads as generic AI styling: use a solid text color".to_string())
+                            }
+                            Some(w) if w.contains('.') && k == "bg" => self.token(line, w, &["color", "gradient"], k),
                             Some(w) if w.contains('.') => self.token(line, w, &["color"], k),
                             Some(w) => self.e(line, "raw-value", format!("{k}={w}: use a color token")),
                             None => self.e(line, "arg", format!("{k} takes a token")),
@@ -236,6 +259,23 @@ impl Ctx<'_> {
                                 self.e(line, "icon", format!("icon {w} is not in design/icons"));
                             }
                         }
+                    } else if k == "enter" {
+                        if let Some(w) = v.word() {
+                            self.token(line, w, &["transition"], k);
+                        }
+                    } else if k == "z" {
+                        if !v.word().and_then(|w| w.parse::<u8>().ok()).is_some_and(|z| z <= 9) {
+                            self.e(line, "arg", "z takes 0 to 9".to_string());
+                        }
+                    } else if k == "src" {
+                        if let Some(src) = v.word().or(match v.as_ref() {
+                            Tok::Str(s) => Some(s.as_str()),
+                            _ => None,
+                        }) {
+                            if !src.starts_with("https://") && !self.d.files.contains_key(&format!("design/{src}")) {
+                                self.e(line, "asset", format!("src {src}: put the file in design/assets/ (or use an https URL)"));
+                            }
+                        }
                     } else if k == "cols" || k == "max" {
                         if v.word().and_then(|w| w.parse::<u32>().ok()).is_none() {
                             self.e(line, "arg", format!("{k} takes a whole number"));
@@ -251,7 +291,7 @@ impl Ctx<'_> {
                 }
             }
         }
-        if kind == "text" && strs == 0 && n.binds().next().is_none() && n.attr("label").is_none() {
+        if kind == "text" && line == n.line && strs == 0 && n.binds().next().is_none() && n.attr("label").is_none() {
             self.e(line, "text", "text needs a \"string\" or a {.binding}");
         }
     }
@@ -364,6 +404,7 @@ pub fn validate_screen(d: &Design, s: &Screen, file_id: &str) -> Vec<Diag> {
             }
         }
     }
+    slop_structure(&mut c);
     for o in &s.overrides {
         for cd in &o.conds {
             c.cond(o.line, cd);
@@ -561,4 +602,79 @@ pub fn validate_all(d: &Design) -> Vec<(String, Diag)> {
         }
     }
     out
+}
+
+/// Layouts that read as generated: the same icon-over-heading tile repeated, cards inside cards, more than one
+/// entrance animation per section, purple-to-blue gradients.
+fn slop_structure(c: &mut Ctx) {
+    let s = c.s;
+    let is_heading = |i: usize| s.nodes[i].kind == "text" && s.nodes[i].attr_word("as").is_some_and(|a| a.starts_with('h'));
+    let is_card = |i: usize| s.nodes[i].kind.contains("card");
+    for (i, n) in s.nodes.iter().enumerate() {
+        let tiles = n
+            .children
+            .iter()
+            .filter(|&&k| {
+                let kids = &s.nodes[k].children;
+                kids.len() >= 2 && s.nodes[kids[0]].kind == "icon" && is_heading(kids[1])
+            })
+            .count();
+        if tiles >= 3 {
+            c.w(n.line, "slop", format!("{tiles} sibling tiles each start with an icon over a heading: vary the layout or drop the icons"));
+        }
+        if is_card(i) {
+            let mut p = n.parent;
+            while let Some(x) = p {
+                if is_card(x) {
+                    c.w(n.line, "slop", "card inside a card: flatten it, use spacing or a divider".to_string());
+                    break;
+                }
+                p = s.nodes[x].parent;
+            }
+        }
+        let enters = n.children.iter().filter(|&&k| s.nodes[k].attr("enter").is_some()).count();
+        if enters > 3 {
+            c.w(n.line, "slop", format!("{enters} siblings animate in: animate the group once, not every item"));
+        }
+        for t in &n.args {
+            if let Tok::Kv(k, v) = t {
+                if k == "bg" {
+                    if let Some(w) = v.word() {
+                        if purple_blue(c.d, w) {
+                            c.w(n.line, "slop", format!("{w} is a purple-to-blue gradient, the most common generated look: derive colors from the brief"));
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// A gradient whose stops all sit in the violet-to-blue hue band with visible chroma.
+fn purple_blue(d: &Design, name: &str) -> bool {
+    if d.token_type(name).as_deref() != Some("gradient") {
+        return false;
+    }
+    let Some(v) = d.resolve(name, None) else { return false };
+    let Some(stops) = v.as_array() else { return false };
+    let mut n = 0;
+    for st in stops {
+        let col = match crate::design::is_alias(&st["color"]) {
+            Some(a) => d.resolve(a, None).unwrap_or_default(),
+            None => st["color"].clone(),
+        };
+        let comps = col.get("components").and_then(|c| c.as_array()).cloned().unwrap_or_default();
+        if col.get("colorSpace").and_then(|x| x.as_str()) != Some("oklch") || comps.len() != 3 {
+            return false;
+        }
+        let (ch, h) = (comps[1].as_f64().unwrap_or(0.0), comps[2].as_f64().unwrap_or(0.0));
+        if ch < 0.08 {
+            continue;
+        }
+        if !(240.0..=320.0).contains(&h) {
+            return false;
+        }
+        n += 1;
+    }
+    n >= 2
 }

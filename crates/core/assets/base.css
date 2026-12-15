@@ -11,11 +11,11 @@ button,input{font:inherit;color:inherit}
 .dh-safe-area{padding:var(--dh-safe-top,0) var(--dh-safe-right,0) var(--dh-safe-bottom,0) var(--dh-safe-left,0)}
 .dh-row{display:flex;flex-direction:row;align-items:center;min-width:0}
 .dh-grid{display:grid;grid-template-columns:minmax(0,1fr)}
-.dh-frame{display:block;min-width:0}
+.dh-frame{display:block;position:relative;isolation:isolate;min-width:0}
 .dh-scroll{overflow:auto;display:flex;flex-direction:column}
 .dh-scroll[data-dir="x"]{flex-direction:row;overflow-x:auto}
 .dh-text{overflow-wrap:anywhere;max-width:100%}
-.dh-media{display:block;width:100%;aspect-ratio:16/9;background:repeating-linear-gradient(45deg,var(--dh-raised,ButtonFace) 0 8px,transparent 8px 16px);border:1px solid var(--dh-line,GrayText)}
+.dh-media{display:block;max-width:100%;width:100%;aspect-ratio:16/9;background:repeating-linear-gradient(45deg,var(--dh-raised,ButtonFace) 0 8px,transparent 8px 16px);border:1px solid var(--dh-line,GrayText)}
 .dh-icon{width:1.25em;height:1.25em;flex:none;display:inline-block;vertical-align:middle}
 span.dh-icon:not(.dh-missing){display:inline-flex}
 .dh-icon.dh-missing{outline:1px dashed GrayText}
@@ -101,4 +101,13 @@ html[data-platform="web"] .dh-tab-bar{position:sticky}
 @keyframes dh-fade-out{to{opacity:0}}
 @keyframes dh-up{from{transform:translateY(100%)}}
 @keyframes dh-scale{from{transform:scale(.94);opacity:0}}
-@media (prefers-reduced-motion:reduce){.dh-spinner{animation-duration:2s}}
+img.dh-media{background:none;border:0;height:auto}
+.dh-frame>img.dh-media{width:100%;height:100%}
+.dh-marquee{overflow:hidden;flex-wrap:nowrap;-webkit-mask-image:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent);mask-image:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent)}
+.dh-track{display:flex;flex:none;gap:inherit;width:max-content;animation:dh-marquee 40s linear infinite}
+.dh-dup{display:contents}
+@keyframes dh-marquee{to{transform:translateX(-50%)}}
+@keyframes dh-rise{from{opacity:0;transform:translateY(16px)}}
+@keyframes dh-fade{from{opacity:0}}
+@keyframes dh-slide-up{from{transform:translateY(100%)}}
+@media (prefers-reduced-motion:reduce){.dh-spinner{animation-duration:2s}.dh-track{animation:none}[style*="animation"],.dh-screen *{animation-name:dh-fade}}

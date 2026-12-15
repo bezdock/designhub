@@ -11,9 +11,11 @@ const find = (id: string) => items.find((i) => i.id === id)!;
 describe('review decisions', () => {
   it('lists file items and per-token overrides', () => {
     expect(items.filter((i) => i.status === 'in_review').map((i) => i.id).sort()).toEqual([
+      'design/components/cta.contract.json',
       'design/components/input.contract.json',
       'design/icons/search.svg',
       'design/tokens/color.tokens.json#color.clay.600',
+      'design/tokens/marketing.tokens.json',
       'design/tokens/motion.tokens.json',
     ]);
   });
@@ -31,7 +33,7 @@ describe('review decisions', () => {
     const after = applyDecision(files, find('design/tokens/color.tokens.json#color.clay.600'), { action: 'approve' }, 'akhiakl', '2026-11-30');
     const clay = JSON.parse(after['design/tokens/color.tokens.json']!).color.clay['600'];
     expect(clay.$extensions).toBeUndefined();
-    expect(buildManifest(parseDesign(after)).pending).toBe(3);
+    expect(buildManifest(parseDesign(after)).pending).toBe(5);
   });
 
   it('rejects with a note the agent reads next', () => {

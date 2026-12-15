@@ -157,6 +157,8 @@ struct G<'a> {
     tokens: BTreeSet<String>,
     /// list field whose rows are in scope (`row`)
     row_field: Option<String>,
+    /// local assets imported by the screen: design path -> identifier
+    assets: BTreeMap<String, String>,
 }
 
 fn args_of(n: &Node) -> &[Tok] {
@@ -244,9 +246,19 @@ fn tw_for(d: &Design, kind: &str, args: &[Tok]) -> Vec<String> {
                     ("h", "fill") => c.push("flex-1".into()),
                     ("h", "screen") => c.push("min-h-dvh".into()),
                     ("h", _) => c.extend([format!("h-{tv}"), "flex-none".into()]),
+                    ("maxw", _) if kind == "text" => c.push(format!("max-w-{tv}")),
                     ("maxw", _) => c.extend([format!("max-w-{tv}"), "w-full".into(), "mx-auto".into()]),
                     ("minh", _) => c.push(format!("min-h-{tv}")),
+                    ("maxh", _) => c.push(format!("max-h-{tv}")),
+                    ("minw", _) => c.push(format!("min-w-{tv}")),
                     ("size", _) => c.push(format!("size-{tv}")),
+                    ("inset", _) => c.extend(["absolute".into(), format!("inset-{tv}")]),
+                    ("top" | "bottom" | "left" | "right", _) => c.extend(["absolute".into(), format!("{k}-{tv}")]),
+                    ("z", z) => c.push(format!("z-{z}")),
+                    ("glass", _) => c.extend([format!("backdrop-blur-{tv}"), "backdrop-saturate-140".into()]),
+                    ("enter", _) => c.push(format!("animate-[dh-{}_var({})_both]", crate::render::enter_preset(d, w), css_var(w))),
+                    ("place", p) => c.extend(std::iter::once("absolute".to_string()).chain(place_tw(p).split(' ').map(String::from))),
+                    ("bg", _) if d.token_type(w).as_deref() == Some("gradient") => c.push(format!("bg-(image:{})", css_var(w))),
                     ("bg", _) => c.push(format!("bg-{tv}")),
                     ("fg", _) => c.push(format!("text-(color:{})", css_var(w))),
                     ("border", _) => c.extend(["border".into(), format!("border-{tv}")]),
@@ -272,6 +284,9 @@ fn tw_for(d: &Design, kind: &str, args: &[Tok]) -> Vec<String> {
                 "hide" => c.push("hidden".into()),
                 "show" => c.push(if container { "flex".into() } else { "block".into() }),
                 "sticky" => c.extend(["sticky".into(), "top-0".into(), "z-10".into()]),
+                "clip" => c.push("overflow-hidden".into()),
+                "layer" => c.push("absolute".into()),
+                "marquee" => c.push("dh-marquee".into()),
                 "center" => c.push("text-center".into()),
                 "end" if !container => c.push("text-end".into()),
                 _ => {}
@@ -280,6 +295,22 @@ fn tw_for(d: &Design, kind: &str, args: &[Tok]) -> Vec<String> {
         }
     }
     c
+}
+
+/// Tailwind edges for a layer placed inside a frame (see render::place_css).
+fn place_tw(p: &str) -> &'static str {
+    match p {
+        "top-start" => "top-0 left-0",
+        "top" => "top-0 left-1/2 -translate-x-1/2",
+        "top-end" => "top-0 right-0",
+        "start" => "top-1/2 left-0 -translate-y-1/2",
+        "center" => "top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2",
+        "end" => "top-1/2 right-0 -translate-y-1/2",
+        "bottom-start" => "bottom-0 left-0",
+        "bottom" => "bottom-0 left-1/2 -translate-x-1/2",
+        "bottom-end" => "bottom-0 right-0",
+        _ => "inset-0",
+    }
 }
 
 fn base_tw(kind: &str) -> &'static str {
@@ -304,8 +335,13 @@ fn base_tw(kind: &str) -> &'static str {
 /// state overrides as conditional classes.
 fn class_expr(g: &G, i: usize) -> String {
     let n = &g.s.nodes[i];
-    let mut fixed: Vec<String> = base_tw(&n.kind).split(' ').filter(|s| !s.is_empty()).map(String::from).collect();
-    fixed.extend(tw_for(g.d, &n.kind, args_of(n)));
+    let base = if n.kind == "media" && n.attr("src").is_some() { "block" } else { base_tw(&n.kind) };
+    let mut fixed: Vec<String> = base.split(' ').filter(|s| !s.is_empty()).map(String::from).collect();
+    for c in tw_for(g.d, &n.kind, args_of(n)) {
+        if !fixed.contains(&c) {
+            fixed.push(c);
+        }
+    }
     // breakpoint-only node
     if let Some(bp) = n.conds.iter().find(|c| breakpoint(c).is_some()) {
         let disp = if base_tw(&n.kind).starts_with("flex") {
@@ -329,6 +365,7 @@ fn class_expr(g: &G, i: usize) -> String {
             continue;
         }
         let mut cls = tw_for(g.d, &n.kind, &ov.args);
+        cls.dedup();
         for b in &bp {
             cls = cls.into_iter().map(|c| format!("{b}:{c}")).collect();
         }
@@ -590,8 +627,13 @@ fn react_node(g: &mut G, i: usize, depth: usize, row: Option<&str>) {
             }
             "media" => {
                 let alt = n.attr("alt").map(|t| g.prop_expr(t, row)).unwrap_or("\"\"".into());
-                let src = n.attr("src").map(|t| g.prop_expr(t, row)).unwrap_or("{undefined}".into());
-                g.line(d, &format!("<img{key} {dh}{cls} src={src} alt={alt}{hps} />"));
+                let src = match n.attr("src").map(|t| (t, local_asset(t))) {
+                    Some((_, Some(a))) => format!("{{{}}}", g.asset_ident(&a)),
+                    Some((t, None)) => g.prop_expr(t, row),
+                    None => "{undefined}".into(),
+                };
+                let fit = n.attr_word("fit").unwrap_or("cover");
+                g.line(d, &format!("<img{key} {dh}{cls} src={src} alt={alt} style={{{{ objectFit: '{fit}' }}}}{hps} />"));
             }
             "divider" => g.line(d, &format!("<hr{key} {dh}{cls} />")),
             "spacer" => g.line(d, &format!("<div{key} {dh}{cls} />")),
@@ -665,7 +707,21 @@ fn react_node(g: &mut G, i: usize, depth: usize, row: Option<&str>) {
                     "shell" => "main",
                     _ => "div",
                 };
-                if n.children.is_empty() {
+                if n.has_word("marquee") {
+                    // the track holds the items twice so the loop has no seam; the copy is hidden from assistive tech
+                    g.line(d, &format!("<{tag}{key} {dh}{cls}{hps}>"));
+                    g.line(d + 1, "<div className=\"dh-track\">");
+                    for &c in &n.children {
+                        react_node(g, c, d + 2, row);
+                    }
+                    g.line(d + 2, "<div className=\"dh-dup\" aria-hidden=\"true\">");
+                    for &c in &n.children {
+                        react_node(g, c, d + 3, row);
+                    }
+                    g.line(d + 2, "</div>");
+                    g.line(d + 1, "</div>");
+                    g.line(d, &format!("</{tag}>"));
+                } else if n.children.is_empty() {
                     g.line(d, &format!("<{tag}{key} {dh}{cls}{hps} />"));
                 } else {
                     g.line(d, &format!("<{tag}{key} {dh}{cls}{hps}>"));
@@ -753,6 +809,9 @@ fn react(d: &Design, s: &Screen, src_rev: &str) -> Vec<GenFile> {
             let _ = writeln!(o, "import {{ {} }} from {};", comp_name(d, c), js(&rel_import(&path, p)));
         }
     }
+    for (a, ident) in &g.assets {
+        let _ = writeln!(o, "import {ident} from {};", js(&rel_import(&path, a)));
+    }
     let helper = format!("{}/dh", path.rsplit_once('/').map(|x| x.0).unwrap_or("."));
     let mut hi = vec!["type Nav"];
     if !g.icons.is_empty() {
@@ -812,7 +871,7 @@ fn react(d: &Design, s: &Screen, src_rev: &str) -> Vec<GenFile> {
 /// Shared helper module for generated web screens: Nav type, Icon, gestures.
 pub fn react_helper(d: &Design, dir: &str, icons: &BTreeSet<String>) -> GenFile {
     let mut o = String::from("// Shared by screens built with `designhub gen`. Regenerated with them; do not edit.\n");
-    o.push_str("import type { PointerEvent } from 'react';\n\n");
+    o.push_str("import type { PointerEvent } from 'react';\nimport './dh.css';\n\n");
     o.push_str("export type Nav = {\n  go?: string;\n  params?: Record<string, unknown>;\n  back?: true;\n  open?: string;\n  overlay?: string;\n  close?: true;\n  /** transition token, e.g. motion.transition.push */\n  with?: string;\n};\n\n");
     o.push_str("const ICONS: Record<string, string> = {\n");
     for name in icons {
@@ -835,6 +894,31 @@ pub fn react_helper(d: &Design, dir: &str, icons: &BTreeSet<String>) -> GenFile 
     o.push_str("    onPointerUp(e: PointerEvent) {\n      clearTimeout(timer);\n      const dx = e.clientX - x;\n      if (dx < -48) g.onSwipeLeft?.();\n      else if (dx > 48) g.onSwipeRight?.();\n    },\n");
     o.push_str("    onPointerCancel() {\n      clearTimeout(timer);\n    },\n  };\n}\n");
     GenFile { path: format!("{dir}/dh.tsx"), code: o }
+}
+
+/// Keyframes for `enter=` and `marquee`, shared by generated web screens.
+pub fn react_css(dir: &str) -> GenFile {
+    let code = "/* Shared by screens built with `designhub gen`. Regenerated with them; do not edit. */\n\
+@keyframes dh-rise{from{opacity:0;transform:translateY(16px)}}\n\
+@keyframes dh-fade{from{opacity:0}}\n\
+@keyframes dh-scale{from{transform:scale(.94);opacity:0}}\n\
+@keyframes dh-slide-up{from{transform:translateY(100%)}}\n\
+.dh-marquee{display:flex;overflow:hidden;mask-image:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent)}\n\
+.dh-track{display:flex;flex:none;gap:inherit;width:max-content;animation:dh-marquee 40s linear infinite}\n\
+.dh-dup{display:contents}\n\
+@keyframes dh-marquee{to{transform:translateX(-50%)}}\n\
+@media (prefers-reduced-motion:reduce){.dh-track{animation:none}[class*=\"animate-[dh-\"]{animation-name:dh-fade}}\n";
+    GenFile { path: format!("{dir}/dh.css"), code: code.into() }
+}
+
+/// `src=assets/x.svg` (a file under design/) -> "design/assets/x.svg"; URLs and bound values -> None.
+fn local_asset(t: &Tok) -> Option<String> {
+    let s = match t {
+        Tok::Word(w) => w.as_str(),
+        Tok::Str(s) => s.as_str(),
+        _ => return None,
+    };
+    (!s.starts_with("https://") && !s.starts_with('{') && s.contains('.')).then(|| format!("design/{s}"))
 }
 
 // ---------------------------------------------------------------- Expo (native)
@@ -964,8 +1048,18 @@ fn rn_style(g: &mut G, kind: &str, args: &[Tok]) -> Vec<String> {
                     ("w", _) if is_tok => st.push(format!("width: {}", tok(g, &w))),
                     ("h", "fill") | ("h", "screen") => st.push("flex: 1".into()),
                     ("h", _) if is_tok => st.push(format!("height: {}", tok(g, &w))),
+                    ("maxw", _) if is_tok && kind == "text" => st.push(format!("maxWidth: {}", tok(g, &w))),
                     ("maxw", _) if is_tok => st.extend([format!("maxWidth: {}", tok(g, &w)), "width: '100%'".into(), "alignSelf: 'center'".into()]),
                     ("minh", _) if is_tok => st.push(format!("minHeight: {}", tok(g, &w))),
+                    ("maxh", _) if is_tok => st.push(format!("maxHeight: {}", tok(g, &w))),
+                    ("minw", _) if is_tok => st.push(format!("minWidth: {}", tok(g, &w))),
+                    ("inset", _) if is_tok => {
+                        let v = tok(g, &w);
+                        st.extend(["position: 'absolute'".into(), format!("top: {v}"), format!("right: {v}"), format!("bottom: {v}"), format!("left: {v}")]);
+                    }
+                    ("top" | "bottom" | "left" | "right", _) if is_tok => st.extend(["position: 'absolute'".into(), format!("{k}: {}", tok(g, &w))]),
+                    ("z", z) => st.push(format!("zIndex: {z}")),
+                    ("place", p) => st.extend(std::iter::once("position: 'absolute'".to_string()).chain(place_rn(p).into_iter().map(String::from))),
                     ("size", _) if is_tok => {
                         let v = tok(g, &w);
                         st.extend([format!("width: {v}"), format!("height: {v}")]);
@@ -1009,6 +1103,8 @@ fn rn_style(g: &mut G, kind: &str, args: &[Tok]) -> Vec<String> {
                 "wrap" => st.push("flexWrap: 'wrap'".into()),
                 "grow" => st.extend(["flex: 1".into(), "minWidth: 0".into()]),
                 "hide" => st.push("display: 'none'".into()),
+                "clip" | "marquee" => st.push("overflow: 'hidden'".into()),
+                "layer" => st.push("position: 'absolute'".into()),
                 "center" => st.push("textAlign: 'center'".into()),
                 "end" => st.push("textAlign: 'right'".into()),
                 _ => {}
@@ -1017,6 +1113,25 @@ fn rn_style(g: &mut G, kind: &str, args: &[Tok]) -> Vec<String> {
         }
     }
     st
+}
+
+/// React Native edges for a layer placed inside a frame (see render::place_css).
+fn place_rn(p: &str) -> Vec<&'static str> {
+    let x = "transform: [{ translateX: '-50%' }]";
+    let y = "transform: [{ translateY: '-50%' }]";
+    let xy = "transform: [{ translateX: '-50%' }, { translateY: '-50%' }]";
+    match p {
+        "top-start" => vec!["top: 0", "left: 0"],
+        "top" => vec!["top: 0", "left: '50%'", x],
+        "top-end" => vec!["top: 0", "right: 0"],
+        "start" => vec!["top: '50%'", "left: 0", y],
+        "center" => vec!["top: '50%'", "left: '50%'", xy],
+        "end" => vec!["top: '50%'", "right: 0", y],
+        "bottom-start" => vec!["bottom: 0", "left: 0"],
+        "bottom" => vec!["bottom: 0", "left: '50%'", x],
+        "bottom-end" => vec!["bottom: 0", "right: 0"],
+        _ => vec!["top: 0", "right: 0", "bottom: 0", "left: 0"],
+    }
 }
 
 fn native_platform_ok(n: &Node) -> bool {
@@ -1117,8 +1232,20 @@ fn expo_node(g: &mut G, i: usize, depth: usize, row: Option<&str>) {
             }
             "media" => {
                 let alt = n.attr("alt").map(|t| g.prop_expr(t, row)).unwrap_or("\"\"".into());
-                let src = n.attr("src").map(|t| g.value_expr(t, row)).unwrap_or("undefined".into());
-                g.line(d, &format!("<Image{key} {tid}{style} source={{{{ uri: {src} }}}} accessibilityLabel={alt} />"));
+                match n.attr("src").map(|t| (t, local_asset(t))) {
+                    Some((_, Some(a))) if a.ends_with(".svg") => {
+                        let id = g.asset_ident(&a);
+                        g.line(d, &format!("<SvgXml{key} {tid}{style} xml={{{id}}} width=\"100%\" height=\"100%\" accessibilityLabel={alt} />"));
+                    }
+                    Some((_, Some(a))) => {
+                        let id = g.asset_ident(&a);
+                        g.line(d, &format!("<Image{key} {tid}{style} source={{{id}}} resizeMode=\"cover\" accessibilityLabel={alt} />"));
+                    }
+                    other => {
+                        let src = other.map(|(t, _)| g.value_expr(t, row)).unwrap_or("undefined".into());
+                        g.line(d, &format!("<Image{key} {tid}{style} source={{{{ uri: {src} }}}} accessibilityLabel={alt} />"));
+                    }
+                }
             }
             "divider" => g.line(d, &format!("<View{key} {tid} style={{{{ height: StyleSheet.hairlineWidth, backgroundColor: t.border }}}} />")),
             "spacer" => g.line(d, &format!("<View{key} {tid}{style} />")),
@@ -1402,6 +1529,17 @@ fn expo(d: &Design, s: &Screen, src_rev: &str) -> Vec<GenFile> {
         if g.uses_gestures { "gestures, " } else { "" },
         js(&rel_import(&path, &format!("{}/dh.tsx", path.rsplit_once('/').map(|x| x.0).unwrap_or("."))))
     );
+    if g.assets.keys().any(|a| a.ends_with(".svg")) {
+        o.insert_str(o.rfind("import { Icon").unwrap_or(o.len()), "import { SvgXml } from 'react-native-svg';\n");
+    }
+    for (a, id) in &g.assets {
+        if a.ends_with(".svg") {
+            let xml = d.files.get(a).map(|x| x.trim().to_string()).unwrap_or_default();
+            let _ = writeln!(o, "const {id} = {};\n", js(&xml));
+        } else {
+            let _ = writeln!(o, "const {id} = require({});\n", js(&rel_import(&path, a)));
+        }
+    }
     o.push_str(&dtype);
     let _ = writeln!(o, "export type {comp}State = {};\n", states.iter().map(|x| js(x)).collect::<Vec<_>>().join(" | "));
     let mut props = Vec::new();
@@ -1521,6 +1659,14 @@ pub fn expo_helper(d: &Design, dir: &str, icons: &BTreeSet<String>, tokens: &BTr
 }
 
 impl<'a> G<'a> {
+    fn asset_ident(&mut self, path: &str) -> String {
+        let n = self.assets.len();
+        let stem = path.rsplit('/').next().unwrap_or("asset").split('.').next().unwrap_or("asset");
+        let id = format!("asset{}", pascal(stem));
+        let id = if self.assets.values().any(|v| *v == id) { format!("{id}{n}") } else { id };
+        self.assets.entry(path.to_string()).or_insert(id).clone()
+    }
+
     fn new(d: &'a Design, s: &'a Screen, native: bool, data: Value) -> Self {
         G {
             d,
@@ -1534,6 +1680,7 @@ impl<'a> G<'a> {
             data,
             tokens: BTreeSet::new(),
             row_field: None,
+            assets: BTreeMap::new(),
         }
     }
 }
@@ -1584,7 +1731,12 @@ pub fn gen(d: &Design, ids: &[String], target: &str) -> Result<Vec<GenFile>, Str
         }
     }
     for (dir, (icons, tokens)) in icons_by_dir {
-        out.push(if target == "expo" { expo_helper(d, &dir, &icons, &tokens) } else { react_helper(d, &dir, &icons) });
+        if target == "expo" {
+            out.push(expo_helper(d, &dir, &icons, &tokens));
+        } else {
+            out.push(react_helper(d, &dir, &icons));
+            out.push(react_css(&dir));
+        }
     }
     Ok(out)
 }

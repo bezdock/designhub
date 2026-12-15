@@ -1,5 +1,5 @@
 // designhub render with --check or --png: renders through designhub-native, then loads the page in Chromium.
-import { pageChecks, type Finding } from './checks.js';
+import { backdropContrast, hideText, pageChecks, settleAnimations, type Backdrop, type Finding } from './checks.js';
 import { runNative } from './native.js';
 
 export const RENDER_HELP = `Render a screen to HTML, check it in a browser, or take a screenshot.
@@ -65,8 +65,8 @@ function html(o: Opts, state: string, platform: string): string {
 
 type Page = {
   setContent(html: string, o: { waitUntil: 'load' }): Promise<void>;
-  screenshot(o: { path: string; fullPage: boolean }): Promise<unknown>;
-  evaluate<T>(fn: () => T): Promise<T>;
+  screenshot(o: { path?: string; fullPage?: boolean; clip?: Backdrop['rect'] }): Promise<Buffer>;
+  evaluate<T, A = undefined>(fn: (a: A) => T | Promise<T>, arg?: A): Promise<T>;
   close(): Promise<void>;
 };
 type Browser = { newPage(o: { viewport: { width: number; height: number }; deviceScaleFactor?: number }): Promise<Page>; close(): Promise<void> };
@@ -105,6 +105,7 @@ export async function render(args: string[]): Promise<number> {
       const platform = o.platform ?? info.platforms[0] ?? 'web';
       const page = await b.newPage({ viewport: { width: o.width, height: platform === 'web' ? 900 : 844 }, deviceScaleFactor: 2 });
       await page.setContent(html(o, o.state ?? 'default', platform), { waitUntil: 'load' });
+      await page.evaluate(settleAnimations);
       await page.screenshot({ path: o.png, fullPage: true });
       process.stdout.write(`${o.png}\n`);
     }
@@ -117,7 +118,9 @@ export async function render(args: string[]): Promise<number> {
           for (const width of WIDTHS[platform] ?? [390]) {
             const page = await b.newPage({ viewport: { width, height: 844 } });
             await page.setContent(doc, { waitUntil: 'load' });
-            const fs: Finding[] = await page.evaluate(pageChecks);
+            await page.evaluate(settleAnimations);
+            const { findings: fs, backdrops } = await page.evaluate(pageChecks);
+            fs.push(...(await overImagery(page, backdrops)));
             await page.close();
             for (const f of fs) process.stdout.write(`${o.id}(${state}) ${platform}@${width} ${f.rule} ${f.node || '-'} ${f.msg}\n`);
             findings += fs.length;
@@ -130,4 +133,18 @@ export async function render(args: string[]): Promise<number> {
     await b.close();
   }
   return findings ? 1 : 0;
+}
+
+/** Contrast of text over imagery, gradients and glass, measured from the pixels behind it. */
+async function overImagery(page: Page, backdrops: Backdrop[]): Promise<Finding[]> {
+  const out: Finding[] = [];
+  for (const b of backdrops) {
+    if (b.rect.width < 1 || b.rect.height < 1) continue;
+    await page.evaluate(hideText, [b.i, true] as [number, boolean]);
+    const png = await page.screenshot({ clip: b.rect, fullPage: true });
+    await page.evaluate(hideText, [b.i, false] as [number, boolean]);
+    const ratio = await page.evaluate(backdropContrast, [png.toString('base64'), b.fg] as [string, number[]]);
+    if (ratio < b.need) out.push({ rule: 'contrast', node: b.node, msg: `${ratio.toFixed(2)}:1 over imagery, needs ${b.need}:1` });
+  }
+  return out;
 }
