@@ -49,7 +49,7 @@ export function Setup() {
           <label htmlFor="org" className="text-body-sm text-ink">Organization (leave empty for your personal account)</label>
           <input id="org" value={org} onChange={(e) => setOrg(e.target.value)} className="h-11 rounded-control border border-line-strong bg-panel px-3 text-body text-ink" />
           <input type="hidden" name="manifest" value={JSON.stringify(manifest)} />
-          <Button type="submit" variant="primary" size="lg" className="mt-2">Create GitHub App</Button>
+          <Button type="submit" variant="approve" size="lg" className="mt-2">Create GitHub App</Button>
         </form>
       ) : (
         <ol className="grid list-decimal gap-4 pl-5 text-body text-ink">

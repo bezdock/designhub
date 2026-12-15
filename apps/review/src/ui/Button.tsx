@@ -1,10 +1,8 @@
 import type { ButtonHTMLAttributes } from 'react';
 import { Kbd } from './Kbd';
 
-type Variant = 'primary' | 'approve' | 'reject' | 'danger' | 'quiet' | 'ghost';
+type Variant = 'approve' | 'reject' | 'danger' | 'quiet' | 'ghost';
 const VARIANT: Record<Variant, string> = {
-  // the one main action of a screen that is not a decision; decisions keep their own approve and reject colours
-  primary: 'bg-ink text-canvas shadow-sm shadow-edge hover:opacity-90',
   approve: 'bg-approve text-on-approve shadow-sm shadow-edge hover:opacity-90',
   danger: 'bg-reject text-on-reject hover:opacity-90',
   reject: 'border border-line bg-raised text-status-deprecated shadow-sm shadow-edge hover:bg-sunken',
