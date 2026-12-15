@@ -11,6 +11,8 @@
   }
   :root[data-theme="light"] { color-scheme: light; }
   :root[data-theme="dark"] { color-scheme: dark; }
+  /* thin, dark scrollbars inside panels too, not the browser's light default */
+  * { scrollbar-width: thin; scrollbar-color: var(--color-line-strong) transparent; }
   :focus-visible {
     outline: 2px solid var(--color-focus);
     outline-offset: 2px;

@@ -37,8 +37,14 @@ const SITE_ONLY = /^\/(?:privacy|terms|security)(?:\.html)?$|^\/tools(?:\/.*)?$|
 const moved = (location: string) => new Response(null, { status: 302, headers: { Location: location, 'Cache-Control': 'no-store' } });
 const notFound = () => new Response('Not found', { status: 404, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'X-Robots-Tag': 'noindex' } });
 
-/** Paths the review app's single page answers. Any other path that falls back to that page is a 404. */
-const appRoutes = (app: boolean) => new Set(app ? ['/', '/setup'] : ['/', '/app', '/app/', '/setup']);
+/** Paths the review app's single page answers (src/lib/route.ts): its views, /review/<kind>/<name> and /screens/<id>, under /app on the website.
+ *  Any other path that falls back to that page is a 404. */
+const APP_VIEW = /^(?:\/(?:screens|tokens|icons|components|flows)\/?|\/review\/[^/]+\/[^/]+|\/screens\/[^/]+)$/;
+const isAppRoute = (app: boolean, path: string) => {
+  if (path === '/' || path === '/setup') return true;
+  if (app) return APP_VIEW.test(path);
+  return path === '/app' || path === '/app/' || (path.startsWith('/app/') && APP_VIEW.test(path.slice(4)));
+};
 /** The page for an unknown path. Plain HTML styled with the site's own tokens, no scripts, so it passes the CSP. */
 const notFoundPage = (app: boolean) => new Response(`<!doctype html>
 <html lang="en" data-theme="dark">
@@ -97,7 +103,7 @@ export async function site(request: Request, env: SiteEnv | undefined, next: () 
   const res = await next();
   if (!res.headers.get('Content-Type')?.includes('text/html')) return res;
   // Static hosts fall back to the app's page for any path. Only the app's own routes should get it.
-  if (res.ok && !appRoutes(app).has(url.pathname) && (await res.clone().text()).includes('/route-guard.js')) return notFoundPage(app);
+  if (res.ok && !isAppRoute(app, url.pathname) && (await res.clone().text()).includes('/route-guard.js')) return notFoundPage(app);
   const page = await withBanner(res, (await readFlags(env)).banner);
   if (!app && indexable(url, siteHost(env))) return page;
   // On an app-only install, / is the app, so tell the page not to show the landing to a signed-in visitor.

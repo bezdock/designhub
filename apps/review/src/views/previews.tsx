@@ -1,4 +1,4 @@
-import { flattenFile, pairContrast, pairParts, type ReviewItem, utf8Bytes } from '@designhub/format/core';
+import { CONTRAST_MARGIN, flattenFile, pairContrast, pairParts, type ReviewItem, utf8Bytes } from '@designhub/format/core';
 import { type CSSProperties, useEffect, useState } from 'react';
 import type { Row } from '../lib/diff';
 import { type Contract, cssOf, type Design, hex, resolveCss, themeSets, type TokenSet } from '../lib/model';
@@ -209,8 +209,11 @@ export function ContrastTable({ design, path }: { design: Design; path: string }
                 if (!c) return null;
                 return (
                   <div key={theme} className="flex items-center justify-between gap-3 rounded-control border border-line px-3 py-2" style={{ background: c.bgHex, color: c.fgHex }}>
-                    <span className={size === 'large' ? 'text-title-sm' : 'text-body-sm'}>{theme} sample</span>
-                    <span className="font-mono text-code">{c.ok ? '' : '✕ '}Lc {c.lc} · {c.wcag}:1</span>
+                    <span className={`whitespace-nowrap ${size === 'large' ? 'text-title-sm' : 'text-body-sm'}`}>{theme}</span>
+                    <span className="flex shrink-0 items-center gap-2 font-mono text-code">
+                      Lc {c.lc} · {c.wcag}:1
+                      <ContrastBadge ok={c.ok} close={c.ok && c.lc - c.min.lc < CONTRAST_MARGIN} min={c.min.lc} />
+                    </span>
                   </div>
                 );
               })}
@@ -375,5 +378,15 @@ export function IconPreview({ design, svg, name }: { design: Design; svg: string
       </div>
       <div className="mt-2 text-caption text-ink-muted">{utf8Bytes(svg)} B</div>
     </div>
+  );
+}
+
+/** Pass, close to the minimum, or fail, in words and a shape, on a neutral chip so it reads on any sample surface. */
+function ContrastBadge({ ok, close, min }: { ok: boolean; close: boolean; min: number }) {
+  const label = !ok ? `Fails, needs ${min}` : close ? `Near the ${min} minimum` : 'Passes';
+  return (
+    <span title={`Needs at least Lc ${min}`} className={`inline-flex whitespace-nowrap items-center gap-1 rounded-full border bg-canvas px-2 py-px font-sans text-caption ${ok ? 'border-line text-ink' : 'border-reject text-status-deprecated'}`}>
+      <Icon name={ok ? (close ? 'more' : 'check') : 'x'} size={12} className={ok && !close ? 'text-status-approved' : ''} />{label}
+    </span>
   );
 }
