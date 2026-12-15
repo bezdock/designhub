@@ -289,6 +289,7 @@ Goal: agents design whole screens and the interactions between and within them, 
 ### 11.0 Principles
 
 1. **Quality first.** DesignHub should design like an expert UX and UI designer. Token budgets (11.7, 11.11) cover tool overhead and the build path, never design thinking: discovery, research, critique and iteration take what they need. When a cheaper path fails a quality check, the cheaper path fails.
+1a. **The tool saves tokens, the agent is never limited.** Savings come only from what DesignHub does: compact formats, slice reads, caching by rev, deterministic code generation and text-based check reports. Nothing truncates, caps or summarises away what an agent asks for: every command has a full-detail form (`--full`, `--json`, the whole file), agents can always read any file, and no hook or budget limits their reasoning or output. Budgets are measured, never enforced on a running agent.
 2. **UX leads, UI stays high.** Work goes discovery, then journeys and information architecture, then wireframe screens, then visual design. Each stage is reviewed. Visual polish is never skipped; it just comes after the structure is right.
 3. **Mobile first, responsive by default.** Every screen is designed at phone size first; larger widths are overrides. A screen without a phone layout is invalid.
 4. **Web and native.** The same format designs web apps, iOS and Android apps, following each platform's conventions.
@@ -591,7 +592,7 @@ Rules that enforce it:
 
 Designing in DesignHub and then building must cost clearly fewer tokens than an agent coding the same UI directly. If it does not, the tool has no point, so this is a release gate, not a target.
 
-The gate measures overhead and the build path only: tool I/O, file reads, edits and code generation. Discovery questions, design reasoning and critique are excluded and never capped (11.0). Quality gates run first: a path that fails a render, interaction or contrast check fails the benchmark regardless of tokens.
+The gate is a CI benchmark of the tool, never a limit on a running agent. It measures overhead and the build path only: tool I/O, file reads, edits and code generation. Discovery questions, design reasoning and critique are excluded and never capped (11.0). Quality gates run first: a path that fails a render, interaction or contrast check fails the benchmark regardless of tokens.
 
 Where the savings come from:
 
