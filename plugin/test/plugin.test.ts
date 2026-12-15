@@ -39,7 +39,7 @@ describe('plugin package', () => {
     const hooks = readFileSync(join(PLUGIN, 'hooks/hooks.json'), 'utf8');
     for (const m of hooks.matchAll(/dist\/(\w+\.mjs)/g)) expect(existsSync(join(PLUGIN, 'dist', m[1]!))).toBe(true);
     expect(JSON.parse(readFileSync(join(PLUGIN, '.mcp.json'), 'utf8')).mcpServers.designhub.args[0]).toBe('${CLAUDE_PLUGIN_ROOT}/dist/mcp.mjs');
-    for (const s of ['designhub', 'designhub-bootstrap']) {
+    for (const s of ['designhub', 'designhub-bootstrap', 'designhub-discovery', 'designhub-expert']) {
       const md = readFileSync(join(PLUGIN, `skills/${s}/SKILL.md`), 'utf8');
       expect(md).toMatch(new RegExp(`^---\\nname: ${s}\\ndescription: .+\\n---\\n`));
       expect(md.split('\n').length).toBeLessThan(150);

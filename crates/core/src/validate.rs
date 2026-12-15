@@ -35,6 +35,7 @@ pub const SLOP: &[&str] = &[
     "effortless",
     "effortlessly",
     "revolutionary",
+    "revolutionize",
     "cutting-edge",
     "game-changer",
     "game-changing",
