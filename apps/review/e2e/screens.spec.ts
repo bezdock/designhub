@@ -14,6 +14,7 @@ test('screens board renders every screen and opens a clickable prototype', async
   await expect(frame.locator('[data-dh="welcome#page/stack-2/start"]')).toBeVisible();
   await frame.locator('[data-dh="welcome#page/stack-2/start"]').click();
   await expect(frame.locator('#dh-stage [data-dh="ledgers#page"]')).toBeVisible();
+  await page.locator('summary', { hasText: 'Details' }).click();
   await expect(page.getByRole('region', { name: 'Checks' })).toBeVisible();
   expect(errors).toEqual([]);
 });
@@ -40,6 +41,7 @@ test('a reviewer comments on a screen and resolves another; both land in one com
   await page.getByRole('button', { name: /^Screens/ }).first().click();
   await page.getByRole('button', { name: 'Open screen ledger', exact: true }).click();
   const comments = page.getByRole('region', { name: 'Comments' });
+  await comments.getByText('+ Add a comment').click();
   await comments.getByLabel('On').fill('ledger#balance');
   await comments.getByLabel('Comment').fill('Name who owes you next to the figure.');
   await comments.getByRole('button', { name: 'Add comment' }).click();

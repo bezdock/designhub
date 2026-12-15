@@ -24,7 +24,7 @@ const INK = [/^color\.(text|fg|foreground)\.default$/, /^color\.(ink|text|fg)$/]
 const BRAND = [/^color\.action\.primary$/, /^color\.(primary|brand|accent|approve)$/, /^color\.action/];
 
 /** The proposed system's own page and text colors for a theme, so previews sit on real surfaces. */
-export function surfaceOf(set: TokenSet, dark: boolean): CSSProperties {
+function surfaceOf(set: TokenSet, dark: boolean): CSSProperties {
   return { background: pick(set, SURFACE) ?? 'Canvas', color: pick(set, INK) ?? 'CanvasText' };
 }
 
@@ -106,7 +106,7 @@ function MotionSample({ set, name }: { set: TokenSet; name: string }) {
 /** One token across themes, on the system's own surfaces. */
 export function TokenPreview({ design, name }: { design: Design; name: string }) {
   return (
-    <div className="dh-canvas grid grid-cols-[repeat(auto-fit,minmax(14rem,1fr))] gap-3 rounded-panel border border-line p-3">
+    <div className="grid grid-cols-[repeat(auto-fit,minmax(14rem,1fr))] gap-3">
       {themeSets(design).map(({ theme, set }) => {
         const r = resolveCss(set, name);
         return (
@@ -229,7 +229,7 @@ export function ContrastTable({ design, path }: { design: Design; path: string }
 
 export function ComponentPreview({ design, contract }: { design: Design; contract: Contract }) {
   return (
-    <div className="dh-canvas grid gap-3 rounded-panel border border-line p-3">
+    <div className="grid gap-3">
       {themeSets(design).map(({ theme, set }) => {
         const m = componentMatrix(contract, set);
         const variants = m.variants.length ? m.variants : [undefined];
@@ -260,23 +260,6 @@ export function ComponentPreview({ design, contract }: { design: Design; contrac
                 ))}
               </tbody>
             </table>
-          </div>
-        );
-      })}
-    </div>
-  );
-}
-
-/** One line per theme: every variant in its first state, on that theme's surface. Small enough for a tile. */
-export function ComponentStrip({ design, contract }: { design: Design; contract: Contract }) {
-  return (
-    <div className="grid gap-2">
-      {themeSets(design).map(({ theme, set }) => {
-        const m = componentMatrix(contract, set);
-        return (
-          <div key={theme} className="flex items-center gap-3 rounded-control border border-line px-4 py-3 shadow-sm" style={surfaceOf(set, theme === 'dark')}>
-            {(m.variants.length ? m.variants : [undefined]).map((v) => <Cell key={v ?? 'base'} design={design} cell={m.cell(v, m.states[0]!)} />)}
-            <span className="ml-auto pl-4 font-mono text-code opacity-70">{theme}</span>
           </div>
         );
       })}

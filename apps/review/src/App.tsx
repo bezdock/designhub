@@ -299,6 +299,7 @@ export function App() {
     <div className="flex min-h-dvh min-w-0 flex-col md:h-dvh">
       <header className={`sticky top-0 z-20 flex h-14 shrink-0 items-center gap-2 border-b border-line bg-canvas/80 px-4 backdrop-blur-md md:px-5 ${detailOpen ? 'max-md:hidden' : ''}`}>
         <span className="flex items-center gap-2 pr-2"><Mark /><span className="text-title-sm text-ink">DesignHub</span></span>
+        {source.mode === 'demo' && <span className="rounded-full border border-line px-2 py-px text-caption text-ink-muted" title="Sample repo. Decisions are simulated; nothing is written to GitHub.">Demo</span>}
         <nav aria-label="Views" className="ml-4 hidden gap-0.5 rounded-panel border border-line bg-sunken p-0.5 md:flex">
           {VIEWS.map((v) => (
             <button key={v.id} type="button" onClick={() => go(v.id)} aria-current={view === v.id ? 'page' : undefined} title={`${v.label} (${v.key})`}
@@ -321,12 +322,6 @@ export function App() {
           )}
         </div>
       </header>
-      {source.mode === 'demo' && (
-        <p className={`flex shrink-0 items-center gap-2 border-b border-line px-4 py-2 text-caption text-ink-muted md:px-5 ${detailOpen ? 'max-md:hidden' : ''}`}>
-          <span className="rounded-full bg-ink px-2 py-px text-caption text-canvas">Demo</span>
-          Sample repo. Decisions are simulated; nothing is written to GitHub.
-        </p>
-      )}
 
       {state === 'loading' && <LoadingInbox {...(source.mode === 'github' ? { steps } : {})} />}
       {state === 'error' && (
@@ -477,17 +472,16 @@ export function App() {
   );
 }
 
-/** The demo's first screen opens on an item with no context; this says what it is and what to do. */
+/** The demo's first screen opens on an item with no context; one line says what it is. */
 function DemoHint({ onClose }: { onClose: () => void }) {
   return (
-    <div role="note" className="flex items-start gap-3 rounded-panel border border-line bg-panel p-4 shadow-edge">
-      <span className="mt-1.5 size-2 shrink-0 rounded-full bg-accent" aria-hidden />
-      <p className="min-w-0 flex-1 text-body-sm text-ink">
-        An agent proposed this change on a pull request. Check the preview and the contrast, then approve it or reject it with a note.
-        <span className="text-ink-muted"><span className="pointer-coarse:hidden"> Keys: <Kbd>a</Kbd> approve, <Kbd>r</Kbd> reject, <Kbd>j</Kbd> next.</span><span className="pointer-fine:hidden"> Swipe the card right to approve, left to reject.</span> Decisions are queued and sent together with Submit review.</span>
-      </p>
-      <button type="button" onClick={onClose} aria-label="Hide this tip" className="inline-flex size-8 shrink-0 items-center justify-center rounded-control text-ink-muted hover:bg-sunken hover:text-ink"><Icon name="x" size={16} /></button>
-    </div>
+    <p role="note" className="flex items-start gap-2 text-body-sm text-ink-muted">
+      <span className="min-w-0 flex-1">
+        Sample data: an agent proposed this on a pull request. Approve it or reject it with a note; nothing is written to GitHub.
+        <span className="pointer-coarse:hidden"> Keys: <Kbd>a</Kbd> <Kbd>r</Kbd> <Kbd>j</Kbd>.</span>
+      </span>
+      <button type="button" onClick={onClose} aria-label="Hide this tip" className="inline-flex size-6 shrink-0 items-center justify-center rounded-control hover:bg-sunken hover:text-ink"><Icon name="x" size={14} /></button>
+    </p>
   );
 }
 

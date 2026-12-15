@@ -37,6 +37,7 @@ test('every view and item has its own address, so Back and shared links work', a
   await expect(page.getByRole('heading', { level: 2, name: 'card', exact: true })).toBeVisible();
   await page.goto('/app/screens/landing?demo');
   await expect(page.getByRole('heading', { level: 2, name: 'landing' })).toBeVisible();
+  await page.locator('summary', { hasText: 'Details' }).click();
   await expect(page.getByText('Goal: Log a shared expense in under 10 seconds.')).toBeVisible();
 });
 
@@ -144,21 +145,18 @@ test.describe('phone', () => {
 test('landing explains the product and its demos respond', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Agents design it. You approve it.');
-  // the hero opens on DesignHub with the proposal in it, not an empty inbox
-  await expect(page.getByText('color.status.overdue').first()).toBeVisible();
-  const versions = page.getByRole('list', { name: 'Versions of the landing screen' });
-  await versions.scrollIntoViewIfNeeded();
-  await expect(versions.locator('iframe')).toHaveCount(2);
-  await page.getByRole('tab', { name: 'Expo' }).click();
-  await expect(page.getByText('src/native/screens/Ledgers.tsx').first()).toBeVisible();
-  await page.getByRole('list', { name: 'Steps' }).getByRole('button').nth(3).click();
-  await expect(page.getByText('Token · new in this pull request')).toBeVisible();
+  // one button, a real app shot, three steps, install
+  await expect(page.getByRole('img', { name: /DesignHub review app/ })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 3 })).toHaveText(['Describe it', 'Keep one version', 'Get the code']);
+  await expect(page.getByText('designhub gen landing --target react')).toBeVisible();
   await page.getByRole('link', { name: 'Open the demo' }).first().click();
   await expect(page.getByRole('option', { selected: true })).toHaveCount(1);
 });
 
 test('a token change shows its blast radius', async ({ page }) => {
   await page.getByRole('option', { name: /moss\.600/ }).click();
+  // behind Details, with the diff and warnings
+  await page.locator('summary', { hasText: 'Details' }).click();
   const reach = page.getByRole('region', { name: 'Blast radius' }).or(page.locator('section', { has: page.getByRole('heading', { name: 'Blast radius' }) }));
   await expect(reach.first()).toBeVisible();
   await expect(reach.first()).toContainText('color.action.primary');

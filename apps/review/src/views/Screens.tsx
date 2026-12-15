@@ -192,7 +192,6 @@ function ScreenDetail({ l, files, css, s, options, checks, notes, onBack, onOpen
         <header className="grid gap-1">
           <div className="flex items-center gap-3"><h2 className="text-title text-ink">{s.id}</h2><StatusChip status={s.status as never} /></div>
           {s.title && <p className="text-body text-ink-muted">{s.title}</p>}
-          {goal && <p className="text-body-sm text-ink-muted">Goal: {goal}</p>}
         </header>
         {options.length > 0 && (
           <section aria-label="Variants" className="grid gap-3">
@@ -204,8 +203,8 @@ function ScreenDetail({ l, files, css, s, options, checks, notes, onBack, onOpen
               {options.map((v) => {
                 const kept = picked.includes(v.id);
                 return (
-                  <li key={v.id} className={`grid shrink-0 gap-2 rounded-panel border p-2 ${kept ? 'border-ink' : v.id === s.id ? 'border-line-strong' : 'border-line'}`}>
-                    <button type="button" onClick={() => onOpen(v.id)} aria-label={`Show ${v.id}`} aria-current={v.id === s.id ? 'true' : undefined}><Thumb files={files} css={css} id={v.id} platform={platform} scale={0.32} /></button>
+                  <li key={v.id} className="grid shrink-0 gap-2">
+                    <button type="button" onClick={() => onOpen(v.id)} aria-label={`Show ${v.id}`} aria-current={v.id === s.id ? 'true' : undefined} className={`rounded-panel ring-offset-2 ring-offset-canvas ${kept ? 'ring-2 ring-ink' : v.id === s.id ? 'ring-1 ring-line-strong' : ''}`}><Thumb files={files} css={css} id={v.id} platform={platform} scale={0.32} /></button>
                     <span className="truncate font-mono text-code text-ink-muted">{v.id}</span>
                     {l.target.writable && v.status === 'in_review' && (
                       <Button variant={kept ? 'approve' : 'quiet'} onClick={() => onPick(v.id)} aria-pressed={kept}>{kept ? <><Icon name="check" size={16} />Keeping</> : 'Use this one'}</Button>
@@ -216,16 +215,25 @@ function ScreenDetail({ l, files, css, s, options, checks, notes, onBack, onOpen
             </ul>
           </section>
         )}
-        <Checks checks={checks} />
-        <Changes {...(diff ? { lines: diff } : {})} />
         <CommentsSection screen={s.id} notes={notes} team={team} writable={l.target.writable} />
+        <details className="group border-t border-line pt-4">
+          <summary className="flex cursor-pointer list-none items-center gap-2 text-body-sm text-ink-muted hover:text-ink [&::-webkit-details-marker]:hidden">
+            <Icon name="down" size={16} className="transition-transform duration-(--motion-duration-fast) group-open:rotate-180" />
+            Details{checks.length > 0 && <span className="text-ink-faint">· {checks.length} {checks.length === 1 ? 'finding' : 'findings'}</span>}
+          </summary>
+          <div className="mt-6 grid gap-6">
+            {goal && <p className="text-body-sm text-ink-muted">Goal: {goal}</p>}
+            <Checks checks={checks} />
+            <Changes {...(diff ? { lines: diff } : {})} />
+          </div>
+        </details>
       </div>
     </div>
   );
 }
 
 /** A screen in the review queue: its render, its checks and diff, and for a variant what approving it does. */
-export function ScreenReview({ loaded: l, item }: { loaded: Loaded; item: ReviewItem }) {
+export function ScreenReview({ loaded: l, item, part }: { loaded: Loaded; item: ReviewItem; part: 'main' | 'more' }) {
   const files = useMemo(() => designFiles(l.head.files), [l.head.files]);
   const css = useMemo(() => { try { return tokensCss(l.design); } catch { return ''; } }, [l.design]);
   const [checks, setChecks] = useState<CheckLine[]>([]);
@@ -235,8 +243,17 @@ export function ScreenReview({ loaded: l, item }: { loaded: Loaded; item: Review
     core<CheckLine[]>({ cmd: 'check', files }).then((c) => setChecks(c.filter((x) => x.file === item.path)), () => setChecks([]));
     if (l.base && !pattern) core<{ lines: string[] }>({ cmd: 'diff', id: item.name, files, base: designFiles(l.base.files) }).then((r) => setDiff(r.lines), () => setDiff(undefined));
   }, [files, item.path, item.name, l.base, pattern]);
-  const { html, err } = useRender(pattern ? undefined : { cmd: 'prototype', files, id: item.name, theme: 'dark', tokens_css: css, frame: true, player: '/proto-player.js' });
+  const { html, err } = useRender(pattern || part === 'more' ? undefined : { cmd: 'prototype', files, id: item.name, theme: 'dark', tokens_css: css, frame: true, player: '/proto-player.js' });
   const siblings = item.variantOf ? Object.keys(files).filter((p) => p.startsWith(`design/screens/${item.variantOf}.`) && p !== item.path) : [];
+  if (part === 'more') {
+    return (
+      <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-6">
+        <Checks checks={checks} />
+        <Changes {...(diff ? { lines: diff } : {})} />
+        <pre className="overflow-x-auto rounded-panel bg-sunken p-3 font-mono text-code text-ink">{files[item.path]}</pre>
+      </div>
+    );
+  }
   return (
     <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-6">
       {item.variantOf && (
@@ -245,9 +262,7 @@ export function ScreenReview({ loaded: l, item }: { loaded: Loaded; item: Review
         </p>
       )}
       {!pattern && (err ? <p className="text-body-sm text-reject">{err}</p> : <Frame html={html} title={`${item.name} prototype`} scale={0.7} />)}
-      <Checks checks={checks} />
-      <Changes {...(diff ? { lines: diff } : {})} />
-      <pre className="overflow-x-auto rounded-panel border border-line bg-sunken p-3 font-mono text-code text-ink">{files[item.path]}</pre>
+      {pattern && <pre className="overflow-x-auto rounded-panel bg-sunken p-3 font-mono text-code text-ink">{files[item.path]}</pre>}
     </div>
   );
 }
@@ -292,6 +307,8 @@ function CommentsSection({ screen, notes, team, writable }: { screen: string; no
         </ul>
       ) : <p className="text-body-sm text-ink-muted">No comments on this screen.</p>}
       {writable && (
+        <details className="group">
+        <summary className="inline-flex h-8 cursor-pointer list-none items-center gap-1 text-body-sm text-ink-muted hover:text-ink group-open:hidden [&::-webkit-details-marker]:hidden">+ Add a comment</summary>
         <div className="grid gap-2">
           <label className="grid gap-1 text-caption text-ink-muted">On
             <input value={on} onChange={(e) => setOn(e.target.value)} className="h-8 rounded-control border border-line bg-panel px-2 font-mono text-code text-ink" placeholder={`${screen}#node`} />
@@ -302,6 +319,7 @@ function CommentsSection({ screen, notes, team, writable }: { screen: string; no
           <p className="text-caption text-ink-faint">Sent with your review as a file in design/comments/. Agents read open comments and reply with a fix.</p>
           <button type="button" onClick={add} disabled={!text.trim()} className="h-8 justify-self-start rounded-control border border-line px-3 text-body-sm text-ink hover:border-accent disabled:opacity-50">Add comment</button>
         </div>
+        </details>
       )}
     </section>
   );
