@@ -1,0 +1,7 @@
+{
+  "items": [
+    { "id": "badge", "kind": "Component", "name": "badge" },
+    { "id": "minus", "kind": "Icon", "name": "minus" },
+    { "id": "clay", "kind": "Token", "name": "color.clay.600" }
+  ]
+}

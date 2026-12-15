@@ -1,0 +1,330 @@
+{
+  "$extensions": {
+    "designhub": {
+      "status": "in_review",
+      "by": "agent",
+      "note": "reviews/2026-12-15-landing.md"
+    }
+  },
+  "color": {
+    "$type": "color",
+    "glass": {
+      "fill": {
+        "$value": "{color.veil.light}"
+      },
+      "line": {
+        "$value": "{color.veil.edge}"
+      },
+      "ink": {
+        "$value": "{color.veil.dark}"
+      }
+    },
+    "hero": {
+      "text": {
+        "$value": "{color.ink.50}"
+      },
+      "muted": {
+        "$value": "{color.ink.100}"
+      }
+    },
+    "live": {
+      "$value": "{color.moss.300}",
+      "$description": "Presence and live updates in product shots"
+    },
+    "veil": {
+      "light": {
+        "$value": {
+          "colorSpace": "oklch",
+          "components": [
+            0.985,
+            0.003,
+            90
+          ],
+          "alpha": 0.16
+        }
+      },
+      "edge": {
+        "$value": {
+          "colorSpace": "oklch",
+          "components": [
+            0.985,
+            0.003,
+            90
+          ],
+          "alpha": 0.3
+        }
+      },
+      "dark": {
+        "$value": {
+          "colorSpace": "oklch",
+          "components": [
+            0.18,
+            0.02,
+            250
+          ],
+          "alpha": 0.62
+        }
+      }
+    }
+  },
+  "gradient": {
+    "$type": "gradient",
+    "dusk": {
+      "$value": [
+        {
+          "color": {
+            "colorSpace": "oklch",
+            "components": [
+              0.24,
+              0.05,
+              265
+            ]
+          },
+          "position": 0
+        },
+        {
+          "color": {
+            "colorSpace": "oklch",
+            "components": [
+              0.42,
+              0.09,
+              330
+            ]
+          },
+          "position": 0.55
+        },
+        {
+          "color": {
+            "colorSpace": "oklch",
+            "components": [
+              0.7,
+              0.13,
+              55
+            ]
+          },
+          "position": 1
+        }
+      ],
+      "$description": "Fallback behind hero imagery while it loads",
+      "$extensions": {
+        "designhub": {
+          "angle": 180
+        }
+      }
+    }
+  },
+  "blur": {
+    "$type": "dimension",
+    "glass": {
+      "$value": {
+        "value": 18,
+        "unit": "px"
+      }
+    }
+  },
+  "radius": {
+    "$type": "dimension",
+    "lg": {
+      "$value": {
+        "value": 16,
+        "unit": "px"
+      }
+    },
+    "xl": {
+      "$value": {
+        "value": 28,
+        "unit": "px"
+      }
+    },
+    "full": {
+      "$value": {
+        "value": 999,
+        "unit": "px"
+      }
+    },
+    "pill": {
+      "$value": "{radius.full}",
+      "$description": "Marketing calls to action"
+    }
+  },
+  "size": {
+    "$type": "dimension",
+    "hero": {
+      "$value": {
+        "value": 560,
+        "unit": "px"
+      }
+    },
+    "content": {
+      "wide": {
+        "$value": {
+          "value": 1120,
+          "unit": "px"
+        }
+      }
+    },
+    "avatar": {
+      "$value": {
+        "value": 28,
+        "unit": "px"
+      }
+    },
+    "cta": {
+      "$value": "{size.touch}"
+    }
+  },
+  "shadow": {
+    "$type": "shadow",
+    "float": {
+      "$value": [
+        {
+          "color": {
+            "colorSpace": "oklch",
+            "components": [
+              0.18,
+              0.02,
+              250
+            ],
+            "alpha": 0.28
+          },
+          "offsetX": {
+            "value": 0,
+            "unit": "px"
+          },
+          "offsetY": {
+            "value": 18,
+            "unit": "px"
+          },
+          "blur": {
+            "value": 40,
+            "unit": "px"
+          },
+          "spread": {
+            "value": -12,
+            "unit": "px"
+          }
+        }
+      ]
+    }
+  },
+  "type": {
+    "$type": "typography",
+    "display": {
+      "xl": {
+        "$value": {
+          "fontFamily": "{type.family.sans}",
+          "fontSize": {
+            "value": 49,
+            "unit": "px"
+          },
+          "fontWeight": 600,
+          "lineHeight": 1.0,
+          "letterSpacing": {
+            "value": -2.1,
+            "unit": "px"
+          }
+        }
+      },
+      "2xl": {
+        "$value": {
+          "fontFamily": "{type.family.sans}",
+          "fontSize": {
+            "value": 76,
+            "unit": "px"
+          },
+          "fontWeight": 600,
+          "lineHeight": 0.96,
+          "letterSpacing": {
+            "value": -3.6,
+            "unit": "px"
+          }
+        }
+      },
+      "md": {
+        "$value": {
+          "fontFamily": "{type.family.sans}",
+          "fontSize": {
+            "value": 31,
+            "unit": "px"
+          },
+          "fontWeight": 600,
+          "lineHeight": 1.08,
+          "letterSpacing": {
+            "value": -1.1,
+            "unit": "px"
+          }
+        }
+      }
+    },
+    "label": {
+      "sm": {
+        "$value": {
+          "fontFamily": "{type.family.sans}",
+          "fontSize": {
+            "value": 13,
+            "unit": "px"
+          },
+          "fontWeight": 500,
+          "lineHeight": 1.3
+        }
+      }
+    },
+    "lead": {
+      "$value": {
+        "fontFamily": "{type.family.sans}",
+        "fontSize": {
+          "value": 20,
+          "unit": "px"
+        },
+        "fontWeight": 400,
+        "lineHeight": 1.5
+      }
+    }
+  },
+  "motion": {
+    "duration": {
+      "$type": "duration",
+      "slow": {
+        "$value": {
+          "value": 560,
+          "unit": "ms"
+        }
+      }
+    },
+    "ease": {
+      "$type": "cubicBezier",
+      "emphasized": {
+        "$value": [
+          0.16,
+          1,
+          0.3,
+          1
+        ]
+      }
+    },
+    "transition": {
+      "$type": "transition",
+      "enter": {
+        "$value": {
+          "duration": "{motion.duration.slow}",
+          "timingFunction": "{motion.ease.emphasized}"
+        },
+        "$description": "Content rising into place on first view",
+        "$extensions": {
+          "designhub": {
+            "preset": "rise",
+            "reduced": "fade"
+          }
+        }
+      }
+    }
+  },
+  "space": {
+    "$type": "dimension",
+    "inset": {
+      "cta": {
+        "$value": "{space.6}"
+      }
+    }
+  }
+}

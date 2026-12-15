@@ -1,0 +1,12 @@
+{
+  "default": {
+    "name": "Flat 4B",
+    "balance": "€42.50",
+    "entries": [
+      { "id": "e1", "what": "Groceries", "who": "Ana paid, split 3 ways", "amount": "€36.20" },
+      { "id": "e2", "what": "Internet, December", "who": "Ben paid, split 3 ways", "amount": "€45.00" },
+      { "id": "e3", "what": "Cleaning supplies", "who": "Chloe paid, split 3 ways", "amount": "€12.90" }
+    ]
+  },
+  "empty": { "name": "Flat 4B", "balance": "€0.00", "entries": [] }
+}

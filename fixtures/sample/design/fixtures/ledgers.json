@@ -1,0 +1,11 @@
+{
+  "default": {
+    "ledgers": [
+      { "id": "flat-4b", "name": "Flat 4B", "members": "Ana, Ben, Chloe", "balance": "+€42.50" },
+      { "id": "lisbon", "name": "Lisbon trip", "members": "Ana, Dev", "balance": "−€18.00" },
+      { "id": "car", "name": "Shared car", "members": "Ana, Ben", "balance": "Settled" }
+    ]
+  },
+  "empty": { "ledgers": [] },
+  "loading": { "ledgers": [] }
+}

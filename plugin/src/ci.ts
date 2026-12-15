@@ -1,9 +1,10 @@
 // CI gate for a repo's design/ folder and the UI code a PR changes (spec 6.4).
 // Usage: node ci.mjs [--base <git ref>] [--root <dir>] [--comment]
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { blastRadius, checkPaths, contrastMargins, listUiFiles, loadWorkspace, usesRef, findIgnores, generatedDrift, itemContent, loadDesign, parseDesign, readDesignFiles, type ReviewItem, reviewItems, UI_FILE_RE, type Violation } from '@designhub/format';
+import { screenViolations } from './screens.js';
+import { blastRadius, checkPaths, contrastMargins, listUiFiles, loadWorkspace, usesRef, findIgnores, flattenFile, generatedDrift, itemContent, loadDesign, parseDesign, readDesignFiles, type ReviewItem, reviewItems, UI_FILE_RE, type Violation } from '@designhub/format';
 
 export const APPROVAL_TRAILER = (login: string) => `Reviewed in DesignHub by @${login}`;
 
@@ -48,10 +49,17 @@ export function statusGuard(base: Record<string, string>, head: Record<string, s
   return out;
 }
 
+/** A file under a folder with its own design/ belongs to that system, which is checked on its own. */
+function inNestedSystem(root: string, path: string): boolean {
+  const parts = path.split('/');
+  for (let i = 1; i < parts.length; i++) if (existsSync(join(root, ...parts.slice(0, i), 'design', 'manifest.json'))) return true;
+  return false;
+}
+
 /** UI files a PR adds or changes, relative to root. */
 export function changedUiFiles(root: string, base: string): string[] {
   try {
-    return git(root, 'diff', '--name-only', '--diff-filter=AMR', '--relative', `${base}...HEAD`).split('\n').filter((p) => p && !p.startsWith('design/') && UI_FILE_RE.test(p));
+    return git(root, 'diff', '--name-only', '--diff-filter=AMR', '--relative', `${base}...HEAD`).split('\n').filter((p) => p && !p.startsWith('design/') && UI_FILE_RE.test(p) && !inNestedSystem(root, p));
   } catch {
     return [];
   }
@@ -81,7 +89,7 @@ export function addedIgnores(root: string, base: string): AddedIgnore[] {
 
 export function runCi(root: string, base?: string): Violation[] {
   const design = loadDesign(root);
-  const vs = [...checkPaths(root, undefined, { drift: true })];
+  const vs = [...checkPaths(root, undefined, { drift: true }), ...screenViolations(root)];
   if (!vs.some((v) => v.rule.endsWith('drift'))) vs.push(...generatedDrift(design).filter((v) => !vs.some((x) => x.path === v.path)));
   if (base) {
     const head = readDesignFiles(root);
@@ -106,6 +114,21 @@ export function pendingChanges(base: Record<string, string>, head: Record<string
   });
 }
 
+/** What a PR changed in the inherited brand, for the PR comment: one line, or undefined. */
+export function brandChange(base: Record<string, string>, head: Record<string, string>): string | undefined {
+  const a = parseDesign(base, { exists: () => true }).brandLock;
+  const b = parseDesign(head, { exists: () => true }).brandLock;
+  if (!a && !b) return undefined;
+  if (!b) return `Stops inheriting the brand ${a!.repo}.`;
+  const tokens = (f: Record<string, string>) => new Map(parseDesign(f, { exists: () => true }).tokenFiles.filter((x) => x.inherited).flatMap((x) => flattenFile(x).map((t) => [`${t.name}${t.theme ? `@${t.theme}` : ''}`, JSON.stringify(t.value)] as const)));
+  const ta = tokens(base);
+  const tb = tokens(head);
+  const changed = [...tb].filter(([k, v]) => ta.get(k) !== v).length + [...ta.keys()].filter((k) => !tb.has(k)).length;
+  if (!a) return `Inherits the brand ${b.repo}@${b.sha.slice(0, 7)} (${tb.size} tokens).`;
+  if (a.sha === b.sha && a.repo === b.repo) return undefined;
+  return `Brand ${b.repo} updated ${a.sha.slice(0, 7)} to ${b.sha.slice(0, 7)}: ${changed} token${changed === 1 ? '' : 's'} changed.`;
+}
+
 export type PendingItem = ReviewItem & { usedIn?: number; reaches?: number };
 
 /** Blast radius per pending item: UI files that use it (directly or through aliases) and tokens/components it reaches. */
@@ -122,7 +145,7 @@ export function withUsage(root: string, items: ReviewItem[]): PendingItem[] {
 
 export const COMMENT_MARK = '<!-- designhub-pr-comment -->';
 
-export function commentBody(o: { repo: string; pr: number; reviewUrl: string; pending: PendingItem[]; vs: Violation[]; ignores: AddedIgnore[] }): string {
+export function commentBody(o: { repo: string; pr: number; reviewUrl: string; pending: PendingItem[]; vs: Violation[]; ignores: AddedIgnore[]; brand?: string[] }): string {
   const link = `${o.reviewUrl.replace(/\/$/, '')}/app?repo=${encodeURIComponent(o.repo)}&pr=${o.pr}`;
   const errors = o.vs.filter((v) => v.severity === 'error');
   const margins = o.vs.filter((v) => v.rule === 'contrast-margin');
@@ -134,6 +157,7 @@ export function commentBody(o: { repo: string; pr: number; reviewUrl: string; pe
     o.pending.length ? `**${o.pending.length} design change${o.pending.length === 1 ? '' : 's'} waiting for review.** [Review in DesignHub](${link})` : `Nothing waiting for review. [Open in DesignHub](${link})`,
     '',
   ];
+  for (const b of o.brand ?? []) lines.push(`**${b}**`, '');
   if (o.pending.length) lines.push('| Kind | Item | State | Used in |', '| --- | --- | --- | --- |', ...o.pending.slice(0, 30).map(row), ...(o.pending.length > 30 ? [`| | and ${o.pending.length - 30} more | | |`] : []), '');
   if (errors.length) lines.push(`**${errors.length} blocking problem${errors.length === 1 ? '' : 's'}** (see the check's annotations).`, '');
   if (o.ignores.length) lines.push(`**Raw-value overrides added (${o.ignores.length})**`, ...o.ignores.slice(0, 20).map((i) => `- \`${i.path}:${i.line}\` ${i.reason ?? '(no reason)'}`), '');
@@ -182,14 +206,17 @@ if (process.argv[1] && /ci\.(mjs|ts|js)$/.test(process.argv[1])) {
   if (argv.includes('--comment') && base && pr && repo && process.env.GITHUB_TOKEN) {
     const pending: PendingItem[] = [];
     const extra: Violation[] = [];
+    const brand: string[] = [];
     for (const d of dirs) {
       const root = join(project, d);
+      const b = brandChange(filesAt(root, base), readDesignFiles(root));
+      if (b) brand.push(d ? `${d}: ${b}` : b);
       const items = withUsage(root, pendingChanges(filesAt(root, base), readDesignFiles(root)));
       pending.push(...items.map((it) => (d ? { ...it, name: `${d}: ${it.name}`, ...(it.token ? { token: `${d}: ${it.token}` } : {}) } : it)));
       try { extra.push(...contrastMargins(loadDesign(root))); } catch { /* reported above */ }
     }
     const ignores = dirs.flatMap((d) => addedIgnores(join(project, d), base).map((ig) => ({ ...ig, path: at(d, ig.path) })));
-    const body = commentBody({ repo, pr, reviewUrl: process.env.DESIGNHUB_REVIEW_URL || 'https://designhub.bezdock.com', pending, vs: [...vs, ...extra], ignores });
+    const body = commentBody({ repo, pr, reviewUrl: process.env.DESIGNHUB_REVIEW_URL || 'https://designhub.bezdock.com', pending, vs: [...vs, ...extra], ignores, brand });
     try { console.log(`designhub: PR comment ${await upsertComment(repo, pr, body, process.env.GITHUB_TOKEN)}`); } catch (e) { console.log(`designhub: PR comment skipped (${(e as Error).message})`); }
   }
 }

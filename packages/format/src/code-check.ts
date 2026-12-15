@@ -7,8 +7,8 @@ import type { Violation } from './violation.js';
 
 export const UI_FILE_RE = /\.(css|scss|sass|less|tsx|jsx|vue|svelte|astro|html)$/;
 const IGNORE = 'designhub-ignore';
-/** `designhub-ignore[rule,rule]: reason` or `designhub-ignore-next-line: reason`. A reason is required. */
-const IGNORE_RE = /designhub-ignore(-next-line)?(?:\[([\w,-]+)\])?(?::\s*(\S[^*]*?))?\s*(?:\*\/\s*\}?|-->)?\s*$/;
+/** `designhub-ignore[rule,rule]: reason`, `designhub-ignore-next-line: reason` or `designhub-ignore-file: reason`. A reason is required. */
+const IGNORE_RE = /designhub-ignore(-next-line|-file)?(?:\[([\w,-]+)\])?(?::\s*(\S[^*]*?))?\s*(?:\*\/\s*\}?|-->)?\s*$/;
 
 export interface Ignore { line: number; nextLine: boolean; rules?: string[]; reason?: string; text: string }
 
@@ -19,19 +19,19 @@ export function findIgnores(text: string): Ignore[] {
     if (!l.includes(IGNORE)) return;
     const m = IGNORE_RE.exec(l.slice(l.indexOf(IGNORE)));
     const reason = m?.[3]?.trim();
-    out.push({ line: i + 1, nextLine: !!m?.[1], ...(m?.[2] ? { rules: m[2].split(',') } : {}), ...(reason && reason.length >= 3 ? { reason } : {}), text: l.trim() });
+    out.push({ line: i + 1, nextLine: m?.[1] === '-next-line', ...(m?.[2] ? { rules: m[2].split(',') } : {}), ...(reason && reason.length >= 3 ? { reason } : {}), text: l.trim() });
   });
   return out;
 }
 
-interface Scale { name: string; px: number }
+interface Scale { name: string; px: number; ok?: boolean }
 export interface CodeContext {
   byVar: Map<string, Token>;
-  colors: { name: string; css: string; semantic: boolean }[];
+  colors: { name: string; css: string; semantic: boolean; ok?: boolean }[];
   space: Scale[];
   radius: Scale[];
   fontSize: Scale[];
-  durations: { name: string; ms: number }[];
+  durations: { name: string; ms: number; ok?: boolean }[];
 }
 
 const toPx = (d: DimensionValue) => (d.unit === 'rem' ? d.value * 16 : d.value);
@@ -45,23 +45,25 @@ export function codeContext(design: Design): CodeContext {
     try { r = resolveToken(set, t.name); } catch { continue; }
     const ns = t.name.split('.')[0];
     if (t.status === 'deprecated') continue;
-    if (r.type === 'color') ctx.colors.push({ name: t.name, css: hexOf(r.value as ColorValue), semantic: t.tier === 'semantic' });
-    else if (r.type === 'dimension' && ns === 'space') ctx.space.push({ name: t.name, px: toPx(r.value as DimensionValue) });
-    else if (r.type === 'dimension' && ns === 'radius') ctx.radius.push({ name: t.name, px: toPx(r.value as DimensionValue) });
-    else if (r.type === 'typography') ctx.fontSize.push({ name: t.name, px: toPx((r.value as { fontSize: DimensionValue }).fontSize) });
+    const ok = t.status === 'approved';
+    if (r.type === 'color') ctx.colors.push({ name: t.name, css: hexOf(r.value as ColorValue), semantic: t.tier === 'semantic', ok });
+    else if (r.type === 'dimension' && ns === 'space') ctx.space.push({ name: t.name, px: toPx(r.value as DimensionValue), ok });
+    else if (r.type === 'dimension' && ns === 'radius') ctx.radius.push({ name: t.name, px: toPx(r.value as DimensionValue), ok });
+    else if (r.type === 'typography') ctx.fontSize.push({ name: t.name, px: toPx((r.value as { fontSize: DimensionValue }).fontSize), ok });
     else if (r.type === 'duration') {
       const d = r.value as DurationValue;
-      ctx.durations.push({ name: t.name, ms: d.unit === 's' ? d.value * 1000 : d.value });
+      ctx.durations.push({ name: t.name, ms: d.unit === 's' ? d.value * 1000 : d.value, ok });
     }
   }
   return ctx;
 }
 
-function nearest<T extends { name: string }>(list: T[], score: (x: T) => number): T | undefined {
+/** Closest token; approved tokens win over closer ones still in review, since code must ship on approved tokens. */
+function nearest<T extends { name: string; ok?: boolean }>(list: T[], score: (x: T) => number): T | undefined {
   let best: T | undefined;
   let bs = Infinity;
   for (const x of list) {
-    const s = score(x);
+    const s = score(x) + (x.ok === false ? 1e6 : 0);
     if (s < bs) { bs = s; best = x; }
   }
   return best;
@@ -86,6 +88,9 @@ const VAR_RE = /var\(\s*(--[a-z0-9-]+)/g;
 
 /** Hardcoded values and unapproved token usage in a UI source file. */
 export function checkCode(path: string, text: string, ctx: CodeContext): Violation[] {
+  // `designhub-ignore-file: reason` in the first lines skips a file that styles something other than this product
+  const head = /designhub-ignore-file(?::\s*(\S[^*]*?))?\s*(?:\*\/|-->)?\s*$/m.exec(text.split('\n').slice(0, 3).join('\n'));
+  if (head) return head[1] ? [] : [{ path, line: 1, rule: 'ignore-reason', severity: 'error', msg: 'designhub-ignore-file needs a reason', fix: 'designhub-ignore-file: why this file is not product UI' }];
   const out: Violation[] = [];
   const knownPrefixes = new Set([...ctx.byVar.keys()].map((v) => v.split('-').slice(0, 3).join('-')));
   const lines = text.split('\n');

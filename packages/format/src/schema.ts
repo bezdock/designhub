@@ -87,6 +87,17 @@ const ShadowLayer = z
   })
   .strict();
 export const ShadowValue = z.union([ShadowLayer, z.array(ShadowLayer).min(1)]);
+/** DTCG transition: how screens and overlays move. Presets and the reduced-motion fallback live in $extensions.designhub. */
+export const TransitionValue = z
+  .object({
+    duration: orAlias(DurationValue),
+    delay: orAlias(DurationValue).optional(),
+    timingFunction: orAlias(CubicBezierValue),
+  })
+  .strict();
+export const MOTION_PRESETS = ['fade', 'push', 'pop', 'slide-up', 'scale', 'shared', 'rise', 'none'] as const;
+/** DTCG gradient: color stops. The angle (linear) or shape (radial) lives in $extensions.designhub. */
+export const GradientValue = z.array(z.object({ color: orAlias(ColorValue), position: orAlias(z.number().min(0).max(1)) }).strict()).min(2);
 
 export const TOKEN_TYPES = {
   color: ColorValue,
@@ -98,6 +109,8 @@ export const TOKEN_TYPES = {
   number: z.number(),
   typography: TypographyValue,
   shadow: ShadowValue,
+  transition: TransitionValue,
+  gradient: GradientValue,
 } as const;
 export type TokenType = keyof typeof TOKEN_TYPES;
 export const TokenTypeEnum = z.enum(Object.keys(TOKEN_TYPES) as [TokenType, ...TokenType[]]);
@@ -109,7 +122,11 @@ export const TokenNode = z
     $type: TokenTypeEnum.optional(),
     $description: z.string().optional(),
     $deprecated: z.union([z.boolean(), z.string()]).optional(),
-    $extensions: Ext(Meta.partial().extend({ status: z.enum(STATUSES) }).strict()).optional(),
+    $extensions: Ext(
+      Meta.partial()
+        .extend({ preset: z.enum(MOTION_PRESETS).optional(), reduced: z.enum(MOTION_PRESETS).optional(), angle: z.number().min(0).max(360).optional(), shape: z.enum(['linear', 'radial']).optional() })
+        .strict(),
+    ).optional(),
   })
   .strict();
 
@@ -187,6 +204,8 @@ export const Manifest = z
     gen: z.number().int().optional(),
     name: z.string(),
     stack: z.string(),
+    /** the brand repo this system inherits from: owner/repo@sha7 (design/brand.lock.json) */
+    brand: z.string().optional(),
     /** preview deployment URL template; placeholders {pr} {branch} {sha} {path} */
     preview: z.string().optional(),
     themes: z.array(z.string()),
@@ -196,6 +215,12 @@ export const Manifest = z
     flows: z.array(z.string()),
     pending: z.number(),
     rejected: z.number().optional(),
+    /** screens and patterns by status (design/screens, design/patterns) */
+    screens: z.partialRecord(z.enum(STATUSES), z.number()).optional(),
+    /** open review comments (design/comments) */
+    comments: z.number().optional(),
+    /** open discovery questions (design/questions) */
+    questions: z.number().optional(),
     rev: z.string(),
   })
   .strict();

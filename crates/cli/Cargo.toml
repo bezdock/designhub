@@ -1,0 +1,15 @@
+[package]
+name = "designhub-cli"
+description = "DesignHub native CLI"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "designhub-native"
+path = "src/main.rs"
+
+[dependencies]
+designhub-core = { path = "../core" }
+serde_json.workspace = true

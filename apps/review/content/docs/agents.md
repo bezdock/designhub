@@ -49,6 +49,12 @@ or on the line above, with `-next-line`:
 color: #e4002b;
 ```
 
+A file that styles something other than your product, such as a third-party widget theme, can opt out whole with a comment in its first three lines:
+
+```css
+/* designhub-ignore-file: theme for the embedded map widget */
+```
+
 A bare `designhub-ignore` without a rule and a reason is an error. CI lists every ignore a PR adds, so they get reviewed too.
 
 ## Version mismatches

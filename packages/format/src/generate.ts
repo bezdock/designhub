@@ -14,7 +14,7 @@ const sub = (v: unknown, f: (x: unknown) => string) => (isAlias(v) ? `var(${cssV
 const dim = (v: unknown) => sub(v, (x) => formatValue('dimension', x));
 
 /** CSS value for a token; aliases become var() references so themes cascade. */
-export function cssValue(t: Pick<Token, 'type' | 'value'>): string {
+export function cssValue(t: Pick<Token, 'type' | 'value'> & { override?: Token['override'] }): string {
   const v = t.value;
   if (isAlias(v)) return `var(${cssVar(aliasTarget(v))})`;
   switch (t.type) {
@@ -28,6 +28,17 @@ export function cssValue(t: Pick<Token, 'type' | 'value'>): string {
       return layers
         .map((l) => `${l.inset ? 'inset ' : ''}${dim(l.offsetX)} ${dim(l.offsetY)} ${dim(l.blur)} ${dim(l.spread)} ${sub(l.color, (x) => cssColor(x as ColorValue))}`)
         .join(', ');
+    }
+    case 'transition': {
+      const o = v as Record<string, unknown>;
+      const ease = (x: unknown) => sub(x, (y) => formatValue('cubicBezier', y));
+      const dur = (x: unknown) => sub(x, (y) => formatValue('duration', y));
+      return `${dur(o.duration)} ${ease(o.timingFunction)}${o.delay !== undefined ? ` ${dur(o.delay)}` : ''}`;
+    }
+    case 'gradient': {
+      const stops = (v as Record<string, unknown>[]).map((s) => `${sub(s.color, (x) => cssColor(x as ColorValue))} ${sub(s.position, (p) => `${Math.round(Number(p) * 1000) / 10}%`)}`).join(', ');
+      const o = (t.override ?? {}) as { angle?: number; shape?: string };
+      return o.shape === 'radial' ? `radial-gradient(${stops})` : `linear-gradient(${o.angle ?? 180}deg, ${stops})`;
     }
     default: return formatValue(t.type, v);
   }

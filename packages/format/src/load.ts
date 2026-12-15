@@ -9,10 +9,17 @@ export interface TokenFileEntry {
   theme?: string;
   json: Record<string, unknown>;
   meta?: FileMeta;
+  /** vendored from the brand repo under design/brand/; reviewed there, read-only here */
+  inherited?: boolean;
 }
-export interface ContractEntry { path: string; name: string; json: unknown; data?: Contract }
+export interface ContractEntry { path: string; name: string; json: unknown; data?: Contract; inherited?: boolean }
 export interface FlowEntry { path: string; name: string; json: unknown; data?: Flow }
-export interface IconEntry { path: string; name: string; svg: string; meta?: IconMeta }
+export interface IconEntry { path: string; name: string; svg: string; meta?: IconMeta; inherited?: boolean }
+
+/** design/brand.lock.json: which brand repo commit design/brand/ was copied from. */
+export interface BrandLock { repo: string; ref: string; sha: string; path: string; hash: string }
+export const BRAND_DIR = 'design/brand/';
+export const BRAND_LOCK = 'design/brand.lock.json';
 
 export interface Design {
   /** repo root (parent of design/); absolute on disk, '' in the browser */
@@ -23,6 +30,8 @@ export interface Design {
   exists: (path: string) => boolean;
   manifestRaw?: Record<string, unknown>;
   brand?: string;
+  /** the brand repo this project inherits from, when design/brand.lock.json exists */
+  brandLock?: BrandLock;
   tokenFiles: TokenFileEntry[];
   themes: string[];
   contracts: ContractEntry[];
@@ -100,30 +109,46 @@ export function parseDesign(files: Record<string, string>, opts: ParseOptions = 
     const j = readJson(files[mf], mf, problems);
     if (j && typeof j === 'object') design.manifestRaw = j as Record<string, unknown>;
   }
-  if (files[`${D}brand.md`] !== undefined) design.brand = files[`${D}brand.md`];
+  design.brand = files[`${D}brand.md`] ?? files[`${BRAND_DIR}brand.md`];
+  if (files[BRAND_LOCK] !== undefined) {
+    const j = readJson(files[BRAND_LOCK], BRAND_LOCK, problems) as Partial<BrandLock> | undefined;
+    if (j && typeof j.repo === 'string' && typeof j.sha === 'string' && typeof j.hash === 'string') {
+      design.brandLock = { repo: j.repo, ref: String(j.ref ?? 'main'), sha: j.sha, path: String(j.path ?? 'design'), hash: j.hash };
+    } else if (j) problems.push({ path: BRAND_LOCK, rule: 'schema', severity: 'error', msg: 'needs repo, ref, sha, path and hash', fix: 'designhub brand pull' });
+  }
 
-  const addTokenFile = (path: string, group: string, theme?: string) => {
+  const addTokenFile = (path: string, group: string, theme?: string, inherited = false) => {
     const json = readJson(files[path]!, path, problems);
     if (!json || typeof json !== 'object' || Array.isArray(json)) return;
     const entry: TokenFileEntry = { path, group, json: json as Record<string, unknown> };
     if (theme) entry.theme = theme;
+    if (inherited) entry.inherited = true;
     const ext = (json as { $extensions?: { designhub?: unknown } }).$extensions?.designhub;
     const r = FileMeta.safeParse(ext);
     if (r.success) entry.meta = r.data;
     else problems.push({ path, rule: 'status', severity: 'error', msg: 'missing or invalid $extensions.designhub', fix: 'add {"status":"draft","by":"agent"}' });
     design.tokenFiles.push(entry);
   };
+  // the brand's tokens load first; a local token with the same name overrides it
+  for (const p of inDir(files, 'brand/tokens', '.tokens.json')) addTokenFile(p, `brand/${fileName(p).replace('.tokens.json', '')}`, undefined, true);
+  for (const p of inDir(files, 'brand/tokens/themes', '.tokens.json')) {
+    const t = fileName(p).replace('.tokens.json', '');
+    design.themes.push(t);
+    addTokenFile(p, `brand/themes/${t}`, t, true);
+  }
   for (const p of inDir(files, 'tokens', '.tokens.json')) addTokenFile(p, fileName(p).replace('.tokens.json', ''));
   for (const p of inDir(files, 'tokens/themes', '.tokens.json')) {
     const t = fileName(p).replace('.tokens.json', '');
-    design.themes.push(t);
+    if (!design.themes.includes(t)) design.themes.push(t);
     addTokenFile(p, `themes/${t}`, t);
   }
   design.themes = themeOrder(design.themes);
 
-  for (const path of inDir(files, 'components', '.contract.json')) {
+  const localContracts = new Set(inDir(files, 'components', '.contract.json').map((p) => fileName(p)));
+  const brandContracts = inDir(files, 'brand/components', '.contract.json').filter((p) => !localContracts.has(fileName(p)));
+  for (const path of [...brandContracts, ...inDir(files, 'components', '.contract.json')]) {
     const json = readJson(files[path]!, path, problems);
-    const entry: ContractEntry = { path, name: fileName(path).replace('.contract.json', ''), json };
+    const entry: ContractEntry = { path, name: fileName(path).replace('.contract.json', ''), json, ...(path.startsWith(BRAND_DIR) ? { inherited: true } : {}) };
     if (json !== undefined) {
       const r = Contract.safeParse(json);
       if (r.success) entry.data = r.data;
@@ -141,9 +166,10 @@ export function parseDesign(files: Record<string, string>, opts: ParseOptions = 
     }
     design.flows.push(entry);
   }
-  for (const path of inDir(files, 'icons', '.svg')) {
+  const localIcons = new Set(inDir(files, 'icons', '.svg').map((p) => fileName(p)));
+  for (const path of [...inDir(files, 'brand/icons', '.svg').filter((p) => !localIcons.has(fileName(p))), ...inDir(files, 'icons', '.svg')]) {
     const svg = files[path]!;
-    const entry: IconEntry = { path, name: fileName(path).replace('.svg', ''), svg };
+    const entry: IconEntry = { path, name: fileName(path).replace('.svg', ''), svg, ...(path.startsWith(BRAND_DIR) ? { inherited: true } : {}) };
     const { meta } = parseIconMeta(svg);
     if (meta) entry.meta = meta;
     design.icons.push(entry);
@@ -158,10 +184,10 @@ export interface Item { kind: 'tokens' | 'token' | 'component' | 'flow' | 'icon'
 export function items(design: Design): Item[] {
   const out: Item[] = [];
   for (const f of design.tokenFiles) {
-    if (f.meta) out.push({ kind: 'tokens', name: f.group, path: f.path, meta: f.meta });
+    if (f.meta && !f.inherited) out.push({ kind: 'tokens', name: f.group, path: f.path, meta: f.meta });
   }
-  for (const c of design.contracts) if (c.data) out.push({ kind: 'component', name: c.name, path: c.path, meta: c.data.$extensions.designhub });
+  for (const c of design.contracts) if (c.data && !c.inherited) out.push({ kind: 'component', name: c.name, path: c.path, meta: c.data.$extensions.designhub });
   for (const f of design.flows) if (f.data) out.push({ kind: 'flow', name: f.name, path: f.path, meta: f.data.$extensions.designhub });
-  for (const i of design.icons) if (i.meta) out.push({ kind: 'icon', name: i.name, path: i.path, meta: i.meta.designhub });
+  for (const i of design.icons) if (i.meta && !i.inherited) out.push({ kind: 'icon', name: i.name, path: i.path, meta: i.meta.designhub });
   return out;
 }

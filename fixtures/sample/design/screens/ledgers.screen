@@ -1,0 +1,28 @@
+screen ledgers route=/ledgers platform=web,ios,android title="Ledgers"
+  states default empty loading
+  data fixtures/ledgers.json
+  goal g2
+  status in_review by=agent
+
+#page stack
+  nav-bar style=large title="Ledgers"
+    #new button variant=ghost size=sm icon=plus "New ledger"
+      on click -> open sheet new-ledger with=motion.transition.sheet
+  #list list each=ledgers
+    list-row label={.name} meta={.members} amount={.balance}
+      on click -> go ledger id={.id} with=motion.transition.push
+  @empty use empty-state
+    icon book color.text.muted slot=icon
+    text type.body.md color.text.muted slot=message "No ledgers yet. Start one for rent, groceries or a trip."
+    button variant=primary slot=action "Start a ledger"
+      on click -> open sheet new-ledger with=motion.transition.sheet
+  @loading #skeleton stack gap=space.2 pad=space.4
+    frame h=size.row bg=color.surface.raised radius=radius.card
+    frame h=size.row bg=color.surface.raised radius=radius.card
+    frame h=size.row bg=color.surface.raised radius=radius.card
+  tab-bar
+    tab icon=book selected "Ledgers"
+    tab icon=settings "Settings"
+      on click -> go settings with=motion.transition.fade
+@md #page pad=space.8 maxw=size.content.narrow
+on key n -> open sheet new-ledger with=motion.transition.sheet

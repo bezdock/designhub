@@ -23,7 +23,13 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: No slop (em dashes, hype words, dead code, unused exports and deps)
         run: pnpm lint
+      - name: Rust core and native CLI
+        run: |
+          cargo fmt --check
+          cargo test --workspace -q
       - run: pnpm test
+      - name: Token benchmark (DesignHub at most 50% of direct coding)
+        run: node scripts/bench-tokens.mjs --write
       - name: Built files are committed (design/generated, schemas)
         run: git diff --exit-code
       - name: A release of this commit installs and runs (plugin/dist on a throwaway commit)
@@ -37,8 +43,12 @@ jobs:
       - run: pnpm e2e
       - name: DesignHub's own design/
         uses: ./check
+        env:
+          DESIGNHUB_NATIVE: ${{ github.workspace }}/target/debug/designhub-native
       - name: Sample fixture
         uses: ./check
+        env:
+          DESIGNHUB_NATIVE: ${{ github.workspace }}/target/debug/designhub-native
         with:
           root: fixtures/sample
           comment: 'false'

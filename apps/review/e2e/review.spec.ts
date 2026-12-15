@@ -15,7 +15,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 test('inbox lists PR items once, keyboard moves selection', async ({ page }) => {
-  await expect(rows(page)).toHaveCount(8);
+  await expect(rows(page)).toHaveCount(25);
   await expect(page.getByRole('listbox', { name: /default branch/ })).toHaveCount(0);
   await expect(rows(page).first()).toHaveAttribute('aria-selected', 'true');
   await page.keyboard.press('j');
@@ -38,7 +38,7 @@ test('decisions queue until the review is submitted as one commit', async ({ pag
   await page.keyboard.press('a');
   await page.getByRole('button', { name: 'Submit review' }).click();
   await expect(page.getByTestId('log')).toContainText('Submitted 1 decision · 0000001 on PR #7');
-  await expect(rows(page)).toHaveCount(7);
+  await expect(rows(page)).toHaveCount(24);
   await expect(page.getByRole('option', { name: /badge/ })).toHaveCount(0);
   const [c] = await commits(page);
   expect(c!.branch).toBe('agent/ledger-badges');
@@ -62,12 +62,12 @@ test('reject writes a review note without a modal', async ({ page }) => {
 
 test('approve all empties the PR, then default-branch leftovers surface', async ({ page }) => {
   await page.keyboard.press('Shift+A');
-  await expect(page.getByRole('region', { name: 'Review' })).toContainText('8 approve');
+  await expect(page.getByRole('region', { name: 'Review' })).toContainText('24 approve');
   await page.keyboard.press('s');
-  await expect(page.getByTestId('log')).toContainText('Submitted 8 decisions');
+  await expect(page.getByTestId('log')).toContainText('Submitted 24 decisions');
   await expect(page.getByRole('listbox', { name: /#7/ })).toHaveCount(0);
   // main still has its own in-review items until the PR merges
-  await expect(page.getByRole('listbox', { name: /default branch/ }).getByRole('option')).toHaveCount(4);
+  await expect(page.getByRole('listbox', { name: /default branch/ }).getByRole('option')).toHaveCount(21);
   const all = await commits(page);
   expect(all).toHaveLength(1);
   expect(all[0]!.paths).toContain('design/components/card.contract.json');
@@ -112,7 +112,7 @@ test.describe('phone', () => {
     await submit.click();
     await expect(page.getByTestId('log')).toContainText('Submitted 1 decision');
     await page.getByRole('button', { name: 'Inbox' }).first().click();
-    await expect(rows(page)).toHaveCount(7);
+    await expect(rows(page)).toHaveCount(24);
     for (const v of ['Tokens', 'Icons', 'Parts', 'Flows']) {
       await page.getByRole('navigation', { name: 'Views' }).getByRole('button', { name: v }).click();
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible();

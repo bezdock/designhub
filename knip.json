@@ -1,7 +1,7 @@
 {
   "$schema": "https://unpkg.com/knip@5/schema.json",
   "rules": { "types": "off" },
-  "ignore": ["design/generated/**", "fixtures/**", "apps/review/public/**"],
+  "ignore": ["**/design/generated/**", "fixtures/**", "apps/review/public/**", "crates/**"],
   "workspaces": {
     "apps/review": {
       "entry": ["functions/**/*.ts", "src/prerender.tsx", "src/tools/*.ts", "scripts/*.mjs", "vercel/index.ts", "node/server.ts"],

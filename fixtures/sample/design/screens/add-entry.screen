@@ -1,0 +1,18 @@
+screen add-entry kind=sheet platform=web,ios,android title="Add expense"
+  states default saving error
+  goal g1
+  status in_review by=agent
+
+#sheet stack gap=space.4 pad=space.6
+  text as=h2 type.heading.md color.text.default "Add expense"
+  input label="What for" placeholder="Groceries"
+  input label="Amount" placeholder="0.00"
+  #save button variant=primary "Save expense"
+    on click -> state saving with=motion.transition.fade
+    on done -> close with=motion.transition.sheet
+    on error -> state error
+  #cancel button variant=ghost "Cancel"
+    on click -> close with=motion.transition.sheet
+  @error text type.body.sm color.danger "Could not save. Check your connection and try again."
+@saving #save loading
+on key esc -> close with=motion.transition.sheet

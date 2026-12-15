@@ -1,0 +1,18 @@
+screen item route=/app/item platform=web title="Review item"
+  data fixtures/queue.json
+  status in_review by=agent
+
+#page stack gap=space.4 pad=space.4 bg=color.canvas h=fill
+  #back button variant=quiet "Queue"
+    on click -> back
+  stack gap=space.1
+    text type.caption color.ink-muted "Component"
+    text as=h1 type.title color.ink "badge"
+    status-chip status=in-review "In review"
+  frame h=size.row bg=color.sunken radius=radius.panel
+  row gap=space.2
+    #approve button variant=approve "Approve"
+      on click -> back
+    #reject button variant=reject "Reject"
+on key a -> back
+@md #page pad=space.8

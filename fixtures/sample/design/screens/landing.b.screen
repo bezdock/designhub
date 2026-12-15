@@ -1,0 +1,72 @@
+screen landing.b route=/ platform=web entry title="Ledgerline: shared costs for trips, flats and dinners"
+  goal g1
+  status in_review by=agent
+
+#page stack bg=color.surface.default
+  #promo row justify=center gap=space.2 pad=space.2 bg=color.surface.raised
+    text type.label.sm color.text.default "Recurring splits are here"
+    link type.label.sm color.text.default pady=space.1 href="/changelog" "Read the notes"
+  #nav row justify=between padx=space.6 pady=space.3 sticky glass=blur.glass
+    row gap=space.2
+      icon book color.text.default
+      text type.label.md color.text.default "Ledgerline"
+    #signup cta variant=quiet "Sign up"
+      on click -> go welcome with=motion.transition.push
+  #hero stack gap=space.6 padx=space.6 pady=space.8
+    #headline text as=h1 type.display.xl color.text.default enter=motion.transition.enter "Every shared cost, settled fairly."
+    #lead text type.lead color.text.muted "One shared ledger for trips, flats and dinners. Everyone sees the same numbers, and settling up takes one tap."
+    row gap=space.3 wrap
+      #start cta variant=solid "Start a ledger"
+        on click -> go welcome with=motion.transition.push
+      #tour button variant=ghost icon=arrow-right "See a sample"
+        on click -> go ledgers with=motion.transition.push
+  #shot frame h=size.hero radius=radius.xl clip bg=gradient.dusk
+    media layer place=fill src=assets/hero.svg alt="Dusk over hills, a string of lights above a long table"
+    #balance stack top=space.6 left=space.6 right=space.6 gap=space.1 pad=space.4 radius=radius.lg glass=blur.glass bg=color.glass.ink border=color.glass.line enter=motion.transition.enter
+      text type.label.sm color.hero.muted "Lisbon trip, 6 people"
+      text type.display.md color.hero.text "€1,284.50"
+      text type.body.sm color.hero.muted "You are owed €212.40"
+    #activity stack left=space.4 right=space.4 bottom=space.4 gap=space.3
+      #toast row gap=space.2 w=hug padx=space.4 pady=space.2 radius=radius.full glass=blur.glass bg=color.glass.ink
+        icon check color.live
+        text type.label.sm color.hero.text "Sam settled €38.20"
+      #rows stack radius=radius.lg shadow=shadow.float clip bg=color.surface.default
+        list-row label="Dinner at Taberna" meta="Maya paid" amount="€186.00"
+        list-row label="Train to Sintra" meta="You paid" amount="€54.60"
+        list-row label="Market groceries" meta="Sam paid" amount="€38.20"
+  #how stack gap=space.8 padx=space.6 pady=space.8
+    text as=h2 type.display.md color.text.default "Three taps from receipt to settled."
+    stack gap=space.6
+      row gap=space.4 align=start
+        text type.figure.md color.text.muted "01"
+        stack gap=space.1 grow
+          text as=h3 type.heading.md color.text.default "Log it"
+          text type.body.md color.text.muted "Snap a receipt or type an amount. Ledgerline splits it evenly or by share."
+      row gap=space.4 align=start
+        text type.figure.md color.text.muted "02"
+        stack gap=space.1 grow
+          text as=h3 type.heading.md color.text.default "See it"
+          text type.body.md color.text.muted "Every member sees the same balance, updated the moment someone adds an entry."
+      row gap=space.4 align=start
+        text type.figure.md color.text.muted "03"
+        stack gap=space.1 grow
+          text as=h3 type.heading.md color.text.default "Settle it"
+          text type.body.md color.text.muted "Ledgerline finds the fewest payments that clear every debt, then marks them done."
+  #close stack gap=space.4 pad=space.6 radius=radius.xl bg=gradient.dusk
+    text as=h2 type.display.md color.hero.text "Start your first ledger tonight."
+    text type.body.md color.hero.muted "Free for groups up to 12. No card needed."
+    #close-start cta variant=glass w=hug "Create a ledger"
+      on click -> go welcome with=motion.transition.push
+  #foot row justify=between padx=space.6 pady=space.6
+    text type.body.sm color.text.muted "© 2026 Ledgerline"
+    link type.body.sm color.text.muted pady=space.1 href="/privacy" "Privacy"
+@md #nav padx=space.8 maxw=size.content.wide
+@md #hero maxw=size.content.wide padx=space.8 pady=space.8
+@md #headline type.display.2xl
+@md #lead maxw=size.content.narrow
+@md #shot maxw=size.content.wide
+@md #balance right=size.hero
+@md #activity left=size.hero
+@md #how maxw=size.content.wide padx=space.8
+@md #close maxw=size.content.wide pad=space.8
+@md #foot maxw=size.content.wide padx=space.8

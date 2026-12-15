@@ -8,13 +8,16 @@ export type CatalogView = 'tokens' | 'icons' | 'components' | 'flows';
 /** Whole-system views for one branch or PR head. Read-only. */
 export function Catalog({ loaded: l, view }: { loaded: Loaded; view: CatalogView }) {
   const d = l.design;
+  // inherited from the brand repo: reviewed there, read-only here
+  const from = (inherited?: boolean) => inherited && d.brandLock ? <span className="text-caption text-ink-muted" title="Change it in the brand repo, or override it in this repo">from {d.brandLock.repo}</span> : null;
+  const aside = (inherited: boolean | undefined, chip: React.ReactNode) => <span className="flex items-center gap-2">{from(inherited)}{chip}</span>;
   const empty = (what: string) => <p className="rounded-panel border border-dashed border-line-strong px-4 py-10 text-center text-body text-ink-muted">No {what} in design/ yet. Agents add them with design_propose.</p>;
   switch (view) {
     case 'tokens':
       return d.tokenFiles.length ? (
         <>
           {d.tokenFiles.map((f) => (
-            <Section key={f.path} title={f.group} aside={f.meta && <StatusChip status={f.meta.status} />}>
+            <Section key={f.path} title={f.group} aside={aside(f.inherited, f.meta && <StatusChip status={f.meta.status} />)}>
               <TokenTable design={d} path={f.path} />
               <ContrastTable design={d} path={f.path} />
             </Section>
@@ -28,7 +31,7 @@ export function Catalog({ loaded: l, view }: { loaded: Loaded; view: CatalogView
             <li key={i.path} className="rounded-panel border border-line bg-panel p-4">
               <div className="mb-3 flex items-baseline justify-between gap-3">
                 <h3 className="text-title-sm text-ink">{i.name}</h3>
-                {i.meta && <StatusChip status={i.meta.designhub.status} />}
+                {aside(i.inherited, i.meta && <StatusChip status={i.meta.designhub.status} />)}
               </div>
               <IconPreview design={d} svg={i.svg} name={i.name} />
             </li>
@@ -39,7 +42,7 @@ export function Catalog({ loaded: l, view }: { loaded: Loaded; view: CatalogView
       return d.contracts.length ? (
         <>
           {d.contracts.map((c) => c.data && (
-            <Section key={c.path} title={c.name} aside={<StatusChip status={c.data.$extensions.designhub.status} />}>
+            <Section key={c.path} title={c.name} aside={aside(c.inherited, <StatusChip status={c.data.$extensions.designhub.status} />)}>
               <ComponentPreview design={d} contract={c.data} />
               <div className="mt-4"><ContractFacts contract={c.data} /></div>
             </Section>

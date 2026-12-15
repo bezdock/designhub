@@ -71,7 +71,7 @@ export class FakeGitHub {
     if (method === 'GET' && (m = /^\/git\/commits\/(\w+)$/.exec(p))) return ok({ tree: { sha: this.commits.get(m[1]!)!.tree } });
     if (method === 'POST' && p === '/git/trees') {
       const files = { ...this.trees.get(body.base_tree)! };
-      for (const t of body.tree as { path: string; content: string }[]) files[t.path] = t.content;
+      for (const t of body.tree as { path: string; content?: string; sha?: null }[]) if (t.sha === null) delete files[t.path]; else files[t.path] = t.content!;
       return ok({ sha: this.tree(files) });
     }
     if (method === 'POST' && p === '/git/commits') {

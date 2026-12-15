@@ -1,0 +1,14 @@
+{
+  "nav": "tabs",
+  "tabs": [
+    { "id": "ledgers", "label": "Ledgers", "icon": "book" },
+    { "id": "settings", "label": "Settings", "icon": "settings" }
+  ],
+  "screens": {
+    "welcome": ["ledgers"],
+    "ledgers": ["ledger", "new-ledger"],
+    "ledger": ["add-entry", "entry-actions"],
+    "settings": []
+  },
+  "$extensions": { "designhub": { "status": "approved", "by": "akhiakl" } }
+}

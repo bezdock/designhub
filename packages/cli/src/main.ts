@@ -17,6 +17,25 @@ Commands:
   mcp [--root <dir>]         Run the MCP server over stdio, for agents without the plugin
   hook <event> --agent=<a>   Run a guard hook (written by init for Codex CLI and Gemini CLI)
   host [dir]                 Run your own review app with Docker
+  demo [dir]                 Write a sample app with screens and open its clickable prototype
+  brand add|pull|status      Inherit a shared brand from its own repo; local tokens override it
+
+Screens (fast native binary):
+  ctx [files...]             Context pack: manifest, open comments, what the files use
+  q <text>                   Search tokens, components, screens, comments
+  tokens [glob]              Tokens as name: value lines
+  component <name>           A component contract, compact
+  screens                    One line per screen: status, states, platforms
+  screen <id>                A screen (--outline, --node <ref>, --state <s>, --full)
+  flow [start]               Navigation edges, or the screens reachable from start
+  play <screen> <steps...>   Simulate taps, swipes and keys through the flow
+  op <screen> <ops...>       Edit a screen: set, insert, move, remove, use, state, on, off
+  new <screen|pattern> <id>  Create a screen from stdin
+  diff <screen>              Node-level diff against git
+  render <screen>            HTML, a prototype (--proto), browser checks (--check) or a screenshot (--png)
+  gen [screens...]           Code from approved screens: React + Tailwind v4, or Expo (--target expo)
+  drift [screens...]         Does the code still match the screens
+  comments, questions, ask   Review comments for agents to act on, and discovery questions
 
 Run designhub <command> --help for its options.
 Docs: https://designhub.bezdock.com/docs/
@@ -67,6 +86,19 @@ Usage: designhub hook <event> --agent=<claude|codex|gemini>
 
 async function run(argv: string[]) {
   const [cmd, ...args] = argv;
+  if (cmd === 'render') {
+    const { render, RENDER_HELP } = await import('./render.js');
+    if (args.includes('--help') || args.includes('-h')) return void process.stdout.write(RENDER_HELP);
+    process.exitCode = await render(args);
+    return;
+  }
+  if (cmd && (await import('./native.js')).NATIVE.has(cmd)) {
+    const { runNative } = await import('./native.js');
+    const r = runNative([cmd, ...args.map((a) => (a === '-h' ? '--help' : a))]);
+    if (r.error) throw r.error;
+    process.exitCode = r.status ?? 1;
+    return;
+  }
   // `designhub help init` and `designhub init --help` both work.
   if (cmd === 'help' && args[0]) return run([args[0], '--help']);
   if (cmd && COMMAND_HELP[cmd] && (args.includes('--help') || args.includes('-h'))) return void process.stdout.write(COMMAND_HELP[cmd]);
@@ -104,6 +136,18 @@ async function run(argv: string[]) {
         for (const v of vs) say(formatViolation(v));
         say(vs.length ? `${vs.filter((v) => v.severity === 'error').length} errors, ${vs.filter((v) => v.severity === 'warn').length} warnings` : 'ok');
         process.exitCode = hasErrors(vs) ? 1 : 0;
+        // screens, patterns, interactions and comments are checked by the native binary
+        const { existsSync } = await import('node:fs');
+        const { join } = await import('node:path');
+        if (['screens', 'patterns', 'comments'].some((d) => existsSync(join(root, 'design', d)))) {
+          const { runNative, nativePath, MISSING } = await import('./native.js');
+          if (!nativePath()) {
+            say(`warn screens not checked: ${MISSING.split('\n')[0]}`);
+            return;
+          }
+          const r = runNative(['check', '--root', root]);
+          if (r.status !== 0) process.exitCode = 1;
+        }
         return;
       }
       const r = migrateCode(root, rest.slice(1), write);
@@ -123,6 +167,14 @@ async function run(argv: string[]) {
       process.env.DESIGNHUB_CLI ??= 'designhub';
       const { main } = await import('../../../plugin/src/hook.js');
       return main(args);
+    }
+    case 'brand': {
+      const { brand } = await import('./brand.js');
+      return brand(args);
+    }
+    case 'demo': {
+      const { demo } = await import('./demo.js');
+      return demo(args);
     }
     case 'host': {
       const { host } = await import('./host.js');

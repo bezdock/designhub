@@ -1,0 +1,12 @@
+screen new-ledger kind=sheet platform=web,ios,android title="New ledger"
+  goal g1
+  status in_review by=agent
+
+#sheet stack gap=space.4 pad=space.6
+  text as=h2 type.heading.md color.text.default "New ledger"
+  input label="Name" placeholder="Flat 4B"
+  #create button variant=primary "Create ledger"
+    on click -> go ledger with=motion.transition.push
+  #cancel button variant=ghost "Cancel"
+    on click -> close with=motion.transition.sheet
+on key esc -> close with=motion.transition.sheet

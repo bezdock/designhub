@@ -5,6 +5,7 @@ import { blocking, changeOf, itemViolations, type Loaded } from '../lib/model';
 import { Button } from '../ui/Button';
 import { Icon } from '../ui/Icon';
 import { KIND_LABEL } from '../ui/ItemRow';
+import { ScreenReview } from './Screens';
 import { StatusChip } from '../ui/StatusChip';
 import { ComponentPreview, ContractFacts, ContrastTable, DiffRows, IconPreview, Section, Thumb, TokenPreview, TokenTable } from './previews';
 import { FlowGraph } from './FlowGraph';
@@ -246,6 +247,8 @@ function Body({ loaded: l, item }: DetailProps) {
           {before && before !== after && <Section title="Before"><IconPreview design={l.baseDesign!} svg={before} name={item.name} /></Section>}
         </>
       );
+    case 'screen':
+      return <ScreenReview loaded={l} item={item} />;
     case 'flow': {
       const f = l.design.flows.find((x) => x.path === item.path)?.data;
       return f ? (

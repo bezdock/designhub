@@ -1,0 +1,25 @@
+screen ledger route=/ledgers/:id platform=web,ios,android title="Ledger"
+  states default empty
+  data fixtures/ledger.json
+  goal g2
+  status in_review by=agent
+
+#page stack
+  nav-bar back title={.name}
+    on click -> back with=motion.transition.pop
+  #balance stack gap=space.1 pad=space.6
+    text type.body.sm color.text.muted "You are owed"
+    text type.heading.lg color.text.default {.balance}
+  #entries list each=entries
+    list-row label={.what} meta={.who} amount={.amount}
+      on click -> open action-sheet entry-actions
+      on swipe-left -> open action-sheet entry-actions
+      on long-press -> open action-sheet entry-actions
+  @empty use empty-state
+    text type.body.md color.text.muted slot=message "Nothing logged yet. Add the first expense."
+  #actions stack pad=space.4
+    #add button variant=primary icon=plus "Add expense"
+      on click -> open sheet add-entry with=motion.transition.sheet
+@md #page pad=space.8 maxw=size.content.narrow
+on key n -> open sheet add-entry with=motion.transition.sheet
+on key esc -> back with=motion.transition.pop

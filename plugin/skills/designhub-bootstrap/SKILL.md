@@ -9,7 +9,7 @@ Everything you create is proposed as `in_review`; the human approves it in Desig
 
 ## 1. Brand intake (design/brand.md, max 60 lines)
 
-If the brandkit skill is installed (`npx skills add https://github.com/Leonxlnx/imagegen-skills --skill brandkit`), run its strategy intake only: audience, the one metaphor, voice, what makes it ownable. Otherwise ask the human those four things in one message. Write `brand.md` with sections Audience, Metaphor, Voice, Do, Don't. Board images and logo concepts are optional references kept outside `design/`.
+Run the `designhub-discovery` skill first (multiple-choice questions, research, brief.md). For brand, also settle audience, the one metaphor, voice and what makes it ownable as multiple-choice questions; the brandkit skill's strategy intake (`npx skills add https://github.com/Leonxlnx/imagegen-skills --skill brandkit`) is a good source of options. Write `brand.md` with sections Audience, Metaphor, Voice, Do, Don't. Board images and logo concepts are optional references kept outside `design/`.
 
 `design_propose kind=brand name=brand content="<markdown>" reason="brand intake"`
 

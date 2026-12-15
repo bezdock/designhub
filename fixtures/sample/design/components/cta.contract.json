@@ -1,0 +1,57 @@
+{
+  "name": "cta",
+  "description": "Call to action on marketing surfaces: a pill that leads into the product. Inside the product use button.",
+  "anatomy": [
+    "root",
+    "icon?",
+    "label"
+  ],
+  "props": {
+    "variant": [
+      "solid",
+      "quiet",
+      "glass"
+    ]
+  },
+  "states": [
+    "default",
+    "hover",
+    "focus-visible",
+    "active",
+    "disabled"
+  ],
+  "tokens": {
+    "solid.root.bg": "{color.action.primary}",
+    "solid.root.bg@hover": "{color.action.primary-hover}",
+    "solid.label.fg": "{color.text.on-action}",
+    "quiet.root.bg": "{color.surface.raised}",
+    "quiet.root.border": "{color.border.default}",
+    "quiet.label.fg": "{color.text.default}",
+    "glass.root.bg": "{color.glass.ink}",
+    "glass.root.border": "{color.glass.line}",
+    "glass.label.fg": "{color.hero.text}",
+    "root.radius": "{radius.pill}",
+    "root.padding-x": "{space.inset.cta}",
+    "root.height": "{size.cta}",
+    "label.type": "{type.label.md}",
+    "root.duration": "{motion.duration.control}"
+  },
+  "a11y": {
+    "role": "link",
+    "minTarget": 44,
+    "focusRing": "{color.focus}"
+  },
+  "rules": [
+    "One solid cta per view",
+    "Label names where it leads, in two to four words",
+    "Glass only over imagery"
+  ],
+  "impl": "src/components/Cta.tsx",
+  "$extensions": {
+    "designhub": {
+      "status": "in_review",
+      "by": "agent",
+      "note": "reviews/2026-12-15-landing.md"
+    }
+  }
+}

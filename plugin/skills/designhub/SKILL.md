@@ -41,6 +41,19 @@ When the system lacks what you need, propose it. Do not hand-edit `design/` (hoo
 - A proposal that fails validation is rejected and nothing is written. Read the violations and send a fixed one.
 - Keep proposals small and specific. One concern per proposal reviews fastest.
 
+## Screens and interactions
+
+Design first, then code. Screens live in `design/screens/*.screen`; code is built from approved screens and checked for drift.
+
+- No `design/brief.md` yet, or a request that conflicts with it: run the `designhub-discovery` skill first. Before any screen, read `designhub-expert` (its loop and checklist are the standard).
+- Read cheaply: `designhub screens`, `designhub screen <id> --outline`, `designhub flow`, `designhub comments`. Full detail is always there (`--full`, `--json`, the file itself).
+- Write only through the CLI, which validates before writing: `designhub new screen <id>` (stdin), `designhub op <id> set #ref k=v`, `insert`, `move`, `remove`, `on`, `state`. Discovery files and SVG assets go through `designhub put`.
+- Check: `designhub check`, then `designhub render <id> --check` (states, platforms, light and dark; contrast over imagery is measured from pixels). `designhub play <id> click #ref` walks interactions.
+- Show: `designhub render <id> --png shot.png` or `--proto` for a clickable prototype.
+- Build: once a screen is approved, `designhub gen <id> --target react|expo|html` writes code with node ids; edit it to wire data and keep the ids. The Stop hook runs `designhub drift`.
+- Other stacks (Vue, Svelte, Angular, Solid, Astro, server templates, SwiftUI, Jetpack Compose, Flutter): port from `designhub gen <id> --target html` (the exact markup and tokens) or `--target react`, plus `designhub screen <id> --full`. Keep every node id: `data-dh="screen#path"` on web, `accessibilityIdentifier("screen#path")` in SwiftUI, `Modifier.testTag("screen#path")` in Compose. Point the screen header at the file (`impl=` web, `impl-native=` app) and `designhub drift` checks it like generated code.
+- Comments from the review app are in the session note and `designhub comments`. Fix, then `designhub comments done <id> --fix <sha> "what changed"`.
+
 ## Rejected items
 
 The manifest's `rejected` count and the session note list rejected items. `design_component` (and the others) return the latest review note. Do exactly what the note says, then propose again. Do not argue with a note in code; if it is impossible, say so to the human.
@@ -53,6 +66,6 @@ Using something deprecated? `design_migrate` (dry run, then `write: true`) rewri
 
 ## Taste
 
-- Anti-slop: no purple-to-blue gradients, gradient text, glassmorphism, nested cards, icon tiles above every heading, gray text on colored fills, one radius everywhere. If impeccable is installed its detector runs after each edit; fix what it reports with tokens.
+- Anti-slop (see `designhub-expert/references/slop.md`): no purple-to-blue gradients, gradient text, glass outside imagery, nested cards, icon tiles above every heading, gray text on colored fills, one radius everywhere, hype words. If impeccable is installed its detector runs after each edit; fix what it reports with tokens.
 - For marketing or landing pages, taste-skill (`design-taste-frontend`) is fine for layout and copy, but its palette and font picks are replaced by the approved tokens here.
 - For critique, impeccable's `critique`, `audit` and `polish` commands work well; they read `design/generated/DESIGN.md`.

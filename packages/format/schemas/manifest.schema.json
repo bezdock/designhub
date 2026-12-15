@@ -17,6 +17,9 @@
     "stack": {
       "type": "string"
     },
+    "brand": {
+      "type": "string"
+    },
     "preview": {
       "type": "string"
     },
@@ -73,6 +76,27 @@
       "type": "number"
     },
     "rejected": {
+      "type": "number"
+    },
+    "screens": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string",
+        "enum": [
+          "draft",
+          "in_review",
+          "approved",
+          "deprecated"
+        ]
+      },
+      "additionalProperties": {
+        "type": "number"
+      }
+    },
+    "comments": {
+      "type": "number"
+    },
+    "questions": {
       "type": "number"
     },
     "rev": {
