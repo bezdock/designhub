@@ -119,7 +119,8 @@ fn ts_type(v: &Value, indent: usize) -> String {
 /// Default code path for a screen.
 pub fn default_path(s: &Screen, target: &str) -> String {
     if target == "expo" {
-        return format!("src/native/screens/{}.tsx", pascal(&s.id));
+        // impl-native= points at the app's screen in any stack (Expo, SwiftUI, Compose); drift reads it
+        return s.head_word("impl-native").unwrap_or_else(|| format!("src/native/screens/{}.tsx", pascal(&s.id)));
     }
     s.impl_path().unwrap_or_else(|| format!("src/screens/{}.tsx", pascal(&s.id)))
 }

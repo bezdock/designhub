@@ -50,7 +50,8 @@ Design first, then code. Screens live in `design/screens/*.screen`; code is buil
 - Write only through the CLI, which validates before writing: `designhub new screen <id>` (stdin), `designhub op <id> set #ref k=v`, `insert`, `move`, `remove`, `on`, `state`. Discovery files and SVG assets go through `designhub put`.
 - Check: `designhub check`, then `designhub render <id> --check` (states, platforms, light and dark; contrast over imagery is measured from pixels). `designhub play <id> click #ref` walks interactions.
 - Show: `designhub render <id> --png shot.png` or `--proto` for a clickable prototype.
-- Build: once a screen is approved, `designhub gen <id> --target react|expo` writes code with `data-dh` ids; edit the generated code to wire data, keep the ids. The Stop hook runs `designhub drift`.
+- Build: once a screen is approved, `designhub gen <id> --target react|expo|html` writes code with node ids; edit it to wire data and keep the ids. The Stop hook runs `designhub drift`.
+- Other stacks (Vue, Svelte, Angular, Solid, Astro, server templates, SwiftUI, Jetpack Compose, Flutter): port from `designhub gen <id> --target html` (the exact markup and tokens) or `--target react`, plus `designhub screen <id> --full`. Keep every node id: `data-dh="screen#path"` on web, `accessibilityIdentifier("screen#path")` in SwiftUI, `Modifier.testTag("screen#path")` in Compose. Point the screen header at the file (`impl=` web, `impl-native=` app) and `designhub drift` checks it like generated code.
 - Comments from the review app are in the session note and `designhub comments`. Fix, then `designhub comments done <id> --fix <sha> "what changed"`.
 
 ## Rejected items

@@ -42,7 +42,8 @@ Write (validated before writing; approved screens move back to in_review)
 
 Make
   render <screen> [--state s] [--platform web|ios|android] [--theme t] [--out f] [--proto] [--no-frame]
-  gen <screens...|--all> [--target react|expo] [--out dir] [--dry]
+  gen <screens...|--all> [--target react|expo|html] [--out dir] [--dry]
+                               html: static clickable pages for any stack (site/<id>.html)
 
 Global: --root <dir> (default: nearest parent with design/), --version";
 
@@ -605,7 +606,26 @@ fn cmd(root: &Path, a: &Args, o: &mut Out) -> R {
                     }
                 }
             }
-            let files = gen::gen(&d, &ids, target)?;
+            let files = if target == "html" {
+                // static export: one clickable page per screen (every reachable screen and state), plus the player
+                let tokens_css = fs::read_to_string(root.join("design/generated/tokens.css")).unwrap_or_default();
+                let mut v = vec![gen::GenFile { path: "site/dh-player.js".into(), code: render::PLAYER_JS.into() }];
+                for id in &ids {
+                    let opts = render::Opts {
+                        theme: a.flag("theme").unwrap_or("light").into(),
+                        tokens_css: tokens_css.clone(),
+                        frame: false,
+                        player: Some("dh-player.js".into()),
+                        assets: "../design/".into(),
+                        ..render::Opts::default()
+                    };
+                    let page = if id.contains('.') { id.replace('.', "-") } else { id.clone() };
+                    v.push(gen::GenFile { path: format!("site/{page}.html"), code: render::prototype(&d, id, &opts)? });
+                }
+                v
+            } else {
+                gen::gen(&d, &ids, target)?
+            };
             let out_dir = a.flag("out").map(PathBuf::from).unwrap_or_else(|| root.to_path_buf());
             for f in files {
                 if a.has("dry") {

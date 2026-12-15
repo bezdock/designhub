@@ -19,23 +19,31 @@ pub struct Finding {
 }
 
 /// `attr="screen#path"` values in a file, with the JSX tag that carries each.
+/// Node ids in code of any framework: `data-dh="s#p"` / `testID="s#p"` (React, Vue, Svelte, Angular, HTML, React Native),
+/// `.accessibilityIdentifier("s#p")` (SwiftUI) and `Modifier.testTag("s#p")` (Jetpack Compose).
 fn ids_in(code: &str, attr: &str, screen: &str) -> BTreeMap<String, String> {
     let mut out = BTreeMap::new();
-    let pat = format!("{attr}=\"{screen}#");
+    for pat in [format!("{attr}=\"{screen}#"), format!("accessibilityIdentifier(\"{screen}#"), format!("testTag(\"{screen}#")] {
+        ids_for(code, &pat, &mut out);
+    }
+    out
+}
+
+fn ids_for(code: &str, pat: &str, out: &mut BTreeMap<String, String>) {
     let mut from = 0;
-    while let Some(p) = code[from..].find(&pat) {
+    while let Some(p) = code[from..].find(pat) {
         let at = from + p;
         let start = at + pat.len();
         let end = code[start..].find('"').map(|e| start + e).unwrap_or(code.len());
         let path = code[start..end].to_string();
-        let tag = code[..at]
-            .rfind('<')
-            .map(|lt| code[lt + 1..at].split(|c: char| c.is_whitespace() || c == '>').next().unwrap_or("").to_string())
-            .unwrap_or_default();
+        let tag = if pat.contains('=') {
+            code[..at].rfind('<').map(|lt| code[lt + 1..at].split(|c: char| c.is_whitespace() || c == '>').next().unwrap_or("").to_string()).unwrap_or_default()
+        } else {
+            String::new()
+        };
         out.entry(path).or_insert(tag);
         from = end;
     }
-    out
 }
 
 fn expected_tag(d: &Design, kind: &str) -> Option<String> {
@@ -101,7 +109,7 @@ pub fn check(d: &Design, files: &BTreeMap<String, String>, only: &[String], nati
                 None => f("node", format!("#{} ({}) is in the screen but not in the code", n.path, n.kind), false),
                 Some(tag) => {
                     if let Some(want) = expected_tag(d, &n.kind) {
-                        if !native && tag != &want {
+                        if !native && !tag.is_empty() && tag != &want {
                             f("component", format!("#{} should render {want}, code uses <{tag}>", n.path), false);
                         }
                     }
@@ -151,5 +159,12 @@ mod tests {
         let m = ids_in(code, "data-dh", "ledger");
         assert_eq!(m.get("page/list").map(String::as_str), Some("ListRow"));
         assert_eq!(m.get("page").map(String::as_str), Some("div"));
+    }
+    #[test]
+    fn finds_native_ids() {
+        let swift = r#"Text(balance).accessibilityIdentifier("ledger#page/balance")"#;
+        let kt = r#"Column(Modifier.testTag("ledger#page/list")) {}"#;
+        assert!(ids_in(swift, "testID", "ledger").contains_key("page/balance"));
+        assert!(ids_in(kt, "testID", "ledger").contains_key("page/list"));
     }
 }

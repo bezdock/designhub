@@ -335,7 +335,7 @@ pub fn validate_screen(d: &Design, s: &Screen, file_id: &str) -> Vec<Diag> {
     for t in &s.head {
         if let Tok::Kv(k, v) = t {
             match k.as_str() {
-                "route" | "impl" | "title" => {}
+                "route" | "impl" | "impl-native" | "title" => {}
                 "platform" => {
                     for p in s.platforms() {
                         if !PLATFORMS.contains(&p.as_str()) {
