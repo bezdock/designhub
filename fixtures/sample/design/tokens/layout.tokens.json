@@ -1,0 +1,58 @@
+{
+  "$extensions": {
+    "designhub": {
+      "status": "in_review",
+      "by": "agent"
+    }
+  },
+  "space": {
+    "$type": "dimension",
+    "inset": {
+      "row": {
+        "$value": "{space.4}",
+        "$description": "Horizontal padding inside list rows"
+      },
+      "row-y": {
+        "$value": "{space.3}",
+        "$description": "Vertical padding inside list rows"
+      }
+    },
+    "gap": {
+      "row": {
+        "$value": "{space.3}",
+        "$description": "Gap between parts of a list row"
+      }
+    }
+  },
+  "size": {
+    "$type": "dimension",
+    "control": {
+      "lg": {
+        "$value": {
+          "value": 56,
+          "unit": "px"
+        }
+      }
+    },
+    "row": {
+      "$value": "{size.control.lg}",
+      "$description": "List row height, a comfortable touch target"
+    },
+    "touch": {
+      "$value": {
+        "value": 44,
+        "unit": "px"
+      },
+      "$description": "Minimum touch target on phones"
+    },
+    "content": {
+      "narrow": {
+        "$value": {
+          "value": 480,
+          "unit": "px"
+        },
+        "$description": "Max width for forms and single-column pages on large screens"
+      }
+    }
+  }
+}

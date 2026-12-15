@@ -75,7 +75,7 @@ describe('propose', () => {
     expect(j.space['12'].$extensions.designhub).toEqual({ status: 'in_review', by: 'agent' });
     expect(j.space.inset.page.$extensions.designhub.status).toBe('in_review');
     expect(j.space['4'].$extensions).toBeUndefined();
-    expect(loadDesign(root).tokenFiles.length).toBe(7);
+    expect(loadDesign(root).tokenFiles.length).toBe(8);
   });
 
   it('puts the whole file in review when a token is removed', () => {

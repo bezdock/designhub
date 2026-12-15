@@ -63,8 +63,8 @@ describe('hooks (bundled)', () => {
     expect(ctx).toContain('- component card: Card needs a border in dark mode');
     expect(ctx).toContain('- c-0001 ledger#balance: "You are owed" alone is vague.');
     expect(ctx).toContain('1 open questions for the human');
-    // manifest and rules stay small; open comments add the reviewer's own words
-    expect((ctx.length - ctx.split('\n').filter((l) => l.startsWith('- c-')).join('').length) / 3).toBeLessThan(340);
+    // manifest and rules stay small; open comments add the reviewer's own words (360: the sample manifest grew with screens and in-review layout tokens)
+    expect((ctx.length - ctx.split('\n').filter((l) => l.startsWith('- c-')).join('').length) / 3).toBeLessThan(360);
   });
 
   it('session-start points to bootstrap when there is no design/', () => {

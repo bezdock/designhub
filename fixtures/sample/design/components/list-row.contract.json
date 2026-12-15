@@ -48,8 +48,8 @@
   "impl": "src/components/ListRow.tsx",
   "$extensions": {
     "designhub": {
-      "status": "approved",
-      "by": "akhiakl"
+      "status": "in_review",
+      "by": "agent"
     }
   }
 }

@@ -13,7 +13,12 @@ describe('review decisions', () => {
     expect(items.filter((i) => i.status === 'in_review').map((i) => i.id).sort()).toEqual([
       'design/components/cta.contract.json',
       'design/components/input.contract.json',
+      'design/components/list-row.contract.json',
+      'design/icons/arrow-left.svg',
+      'design/icons/book.svg',
+      'design/icons/plus.svg',
       'design/icons/search.svg',
+      'design/icons/settings.svg',
       'design/patterns/empty-state.screen',
       'design/screens/add-entry.screen',
       'design/screens/entry-actions.screen',
@@ -24,6 +29,7 @@ describe('review decisions', () => {
       'design/screens/new-ledger.screen',
       'design/screens/welcome.screen',
       'design/tokens/color.tokens.json#color.clay.600',
+      'design/tokens/layout.tokens.json',
       'design/tokens/marketing.tokens.json',
       'design/tokens/motion.tokens.json',
     ]);
@@ -42,7 +48,7 @@ describe('review decisions', () => {
     const after = applyDecision(files, find('design/tokens/color.tokens.json#color.clay.600'), { action: 'approve' }, 'akhiakl', '2026-11-30');
     const clay = JSON.parse(after['design/tokens/color.tokens.json']!).color.clay['600'];
     expect(clay.$extensions).toBeUndefined();
-    expect(buildManifest(parseDesign(after)).pending).toBe(5);
+    expect(buildManifest(parseDesign(after)).pending).toBe(11);
   });
 
   it('approves a screen and picks a variant in one commit', () => {

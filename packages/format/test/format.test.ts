@@ -26,9 +26,8 @@ describe('fixture', () => {
     expect(Buffer.byteLength(json)).toBeLessThan(MANIFEST_MAX_BYTES / 2);
     expect(readFileSync(join(FIXTURE, 'design/manifest.json'), 'utf8').trim()).toBe(json);
     expect(m).toMatchObject({ themes: ['light', 'dark'], icons: 7, flows: ['onboarding'], rejected: 1, screens: { draft: 1, in_review: 9 }, comments: 1, questions: 1 });
-    expect(m.components).toEqual({ button: 'approved', card: 'draft', cta: 'in_review', input: 'in_review', 'list-row': 'approved' });
-    // motion file + input + search icon + clay.600 override
-    expect(m.pending).toBe(6);
+    expect(m.components).toEqual({ button: 'approved', card: 'draft', cta: 'in_review', input: 'in_review', 'list-row': 'in_review' });
+    expect(m.pending).toBe(12);
   });
 });
 
@@ -192,7 +191,7 @@ describe('find', () => {
     expect(hits[0]!.line).toBe('component button (approved) Triggers an action. One primary per view.');
   });
   it('filters by status and kind', () => {
-    expect(find(design, 'status:in_review kind:component').map((h) => h.name)).toEqual(['cta', 'input']);
+    expect(find(design, 'status:in_review kind:component').map((h) => h.name)).toEqual(['cta', 'input', 'list-row']);
     expect(find(design, 'settled').map((h) => h.name)).toEqual(['check']);
   });
 });
@@ -216,7 +215,7 @@ describe('manifest collapse', () => {
     const base = readJson(root, 'design/components/card.contract.json');
     for (let i = 0; i < 30; i++) writeJson(root, `design/components/c${i}.contract.json`, { ...base, name: `c${i}` });
     const m = buildManifest(loadDesign(root));
-    expect(m.components).toEqual({ approved: 2, draft: 31, in_review: 2 });
+    expect(m.components).toEqual({ approved: 1, draft: 31, in_review: 3 });
     expect(Buffer.byteLength(manifestJson(m))).toBeLessThan(MANIFEST_MAX_BYTES);
   });
 });
@@ -225,7 +224,7 @@ describe('generator version', () => {
   it('outputs are pinned to GENERATOR_VERSION: bump it when this hash changes', () => {
     const { files } = buildOutputs(parseDesign(readDesignFiles(FIXTURE)));
     const h = createHash('sha256').update(JSON.stringify(Object.entries(files).sort())).digest('hex').slice(0, 16);
-    expect({ gen: GENERATOR_VERSION, h }).toEqual({ gen: 1, h: 'bc2f74c246a49f48' });
+    expect({ gen: GENERATOR_VERSION, h }).toEqual({ gen: 1, h: '9456a0acc4d943b3' });
   });
   it('a manifest from another generator version is an error with a fix', () => {
     const files = readDesignFiles(FIXTURE);
