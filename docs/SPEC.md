@@ -284,7 +284,7 @@ Beyond impeccable's detector, rules that need the design system:
 
 ## 11. v0.2: screens, interactions, rendering, native CLI
 
-Goal: agents design whole screens and the interactions between and within them, not only the system, and the human still only views and approves. Decided 2026-12-15: compact text syntax, hybrid rendering, screens are the source of truth, CLI rewritten in Rust now.
+Goal: agents design whole screens and the interactions between and within them, not only the system; the human only views and approves; then code is built from the approved designs (11.10). Decided 2026-12-15: compact text syntax, hybrid rendering, screens are the source of truth, CLI rewritten in Rust now.
 
 ### 11.1 New folders
 
@@ -467,7 +467,7 @@ Budgets, measured in CI on the fixture: cold start under 10 ms, `hook` under 20 
 
 ### 11.8 Review app
 
-- **Screens:** the screens of a flow on one board. Width (390, 768, 1280), theme and state toggles. View only.
+- **Screens:** the screens of a flow on one board, each marked designed, built, or drifted. Width (390, 768, 1280), theme and state toggles. View only.
 - **Prototype:** play any flow as a clickable prototype at phone or desktop width: tap, swipe, keys and real transitions. Hotspots can be shown, and every handler is listed beside the screen. Approve and reject work on interactions too (`inbox#approve on click`).
 - **Interaction diff:** changed handlers and transitions listed (`#approve click: go detail -> state approving`), with a side by side replay of the old and new path.
 - **Diff:** tree diff first (`#header/button: variant primary -> secondary`), then side by side and an overlay slider.
@@ -486,9 +486,20 @@ Every screen feature ships with a demo that runs without sign-in:
 - **Docs:** a Screens page and an Interactions page with the syntax, ops and embedded live prototypes, and a recorded terminal demo of the CLI.
 - **CLI:** `designhub demo` copies the fixture into a temp folder and prints the commands to try, so anyone can run the loop locally.
 
-### 11.10 Source of truth and drift
+### 11.10 Design first, then code
 
-An approved screen is the intent; code must match it. `gen` writes the first version. The Stop hook and the CI check run `drift` on changed screens and on UI files whose `data-dh` ids belong to a screen. Structural differences (missing node, wrong component, wrong variant) fail. `drift` also replays the flow's interaction graph against the running app (Playwright clicks by `data-dh` id) and fails when a handler leads somewhere else; pixel differences are reported only.
+Code is built only from approved designs. The pipeline has two gates, both decided by a human:
+
+1. **Design PR.** Agents propose tokens, components, screens and interactions under `design/` only. The human reviews them as static screens and clickable prototypes and approves or rejects with notes. No UI code changes in this PR (CI fails a design PR that touches UI files, unless they are generated outputs).
+2. **Build.** Once the design PR is merged, agents implement from the approved items: `gen` writes the scaffold (layout, components, copy, handlers, transitions) from the approved screen at its approved rev, and the agent wires data and logic. The implementation PR records the design rev it was built from (`designhub: rev 7c2e9d1` in the PR body, written by `gen`).
+3. **Code review.** The human checks the result against the design in the review app: the running preview next to the approved screen and prototype, with `drift` results.
+
+Rules that enforce it:
+
+- `gen` refuses screens that are not `approved`. Hooks block UI edits to a route whose screen is `draft` or `in_review` (warn only for files outside any screen).
+- A design change after code exists goes through a new design PR first; code follows in its own PR.
+- The Stop hook and CI run `drift` on UI files whose `data-dh` ids belong to a screen, and on screens changed since the recorded rev. Structural differences (missing node, wrong component, wrong variant, wrong copy) fail. `drift` also replays the flow's interaction graph against the running app (Playwright clicks by `data-dh` id) and fails when a handler leads somewhere else or uses a different transition token. Pixel differences are reported only.
+- Screens without code yet show as "designed, not built" in the review app, so the build backlog is visible.
 
 ### 11.11 Delivery plan
 
@@ -499,7 +510,7 @@ An approved screen is the intent; code must match it. `gen` writes the first ver
 | 2 | `render` crate, contract tier, prototype player, render and interaction checks, `designhub render`, `flow`, `play` | fixture demo screens render the same in CLI and app; seeded faults are caught |
 | 3 | CLI commands in 11.6, cache, npm platform packages, skill rewrite | 11.6 timings and 11.7 budgets pass in CI |
 | 4 | Review app Screens view, prototype player, interaction diff, diff, pinned notes, variants, WebAssembly core, `?demo` screens, landing screen run, Screens docs page, `designhub demo` | e2e passes at 390 and desktop, including the demo |
-| 5 | `gen` for react-tailwind4 including handlers and transitions, kit tier, `drift` (structure and interactions) in the hook and CI | generated code passes `check` and `drift` |
+| 5 | Design-first gates (11.10), `gen` for react-tailwind4 including handlers and transitions, kit tier, `drift` (structure and interactions) in the hook and CI | a demo screen goes design PR, approval, generated build PR, and passes `check` and `drift` with zero hand edits |
 | 6 | DesignHub's own screens, then bezdock.com's screens moved into the format | both repos reviewed screen by screen |
 
 Each phase is its own PR. The TypeScript format package stays until phase 4 ships, then is removed.
