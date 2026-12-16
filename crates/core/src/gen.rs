@@ -1519,10 +1519,8 @@ fn trim_rn_imports(o: String) -> String {
             before && after
         })
     };
-    let names: Vec<&str> = RN_IMPORTS["import { ".len()..RN_IMPORTS.find(" }").unwrap_or(0)]
-        .split(", ")
-        .filter(|n| used(n.trim_start_matches("type ")))
-        .collect();
+    let names: Vec<&str> =
+        RN_IMPORTS["import { ".len()..RN_IMPORTS.find(" }").unwrap_or(0)].split(", ").filter(|n| used(n.trim_start_matches("type "))).collect();
     let line = if names.is_empty() { String::new() } else { format!("import {{ {} }} from 'react-native';\n", names.join(", ")) };
     format!("{}{}{}", &o[..at], line, rest)
 }
