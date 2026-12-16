@@ -88,6 +88,8 @@ footer a { color: var(--color-ink-muted); }
 @media (max-width: 40rem) {
   .top .wide { display: none; }
   .top a { padding: 0 var(--space-2); }
+  .top-in { padding: 0 var(--space-4); gap: var(--space-2); }
+  .top .brand { gap: var(--space-2); }
 }
 
 /* 404 page (server/site.ts) */
