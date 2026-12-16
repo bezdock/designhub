@@ -37,7 +37,7 @@ test('every view and item has its own address, so Back and shared links work', a
   await expect(page.getByRole('heading', { level: 2, name: 'card', exact: true })).toBeVisible();
   await page.goto('/app/screens/landing?demo');
   await expect(page.getByRole('heading', { level: 2, name: /^Ledgerline/ })).toBeVisible();
-  await expect(page.getByText('“Log a shared expense in under 10 seconds.”')).toBeVisible();
+  await expect(page.getByText(/Log a shared expense in under 10 seconds/)).toBeVisible();
 });
 
 test('decisions queue until the review is submitted as one commit', async ({ page }) => {
@@ -69,7 +69,7 @@ test('reject writes a review note without a modal', async ({ page }) => {
   await expect(note).toBeFocused();
   await note.fill('Stroke ends look heavy at 16px; use 1.5 stroke.');
   await page.keyboard.press('Control+Enter');
-  await expect(page.getByRole('option', { name: /minus/ })).toContainText('Reject');
+  await expect(page.getByRole('option', { name: /minus/ })).toContainText('Changes asked');
   await page.keyboard.press('s');
   await expect(page.getByTestId('log')).toContainText('Submitted 1 decision');
   const [c] = await commits(page);
@@ -91,7 +91,8 @@ test('approve all empties the PR, then default-branch leftovers surface', async 
 
 test('catalog views render tokens, contrast, components, icons and flows', async ({ page }) => {
   await page.keyboard.press('3');
-  await expect(page.getByRole('heading', { name: 'Contrast pairs' })).toBeVisible();
+  await page.getByText('Every token file').click();
+  await expect(page.getByRole('heading', { name: 'Contrast pairs' }).first()).toBeVisible();
   await expect(page.getByText('text.default', { exact: true }).first()).toBeVisible();
   await page.keyboard.press('2');
   await page.getByRole('tab', { name: 'Components' }).click();
@@ -172,7 +173,7 @@ test('landing explains the product and its demos respond', async ({ page }) => {
   await page.getByRole('button', { name: 'var(--color-action-primary)' }).click();
   await expect(page.getByText('Updated src/components/Button.tsx with 1 change')).toBeVisible();
   await page.getByRole('tab', { name: 'Expo' }).click();
-  await expect(page.getByText('src/native/screens/Ledgers.tsx').first()).toBeVisible();
+  await expect(page.getByLabel(/src\/native\/screens\/Ledgers\.tsx/)).toBeVisible();
   await page.getByRole('button', { name: 'New ledger' }).click();
   await expect(page.getByText('drift: 1 errors, 0 warnings')).toBeVisible();
   await page.getByRole('link', { name: 'Open the demo' }).first().click();

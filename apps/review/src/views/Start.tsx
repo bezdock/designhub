@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { Icon } from '../ui/Icon';
 
 const AGENTS = [
@@ -23,23 +23,22 @@ function steps(a: Agent) {
   ];
 }
 
-export function Start() {
+export function Start({ head, page, children }: { head: (aside: ReactNode) => ReactNode; page: string; children?: ReactNode }) {
   const [agent, setAgent] = useState<Agent>('claude');
   const [done, setDone] = useState<boolean[]>([false, false, false, false]);
   const [copied, setCopied] = useState(-1);
   const n = done.filter(Boolean).length;
   const tick = (i: number, v = !done[i]) => setDone((d) => d.map((x, j) => (j === i ? v : x)));
   return (
-    <div>
-      <div className="flex items-center gap-3">
-        <span className={`ml-auto rounded-full border border-line px-2.5 py-0.5 text-caption ${n === 4 ? 'text-status-approved' : 'text-ink-muted'}`}>{n} of 4 done</span>
-      </div>
-      <div className="mt-3 h-1 overflow-hidden rounded-full bg-sunken"><span className="block h-full bg-approve transition-[width] duration-(--motion-duration-slow)" style={{ width: `${n * 25}%` }} /></div>
-      <p className="mt-6 text-body-sm font-medium text-ink-muted">Your agent</p>
-      <div role="group" aria-label="Your agent" className="mt-2 flex gap-2 overflow-x-auto pb-1">
+    <>
+    {head(<span className={`ml-auto inline-flex h-6 items-center rounded-full border border-line px-2.25 text-caption font-[550] ${n === 4 ? 'text-status-approved' : 'text-ink-muted'}`}>{n} of 4 done</span>)}
+    <main className={page}>
+      <div className="mt-4.5 h-1 overflow-hidden rounded-full bg-sunken"><span className="block h-full bg-approve transition-[width] duration-(--motion-duration-slow)" style={{ width: `${n * 25}%` }} /></div>
+      <p className="mt-5.5 text-caption font-semibold text-ink-muted">Your agent</p>
+      <div role="group" aria-label="Your agent" className="mt-2.5 flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none]">
         {AGENTS.map((x) => (
           <button key={x.id} type="button" aria-pressed={agent === x.id} onClick={() => setAgent(x.id)}
-            className={`h-9 shrink-0 rounded-full border px-3.5 text-body-sm transition-colors duration-(--motion-duration-fast) ${agent === x.id ? 'border-ink bg-ink text-canvas' : 'border-line bg-panel/75 text-ink hover:bg-sunken'}`}>{x.label}</button>
+            className={`h-9 shrink-0 rounded-full border px-3.5 text-body-sm font-medium transition-colors duration-(--motion-duration-fast) ${agent === x.id ? 'border-ink bg-ink text-canvas' : 'border-line text-ink hover:bg-ink/6'}`}>{x.label}</button>
         ))}
       </div>
       <ol className="mt-5 grid gap-3 md:grid-cols-2">
@@ -51,11 +50,11 @@ export function Start() {
                 {done[i] && <Icon name="check" size={14} />}
               </button>
               <div className="min-w-0">
-                <h2 className="text-body font-medium text-ink">{s.title}</h2>
-                <p className="mt-1 text-body-sm text-ink-muted">{s.sub}</p>
+                <h2 className="text-body-lg font-semibold text-ink">{s.title}</h2>
+                <p className="mt-1 text-body text-ink-muted">{s.sub}</p>
               </div>
             </div>
-            {s.cmd && <div data-theme="dark" className="mt-3 flex items-start gap-3 rounded-panel bg-sunken py-2 pr-2 pl-3 text-ink">
+            {s.cmd && <div data-theme="dark" className="mt-3 flex items-start gap-3 rounded-panel bg-canvas py-2 pr-2 pl-3.5 text-ink">
               <code className="min-w-0 flex-1 py-1 font-mono text-code whitespace-pre-wrap [overflow-wrap:anywhere]">{s.cmd}</code>
               <button type="button" aria-label={`Copy: ${s.title}`} onClick={() => { void navigator.clipboard?.writeText(s.cmd); setCopied(i); tick(i, true); setTimeout(() => setCopied(-1), 1400); }}
                 className="h-7 shrink-0 rounded-control bg-raised px-2.5 text-caption text-ink-muted hover:text-ink">{copied === i ? 'Copied' : 'Copy'}</button>
@@ -64,6 +63,8 @@ export function Start() {
         ))}
       </ol>
       <p className="mt-5 text-body-sm text-ink-muted">Your design is plain files in <code className="font-mono text-code text-ink">design/</code>, versioned with your code. <a href="/docs/getting-started" className="underline hover:text-ink">Getting started</a></p>
-    </div>
+      {children}
+    </main>
+    </>
   );
 }

@@ -48,18 +48,19 @@ export function Detail(p: DetailProps) {
   const priorNote = item.note ? l.design.reviews.get(item.note)?.replace(/^---[\s\S]*?---\s*/, '').trim() : undefined;
   const pending = item.status === 'in_review';
   const canApprove = !p.busy && errors.length === 0;
+  const rest = <Rest p={p} l={l} item={item} priorNote={priorNote} />;
   const swipe = useSwipe(pending && !p.rejecting, (dir) => { if (dir > 0) { if (canApprove) p.onApprove(); } else p.onStartReject(); });
 
   return (
     <article ref={top} aria-label={`${KIND_LABEL[item.kind]} ${item.name}`} className="min-w-0">
       {/* the item: a big title, where it lives, then the decision. On phones the card swipes. */}
       <header {...swipe.handlers} style={swipe.style} className="relative max-md:touch-pan-y">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <div className="mt-5.5 flex flex-wrap items-baseline gap-x-2.5 gap-y-2">
           <h2 className="min-w-0 text-[clamp(1.75rem,8.4vw,2.75rem)] leading-none font-semibold tracking-[-.04em] break-words text-ink md:text-[clamp(2.5rem,4.4vw,3.75rem)]">{item.name}</h2>
-          <span className="inline-flex h-6 items-center rounded-full border border-line px-2.5 text-caption font-medium text-ink">{KIND_LABEL[item.kind]}{change ? ` · ${change === 'added' ? 'new' : 'changed'}` : ''}</span>
-          <StatusChip status={item.status} />
+          <span className="inline-flex h-6 items-center rounded-full border border-line px-2.25 text-caption font-medium whitespace-nowrap text-ink">{KIND_LABEL[item.kind]}{change ? ` · ${change === 'added' ? 'new' : 'changed'}` : ''}</span>
+          {!pending && <StatusChip status={item.status} />}
         </div>
-        <p className="mt-2 font-mono text-code break-all text-ink-muted">{item.path}</p>
+        <p className="mt-2 truncate font-mono text-code text-ink-muted">{item.path}</p>
         {p.queued && (
           <p className="mt-2 flex items-center gap-2 text-body-sm text-ink-muted">
             Queued to {p.queued}. Nothing is written until you submit the review.
@@ -71,7 +72,7 @@ export function Detail(p: DetailProps) {
         <span aria-hidden className="pointer-events-none absolute top-0 right-0 rounded-control border-2 border-reject px-2 py-0.5 text-title-sm text-status-deprecated uppercase md:hidden" style={{ opacity: swipe.left }}>Reject</span>
       </header>
 
-      <div className="mt-6 grid max-w-3xl gap-4">
+      <div className="mt-4.5 grid max-w-155 gap-4.5">
         {item.kind === 'screen' && !item.path.startsWith('design/patterns/') && <Phones files={files} css={css} id={item.name} design={l.design} />}
         <Asked loaded={l} item={item} />
         {vs.length > 0 && (
@@ -85,9 +86,9 @@ export function Detail(p: DetailProps) {
         )}
 
         {pending && !p.rejecting && (
-          <div className="grid grid-cols-2 gap-2.5">
-            <Button variant="approve" size="lg" kbd="a" onClick={p.onApprove} disabled={!canApprove} loading={p.busy}><Icon name="check" size={18} />Approve</Button>
-            <Button variant="reject" size="lg" kbd="r" onClick={p.onStartReject} disabled={p.busy}>Ask for changes</Button>
+          <div className="-mt-0.5 flex gap-2">
+            <Button variant="primary" size="lg" kbd="a" className="flex-1" onClick={p.onApprove} disabled={!canApprove} loading={p.busy}>Approve</Button>
+            <Button variant="quiet" size="lg" className="flex-1" onClick={p.onStartReject} disabled={p.busy}>Ask for changes</Button>
           </div>
         )}
         {pending && !p.rejecting && <p className="-mt-1 text-caption text-ink-faint md:hidden">Or swipe right to approve, left to ask for changes. {p.position + 1} of {p.total}.</p>}
@@ -123,7 +124,20 @@ export function Detail(p: DetailProps) {
 
       </div>
 
-      <div className="mt-10 grid max-w-5xl gap-8">
+      {item.kind === 'screen' ? (
+        <details className="group mt-8 max-w-5xl">
+          <summary className="inline-flex h-9 cursor-pointer list-none items-center gap-1.5 rounded-control px-2 -ml-2 text-body-sm font-medium text-ink-muted hover:bg-ink/6 hover:text-ink">Details<Icon name="back" size={14} className="-rotate-90 transition-transform group-open:rotate-90" /></summary>
+          <div className="mt-4 grid gap-8">{rest}</div>
+        </details>
+      ) : <div className="mt-10 grid max-w-5xl gap-8">{rest}</div>}
+    </article>
+  );
+}
+
+/** Older notes, the item's body and what it reaches: below the decision. */
+function Rest({ p, l, item, priorNote }: { p: DetailProps; l: Loaded; item: ReviewItem; priorNote: string | undefined }) {
+  return (
+    <>
         {priorNote && (
           <Section title="Earlier review note">
             <blockquote className="border-l-2 border-line-strong pl-3 text-body text-ink-muted">{priorNote}</blockquote>
@@ -131,9 +145,7 @@ export function Detail(p: DetailProps) {
         )}
 
         <div><Body {...p} /><Reach loaded={l} item={item} /></div>
-      </div>
-
-    </article>
+    </>
   );
 }
 

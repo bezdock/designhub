@@ -3,16 +3,16 @@ import { useEffect, useMemo, useState } from 'react';
 import { core, designFiles, type ScreenInfo } from '../lib/core';
 import { type Loaded, resolveCss, themeSets } from '../lib/model';
 import { StatusChip } from '../ui/StatusChip';
-import { Group, Phones } from './Proposal';
+import { Group, passCounts, Phones } from './Proposal';
 
 /** The system at a glance, as on the canvas: semantic colours in both themes, type and sizes, and a screen wearing them. */
-export function TokensBoard({ loaded: l }: { loaded: Loaded }) {
+export function TokensBoard({ loaded: l, theme }: { loaded: Loaded; theme: 'light' | 'dark' }) {
   const d = l.design;
   const sets = themeSets(d);
   const files = useMemo(() => designFiles(l.head.files), [l.head.files]);
   const css = useMemo(() => { try { return tokensCss(d); } catch { return ''; } }, [d]);
-  const [theme, setTheme] = useState<'light' | 'dark'>('light');
   const [screen, setScreen] = useState<string>();
+  const [picked, setPicked] = useState<string>();
   useEffect(() => {
     core<ScreenInfo[]>({ cmd: 'screens', files }).then((xs) => {
       const s = xs.filter((x) => x.kind === 'screen' && !x.variant_of);
@@ -30,53 +30,59 @@ export function TokensBoard({ loaded: l }: { loaded: Loaded }) {
   const other = uniq.filter((t) => t.tier === 'semantic' && ['typography', 'dimension'].includes(resolveCss(first, t.name)?.type ?? '')).slice(0, 12);
   const waiting = tokens.filter((t) => t.status === 'in_review').length;
   const where = (t: (typeof tokens)[number]) => (t.inherited && d.brandLock ? `from ${d.brandLock.repo}` : t.status === 'approved' ? null : <StatusChip status={t.status} />);
-  const seg = (on: boolean) => `h-8 rounded-control px-3 text-body-sm font-medium ${on ? 'bg-raised text-ink shadow-sm shadow-edge' : 'text-ink-muted hover:text-ink'}`;
+  const sel = picked ?? colors[0]?.name;
+  // where the picked token is used: screens and component contracts that name it
+  const uses = (prefix: string) => sel ? Object.entries(files).filter(([p, src]) => p.startsWith(prefix) && src.includes(sel)).length : 0;
+  const pass = passCounts(d)[theme];
+  const row = 'flex min-h-13 items-center gap-2';
 
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)] gap-5">
-      <p className="font-mono text-code text-ink-muted">design/tokens/ · {d.tokenFiles.length} files{d.brandLock ? ` · inherits ${d.brandLock.repo}` : ''}</p>
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,17rem)]">
-        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-6">
+    <div className="grid grid-cols-[minmax(0,1fr)]">
+      <p className="mt-3 truncate font-mono text-code text-ink-muted">design/tokens/ · {d.tokenFiles.length} files{d.brandLock ? ` · inherits ${d.brandLock.repo}` : ''}</p>
+      <div className="grid grid-cols-[minmax(0,1fr)] lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start lg:gap-9">
+        <div className="min-w-0">
           {colors.length > 0 && (
-            <Group title="Colour" aside={waiting ? `${waiting} in review` : `${colors.length} roles`}>
-              <ul className="-my-1 divide-y divide-line">
+            <Group title="Colour" aside={waiting ? `${waiting} in review` : `${colors.length} roles`} list>
+              <ul className="divide-y divide-line">
                 {colors.map((t) => (
-                  <li key={t.name} className="flex items-center gap-3 py-2.5">
-                    <span className="flex shrink-0 gap-1">
-                      {sets.map(({ theme: th, set }) => <span key={th} title={th} className="size-6 rounded-control border border-line" style={{ background: resolveCss(set, t.name)?.css }} />)}
-                    </span>
-                    <span className="min-w-0 flex-1 truncate font-mono text-code text-ink">{t.name}</span>
-                    <span className="shrink-0 text-caption text-ink-muted">{where(t)}</span>
+                  <li key={t.name}>
+                    <button type="button" aria-pressed={t.name === sel} onClick={() => setPicked(t.name)} className={`${row} w-full text-left`}>
+                      {sets.map(({ theme: th, set }) => <span key={th} title={th} className="size-5.5 shrink-0 rounded-control border border-line" style={{ background: resolveCss(set, t.name)?.css }} />)}
+                      <span className={`min-w-0 flex-1 truncate font-mono text-body-sm text-ink ${t.name === sel ? 'font-semibold' : ''}`}>{t.name}</span>
+                      <span className="shrink-0 text-caption text-ink-muted">{where(t)}</span>
+                    </button>
                   </li>
                 ))}
               </ul>
             </Group>
           )}
+          {sel && (
+            <p className="mt-2.5 rounded-sheet border border-line bg-panel/75 p-4 text-body shadow-md shadow-edge backdrop-blur-xl">
+              <b className="font-semibold text-ink">{sel}</b> <span className="text-ink-muted">is used in {uses('design/screens/')} screens and {uses('design/components/')} components.</span>
+            </p>
+          )}
           {other.length > 0 && (
-            <Group title="Type, radius, space">
-              <ul className="-my-1 divide-y divide-line">
+            <Group title="Type, radius, space" list>
+              <ul className="divide-y divide-line">
                 {other.map((t) => (
-                  <li key={t.name} className="flex items-center justify-between gap-3 py-2.5">
-                    <span className="min-w-0 truncate font-mono text-code text-ink">{t.name}</span>
-                    <span className="min-w-0 max-w-[55%] truncate text-caption text-ink-muted">{resolveCss(first, t.name)?.text}</span>
+                  <li key={t.name} className={`${row} justify-between`}>
+                    <span className="min-w-0 truncate font-mono text-body-sm text-ink">{t.name}</span>
+                    <span className="min-w-0 max-w-[55%] truncate text-body-sm text-ink-muted">{resolveCss(first, t.name)?.text}</span>
                   </li>
                 ))}
               </ul>
             </Group>
           )}
         </div>
-        <aside aria-label="Preview" className="grid min-w-0 content-start gap-4">
-          <div className="flex items-center justify-between gap-2">
-            <h3 className="text-caption font-semibold text-ink-muted">Preview · {theme}</h3>
-            <div role="group" aria-label="Preview theme" className="inline-flex gap-0.5 rounded-panel border border-line bg-sunken p-1">
-              {(['light', 'dark'] as const).map((x) => <button key={x} type="button" aria-pressed={theme === x} onClick={() => setTheme(x)} className={`${seg(theme === x)} capitalize`}>{x}</button>)}
-            </div>
-          </div>
+        <aside aria-label="Preview" className="min-w-0">
+          <header className="mt-6.5 mb-2.5 flex items-center justify-between gap-3 text-caption font-semibold text-ink-muted">
+            <h3>Preview · {theme}</h3>{pass && pass.all > 0 && <span className={pass.ok < pass.all ? 'text-status-review' : 'text-status-approved'}>{pass.ok} of {pass.all} pass</span>}
+          </header>
           {screen && <Phones files={files} css={css} id={screen} design={d} themes={[theme]} />}
-          <div className="rounded-sheet border border-line bg-panel/75 p-4 shadow-md shadow-edge backdrop-blur-xl">
-            <p className="text-body-sm font-semibold text-ink">To change a token, ask your agent.</p>
-            <p className="mt-1 text-body-sm text-ink-muted">Edits go through a pull request, so you review them in the Inbox like any screen.</p>
-            <p data-theme="dark" className="mt-3 rounded-panel bg-canvas px-3 py-2.5 font-mono text-code text-ink">&gt; make the primary a little darker in dark mode</p>
+          <div className="mt-4 rounded-sheet border border-line bg-panel/75 p-4 shadow-md shadow-edge backdrop-blur-xl">
+            <p className="text-body font-semibold text-ink">To change a token, ask your agent.</p>
+            <p className="mt-1.5 mb-2.5 text-body text-ink-muted">Edits go through a pull request, so you review them here like any screen.</p>
+            <p data-theme="dark" className="rounded-sheet bg-canvas px-3.5 py-3 font-mono text-code leading-relaxed text-ink"><span className="text-ink-faint">&gt;</span> make the primary a little darker for dark mode</p>
           </div>
         </aside>
       </div>

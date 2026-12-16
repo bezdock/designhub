@@ -11,6 +11,7 @@ test('screens board renders every screen and opens a clickable prototype', async
   await expect(board.locator('iframe').first()).toBeVisible();
   await board.getByRole('button', { name: 'Open screen welcome', exact: true }).click();
   await expect(page.getByRole('img', { name: 'welcome, light' })).toBeVisible();
+  await page.getByText('Details', { exact: true }).click();
   await page.getByRole('button', { name: 'Prototype' }).click();
   const frame = page.frameLocator('iframe[title="welcome prototype"]');
   await expect(frame.locator('[data-dh="welcome#page/stack-2/start"]')).toBeVisible();
@@ -43,6 +44,7 @@ test('a reviewer comments on a screen and resolves another; both land in one com
   await page.getByRole('navigation', { name: 'Views' }).first().getByRole('button', { name: 'Repos' }).click();
   await page.getByRole('button', { name: 'Open screen ledger', exact: true }).click();
   const comments = page.getByRole('region', { name: 'Comments' });
+  await expect(page.locator('#dh-more')).toHaveAttribute('open', '');
   await comments.getByLabel('On').fill('ledger#balance');
   await comments.getByLabel('Comment').fill('Name who owes you next to the figure.');
   await comments.getByRole('button', { name: 'Add comment' }).click();

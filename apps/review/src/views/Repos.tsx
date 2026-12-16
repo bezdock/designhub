@@ -30,8 +30,8 @@ export function Repos({ entries, waiting, current, onPick, part, onPart, childre
   const on = part === 'repos' ? 'screens' : part;
   return (
     <>
-      <p className="text-body-sm text-ink-muted">Each repo keeps its design in a <code className="font-mono text-code text-ink">design/</code> folder.</p>
-      <ul className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+      <p className="text-body text-ink-muted">Each repo keeps its design in a <code className="font-mono text-code text-ink">design/</code> folder.</p>
+      <ul className="mt-4 grid gap-3.5 md:grid-cols-2 xl:grid-cols-3">
         {[...repos.values()].map((r) => {
           const main = r.targets.find((t) => t.loaded.target.kind !== 'pr') ?? r.targets[0]!;
           const d = main.loaded.design;
@@ -62,18 +62,21 @@ export function Repos({ entries, waiting, current, onPick, part, onPart, childre
       {(() => {
         const prs = entries.filter((e) => e.loaded.target.kind === 'pr');
         if (!prs.length) return null;
+        const names = [...new Set(prs.map((e) => repoKey(e.loaded.target.repo)))];
         return (
-          <section className="mt-6">
-            <h2 className="flex justify-between text-caption font-semibold text-ink-muted"><span>Open pull requests</span><span>from GitHub</span></h2>
-            <ul className={`mt-2.5 divide-y divide-line px-4 ${GLASS}`}>
+          <section className="mt-6" aria-label="Activity">
+            <h2 className="flex justify-between text-caption font-semibold text-ink-muted"><span>Activity{names.length === 1 ? ` · ${names[0]}` : ''}</span><span>from GitHub</span></h2>
+            <ul className={`mt-2.5 divide-y divide-line px-1.5 py-1 ${GLASS}`}>
               {prs.map((e) => (
-                <li key={e.key} className="flex items-start gap-3 py-3">
-                  <span aria-hidden className="mt-2 size-1.5 shrink-0 rounded-full bg-accent" />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-body-sm text-ink">{label(e.loaded.target)}</span>
-                    <span className="block truncate font-mono text-code text-ink-muted">{repoKey(e.loaded.target.repo)} · {e.loaded.target.ref}</span>
-                  </span>
-                  <span className="shrink-0 text-caption text-ink-muted">{e.loaded.pending.length} in review</span>
+                <li key={e.key}>
+                  <button type="button" onClick={() => onPick(e.key)} aria-pressed={e.key === current} className={`-mx-0 flex w-full items-start gap-3 rounded-row px-2.5 py-2.5 text-left ${e.key === current ? 'bg-ink/6' : 'hover:bg-ink/4'}`}>
+                    <span aria-hidden className="mt-1.75 size-1.75 shrink-0 rounded-full bg-accent" />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-body text-ink">{label(e.loaded.target)}</span>
+                      <span className="block truncate font-mono text-code text-ink-muted">{repoKey(e.loaded.target.repo)} · {e.loaded.target.ref}</span>
+                    </span>
+                    <span className="shrink-0 text-caption text-ink-muted">{e.loaded.pending.length} in review</span>
+                  </button>
                 </li>
               ))}
             </ul>
@@ -81,26 +84,27 @@ export function Repos({ entries, waiting, current, onPick, part, onPart, childre
         );
       })()}
 
+      <div data-theme="dark" className="mt-4.5 overflow-hidden rounded-sheet border border-line bg-canvas text-ink">
+        <div className="flex items-center gap-1.5 border-b border-line px-3.5 py-2.5">
+          {[0, 1, 2].map((i) => <i key={i} className="size-2 rounded-full bg-line" />)}
+          <span className="ml-1.5 font-mono text-kbd text-ink-faint">add another repo</span>
+        </div>
+        <div className="px-3.5 py-3 font-mono text-code leading-relaxed">
+          <div>$ npx @bezdock/designhub init</div>
+          <div className="text-ink-muted">Then install the DesignHub GitHub App on the repo, and it shows up here.</div>
+        </div>
+      </div>
+
       <section className="mt-8">
-        <div role="tablist" aria-label="Design" className="flex w-fit gap-1 rounded-panel border border-line bg-sunken p-1">
+        <div role="tablist" aria-label="Design" className="flex w-fit gap-1 rounded-row border border-line bg-sunken p-1">
           {PARTS.map(([id, l]) => (
             <button key={id} type="button" role="tab" aria-selected={on === id} onClick={() => onPart(id)}
-              className={`h-9 rounded-control px-3 text-body-sm font-medium ${on === id ? 'bg-raised text-ink shadow-sm shadow-edge' : 'text-ink-muted hover:text-ink'}`}>{l}</button>
+              className={`h-9 rounded-control px-3 text-body-sm font-semibold ${on === id ? 'bg-raised text-ink shadow-sm shadow-edge' : 'text-ink-muted hover:text-ink'}`}>{l}</button>
           ))}
         </div>
         <div className="mt-5">{children}</div>
       </section>
 
-      <div data-theme="dark" className="mt-8 overflow-hidden rounded-sheet border border-line bg-canvas text-ink">
-        <div className="flex h-10 items-center gap-1.5 border-b border-line px-4">
-          {[0, 1, 2].map((i) => <i key={i} className="size-2 rounded-full bg-line" />)}
-          <span className="ml-2 font-mono text-code text-ink-faint">add another repo</span>
-        </div>
-        <div className="p-4 font-mono text-code">
-          <div>$ npx @bezdock/designhub init</div>
-          <div className="text-ink-muted">Then install the DesignHub GitHub App on the repo, and it shows up here.</div>
-        </div>
-      </div>
     </>
   );
 }

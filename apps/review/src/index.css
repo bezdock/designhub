@@ -3,12 +3,13 @@
 @import "@xyflow/react/dist/style.css";
 
 @layer base {
+  /* rem stays the browser's 16px, so rem sizes match the design boards; body text takes the token */
   html {
     background: var(--color-canvas);
     color: var(--color-ink);
-    font: var(--type-body);
     color-scheme: light dark;
   }
+  body { font: var(--type-body); }
   :root[data-theme="light"] { color-scheme: light; }
   :root[data-theme="dark"] { color-scheme: dark; }
   /* thin, dark scrollbars inside panels too, not the browser's light default */

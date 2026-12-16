@@ -7,7 +7,7 @@ import { TokensBoard } from './Tokens';
 export type CatalogView = 'tokens' | 'icons' | 'components' | 'flows';
 
 /** Whole-system views for one branch or PR head. Read-only. */
-export function Catalog({ loaded: l, view }: { loaded: Loaded; view: CatalogView }) {
+export function Catalog({ loaded: l, view, theme = 'light' }: { loaded: Loaded; view: CatalogView; theme?: 'light' | 'dark' }) {
   const d = l.design;
   // inherited from the brand repo: reviewed there, read-only here
   const from = (inherited?: boolean) => inherited && d.brandLock ? <span className="text-caption text-ink-muted" title="Change it in the brand repo, or override it in this repo">from {d.brandLock.repo}</span> : null;
@@ -17,14 +17,18 @@ export function Catalog({ loaded: l, view }: { loaded: Loaded; view: CatalogView
     case 'tokens':
       return d.tokenFiles.length ? (
         <>
-          <TokensBoard loaded={l} />
-          <h2 className="mt-12 mb-4 border-t border-line pt-6 text-title-sm text-ink">Every token file</h2>
-          {d.tokenFiles.map((f) => (
-            <Section key={f.path} title={f.group} aside={aside(f.inherited, f.meta && <StatusChip status={f.meta.status} />)}>
-              <TokenTable design={d} path={f.path} />
-              <ContrastTable design={d} path={f.path} />
-            </Section>
-          ))}
+          <TokensBoard loaded={l} theme={theme} />
+          <details className="group mt-10">
+            <summary className="-ml-2 inline-flex h-9 cursor-pointer list-none items-center gap-1.5 rounded-control px-2 text-body-sm font-medium text-ink-muted hover:bg-ink/6 hover:text-ink">Every token file</summary>
+            <div className="mt-4">
+              {d.tokenFiles.map((f) => (
+                <Section key={f.path} title={f.group} aside={aside(f.inherited, f.meta && <StatusChip status={f.meta.status} />)}>
+                  <TokenTable design={d} path={f.path} />
+                  <ContrastTable design={d} path={f.path} />
+                </Section>
+              ))}
+            </div>
+          </details>
         </>
       ) : empty('tokens');
     case 'icons':

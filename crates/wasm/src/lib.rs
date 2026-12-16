@@ -8,7 +8,7 @@
 //! - `render` `{id, state?, platform?, theme?, tokens_css?, frame?}` -> `{html}`
 //! - `prototype` `{id, ...same}` -> `{html}`
 //! - `diff` `{id, base: {path: text}}` -> `{lines}`
-use designhub_core::{design::Design, diff, render, validate};
+use designhub_core::{design::Design, diff, drift, gen, render, validate};
 use serde_json::{json, Value};
 use std::cell::RefCell;
 use std::collections::BTreeMap;
@@ -91,6 +91,16 @@ fn call(req: &Value) -> Result<Value, String> {
             let id = s(req, "id").ok_or("id is required")?;
             let base = Design::from_files(files_of(&req["base"]));
             Ok(json!({ "lines": diff::tree_diff(&base, &d, id) }))
+        }
+        "gen" => {
+            let ids: Vec<String> = req["ids"].as_array().map(|a| a.iter().filter_map(|v| v.as_str().map(String::from)).collect()).unwrap_or_default();
+            let out = gen::gen(&d, &ids, s(req, "target").unwrap_or("react"))?;
+            Ok(Value::Array(out.into_iter().map(|f| json!({ "path": f.path, "code": f.code })).collect()))
+        }
+        "drift" => {
+            let code = files_of(&req["code"]);
+            let f = drift::check(&d, &code, &[], req.get("native").and_then(|v| v.as_bool()).unwrap_or(false));
+            Ok(Value::Array(f.into_iter().map(|x| json!({ "screen": x.screen, "file": x.file, "rule": x.rule, "msg": x.msg, "warn": x.warn })).collect()))
         }
         x => Err(format!("unknown cmd {x}")),
     }

@@ -7,7 +7,8 @@ const REPO_DESIGN = new URL('../../../design/', import.meta.url).pathname;
 /** The sample app inheriting DesignHub's own design/ as its brand. */
 function inherit() {
   const own = readDesignFiles(REPO_DESIGN.replace(/design\/$/, ''));
-  const rel = Object.fromEntries(Object.entries(own).map(([p, c]) => [p.slice('design/'.length), c]));
+  // as if the brand repo had approved everything, so the test does not depend on what is in review here today
+  const rel = Object.fromEntries(Object.entries(own).map(([p, c]) => [p.slice('design/'.length), c.replace(/"status": "in_review",\s*"by": "agent"/g, '"status": "approved", "by": "akhiakl"')]));
   const brand = brandFiles(rel);
   const files = { ...readDesignFiles(FIXTURE), ...brand };
   files['design/brand.lock.json'] = brandLockJson({ repo: 'bezdock/designhub', ref: 'main', sha: 'a'.repeat(40), path: 'design', hash: brandHash(brand) });

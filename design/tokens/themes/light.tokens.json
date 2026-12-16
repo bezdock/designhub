@@ -1,14 +1,14 @@
 {
   "$extensions": {
     "designhub": {
-      "status": "approved",
-      "by": "akhiakl"
+      "status": "in_review",
+      "by": "agent"
     }
   },
   "color": {
     "$type": "color",
     "canvas": {
-      "$value": "{color.carbon.25}",
+      "$value": "{color.ui.light-bg}",
       "$description": "App background"
     },
     "panel": {
@@ -20,23 +20,23 @@
       "$description": "Cards and bars that sit above a panel"
     },
     "sunken": {
-      "$value": "{color.carbon.50}",
+      "$value": "{color.ui.light-well}",
       "$description": "Wells, code, swatch backdrops"
     },
     "ink": {
-      "$value": "{color.carbon.1000}",
+      "$value": "{color.ui.light-ink}",
       "$description": "Primary text"
     },
     "ink-muted": {
-      "$value": "{color.carbon.600}",
+      "$value": "{color.ui.light-muted}",
       "$description": "Secondary text, metadata"
     },
     "ink-faint": {
-      "$value": "{color.carbon.500}",
+      "$value": "{color.ui.light-faint}",
       "$description": "Tertiary text, placeholders, large only"
     },
     "line": {
-      "$value": "{color.carbon.100}",
+      "$value": "{color.ui.light-line}",
       "$description": "Hairline dividers"
     },
     "line-strong": {

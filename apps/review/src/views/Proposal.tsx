@@ -9,7 +9,7 @@ function pairsOf(design: Design) {
 }
 
 /** Pairs that pass, per theme: the "3 of 4 pass" under each phone. */
-function passCounts(design: Design): Record<string, { ok: number; all: number }> {
+export function passCounts(design: Design): Record<string, { ok: number; all: number }> {
   const pairs = pairsOf(design);
   const out: Record<string, { ok: number; all: number }> = {};
   for (const { theme, set } of themeSets(design)) {
@@ -45,10 +45,10 @@ function Shot({ html, title }: { html?: string; title: string }) {
 }
 
 /** A phone: a thick ink bezel around the render. */
-function Phone({ html, title, dark }: { html?: string; title: string; dark: boolean }) {
+function Phone({ html, title }: { html?: string; title: string }) {
   return (
-    <div data-theme="dark" className={`rounded-sheet border-[clamp(0.25rem,0.6vw,0.375rem)] bg-canvas shadow-lg shadow-edge ${dark ? 'border-canvas' : 'border-raised'}`}>
-      <div className="relative aspect-[390/844] overflow-hidden rounded-panel" role="img" aria-label={title}>
+    <div data-theme="dark" className="rounded-device border-6 border-canvas bg-canvas shadow-lg shadow-edge ring-1 ring-line ring-inset">
+      <div className="relative aspect-[390/844] overflow-hidden rounded-screen" role="img" aria-label={title}>
         <Shot html={html} title={title} />
       </div>
     </div>
@@ -71,17 +71,17 @@ export function Phones({ files, css, id, design, themes = ['light', 'dark'], boa
   }, [files, css, id]);
   const pass = passCounts(design);
   const phones = (
-    <div className={`grid gap-[clamp(0.75rem,2.5vw,2.5rem)] ${themes.length > 1 ? 'grid-cols-2' : 'mx-auto w-full max-w-[16rem] grid-cols-1'}`}>
+    <div className={`grid ${themes.length === 1 ? (board ? 'mx-auto w-[76%] grid-cols-1 lg:w-1/2' : 'mx-auto w-full max-w-60 grid-cols-1') : board ? 'gap-3.5 max-lg:auto-cols-[76%] max-lg:grid-flow-col max-lg:snap-x max-lg:snap-mandatory max-lg:overflow-x-auto max-lg:[scrollbar-width:none] lg:grid-cols-2 lg:gap-10' : 'gap-3 max-md:-mx-4 max-md:auto-cols-[76%] max-md:grid-flow-col max-md:snap-x max-md:snap-mandatory max-md:overflow-x-auto max-md:px-4 max-md:pt-1 max-md:pb-1.5 max-md:[scrollbar-width:none] md:grid-cols-2'}`}>
       {themes.map((t) => {
         const p = pass[t];
         const low = p && p.ok < p.all;
         return (
-          <figure key={t} className="grid min-w-0 gap-2.5">
-            <Phone html={html[t]} title={`${id}, ${t}`} dark={t === 'dark'} />
-            <figcaption className="flex items-center justify-between gap-2 px-0.5 text-caption text-ink-muted">
+          <figure key={t} className="grid min-w-0 snap-center gap-2.5">
+            <Phone html={html[t]} title={`${id}, ${t}`} />
+            {themes.length > 1 && <figcaption className="flex items-center justify-between gap-2 px-0.5 text-caption text-ink-muted">
               <span className="capitalize">{t}</span>
               {p && p.all > 0 && <span className={board ? (low ? 'text-status-deprecated' : 'text-status-approved') : ''}>{p.ok} of {p.all} pass</span>}
-            </figcaption>
+            </figcaption>}
           </figure>
         );
       })}
@@ -89,33 +89,50 @@ export function Phones({ files, css, id, design, themes = ['light', 'dark'], boa
   );
   if (!board) return phones;
   return (
-    <div className="dh-canvas rounded-sheet border border-line px-[clamp(1rem,4vw,3rem)] py-[clamp(1.25rem,3vw,2.25rem)]">
-      <div className="mx-auto max-w-xl">{phones}</div>
-    </div>
+    <div className="dh-canvas -mx-4 mt-4 border-y border-line px-4 py-6 md:-mx-9 md:px-9 lg:mx-0 lg:rounded-screen lg:border lg:px-12 lg:py-9">{phones}</div>
   );
 }
 
 /** Who proposed the change and what they were asked, from the pull request. */
-export function Asked({ loaded: l, item }: { loaded: Loaded; item: ReviewItem }) {
+export function Asked({ loaded: l, item, why, avatar = false }: { loaded: Loaded; item: Pick<ReviewItem, 'by'>; why?: string; avatar?: boolean }) {
   const t = l.target;
-  const who = item.by === 'agent' ? 'An agent' : `@${item.by}`;
+  const who = item.by === 'agent' ? 'Agent' : `@${item.by}`;
+  const ask = t.kind === 'pr' && t.title ? t.title : `Changes on ${t.ref}`;
+  const where = t.kind === 'pr' ? `#${t.number}` : t.ref;
+  const when = ago(t.updatedAt);
   return (
     <div className="rounded-sheet border border-line bg-panel/75 p-4 shadow-md shadow-edge backdrop-blur-xl">
-      <p className="text-caption text-ink-muted">{who} proposed this{t.kind === 'pr' ? ` on #${t.number}` : ` on ${t.ref}`}</p>
-      {t.kind === 'pr' && t.title && <p className="mt-1 text-body font-semibold text-ink">“{t.title}”</p>}
-      <p className="mt-1 font-mono text-code text-ink-muted">{t.ref}</p>
+      {avatar ? (
+        <div className="flex items-center gap-2.5">
+          <span aria-hidden className="inline-flex size-7.5 shrink-0 items-center justify-center rounded-control bg-ink text-caption font-bold text-canvas uppercase">{who.replace('@', '').slice(0, 2)}</span>
+          <div className="min-w-0"><p className="truncate text-body font-semibold text-ink">{who}</p><p className="truncate text-caption text-ink-muted">on {where}{when ? ` · ${when}` : ''}</p></div>
+        </div>
+      ) : <p className="mb-1.5 text-caption text-ink-muted">{who} was asked{when ? ` · ${when}` : ''}</p>}
+      <p className={`text-body-lg font-[550] text-ink ${avatar ? 'mt-3' : ''}`}>“{ask}”</p>
+      <p className="mt-1.5 text-body text-ink-muted">{why ?? <span className="font-mono text-code">{t.ref}</span>}</p>
     </div>
   );
 }
 
+/** "12 min ago" from an ISO time; empty when unknown. */
+function ago(iso?: string) {
+  if (!iso) return '';
+  const m = Math.round((Date.now() - Date.parse(iso)) / 60000);
+  if (!(m >= 0)) return '';
+  if (m < 60) return `${Math.max(1, m)} min ago`;
+  if (m < 1440) return `${Math.round(m / 60)} hr ago`;
+  const d = Math.round(m / 1440);
+  return d === 1 ? 'Yesterday' : `${d} days ago`;
+}
+
 /** A small headed group in the right column, as on the canvas: label and aside above a card. */
-export function Group({ title, aside, children }: { title: string; aside?: ReactNode; children: ReactNode }) {
+export function Group({ title, aside, list = false, children }: { title: string; aside?: ReactNode; list?: boolean; children: ReactNode }) {
   return (
-    <section className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2" aria-label={title}>
-      <header className="flex items-baseline justify-between gap-3 text-caption font-semibold text-ink-muted">
-        <h3>{title}</h3>{aside && <span className="font-medium">{aside}</span>}
+    <section className="grid min-w-0 grid-cols-[minmax(0,1fr)]" aria-label={title}>
+      <header className="mt-6.5 mb-2.5 flex items-center justify-between gap-3 text-caption font-semibold text-ink-muted">
+        <h3>{title}</h3>{aside && <span>{aside}</span>}
       </header>
-      <div className="rounded-sheet border border-line bg-panel/75 p-4 shadow-md shadow-edge backdrop-blur-xl">{children}</div>
+      <div className={`rounded-sheet border border-line bg-panel/75 shadow-md shadow-edge backdrop-blur-xl ${list ? 'px-3.5 py-1' : 'p-4'}`}>{children}</div>
     </section>
   );
 }
@@ -127,12 +144,12 @@ export function ContrastCard({ design }: { design: Design }) {
   if (!pairs.length) return null;
   return (
     <Group title="Contrast" aside="APCA and WCAG">
-      <table className="w-full text-body-sm">
+      <table className="w-full border-separate border-spacing-x-0 border-spacing-y-1 text-body-sm">
         <thead>
           <tr className="text-left text-caption text-ink-muted">
-            <th className="pb-1.5 font-medium">Pair</th>
-            {sets.map(({ theme }) => <th key={theme} className="w-12 pb-1.5 font-medium capitalize">{theme || 'Value'}</th>)}
-            <th className="w-14 pb-1.5"><span className="sr-only">Result</span></th>
+            <th className="font-normal">Pair</th>
+            {sets.map(({ theme }) => <th key={theme} className="w-12 pl-3 font-normal capitalize">{theme || 'Value'}</th>)}
+            <th className="w-14 pl-3"><span className="sr-only">Result</span></th>
           </tr>
         </thead>
         <tbody>
@@ -142,10 +159,10 @@ export function ContrastCard({ design }: { design: Design }) {
             const ok = cs.every((c) => c?.ok);
             return (
               <tr key={`${fg}/${bg}`}>
-                <td className="py-1 pr-2 font-mono text-code text-ink">{fg.replace('color.', '')} <span className="text-ink-faint">on</span> {bg.replace('color.', '')}</td>
-                {cs.map((c, i) => <td key={i} className="py-1 font-mono text-code text-ink">{c ? Math.abs(c.lc) : '?'}</td>)}
-                <td className="py-1 text-right">
-                  <span className={`inline-flex h-6 items-center rounded-full border border-line bg-canvas px-2 text-caption font-medium ${ok ? 'text-status-approved' : 'text-status-deprecated'}`}>{ok ? 'Pass' : 'Low'}</span>
+                <td className="pr-2 text-body-sm text-ink">{fg.replace('color.', '')} <span className="text-ink-muted">on</span> {bg.replace('color.', '')}</td>
+                {cs.map((c, i) => <td key={i} className="pl-3 font-mono text-code text-ink">{c ? Math.abs(c.lc) : '?'}</td>)}
+                <td className="pl-3 text-right">
+                  <span className={`inline-flex h-6 items-center rounded-full border border-line px-2.25 text-caption font-[550] ${ok ? 'text-status-approved' : 'text-status-review'}`}>{ok ? 'Pass' : 'Low'}</span>
                 </td>
               </tr>
             );
@@ -170,10 +187,10 @@ export function FilesCard({ loaded: l }: { loaded: Loaded }) {
   });
   if (!rows.length) return null;
   return (
-    <Group title="Files" aside={`${rows.length} changed`}>
-      <ul className="-my-1 divide-y divide-line">
+    <Group title="Files" aside={`${rows.length} changed`} list>
+      <ul className="divide-y divide-line">
         {rows.map((r) => (
-          <li key={r.p} className="flex items-center justify-between gap-3 py-2.5">
+          <li key={r.p} className="flex min-h-13 items-center justify-between gap-3">
             <span className="min-w-0 truncate font-mono text-code text-ink">{r.p}</span>
             <span className={`shrink-0 font-mono text-code ${r.add ? 'text-status-approved' : 'text-ink-muted'}`}>{r.mark}</span>
           </li>
@@ -186,9 +203,9 @@ export function FilesCard({ loaded: l }: { loaded: Loaded }) {
 /** The design check on this file in one line: passed, or how many problems. */
 export function CheckNote({ errors, warnings }: { errors: number; warnings: number }) {
   return (
-    <section aria-label="Checks" className="flex items-start gap-2.5 rounded-sheet border border-line bg-panel/75 p-4 shadow-md shadow-edge backdrop-blur-xl">
-      <span aria-hidden className={`mt-1.5 size-2 shrink-0 rounded-full ${errors ? 'bg-reject' : 'bg-approve'}`} />
-      <p className="text-body-sm text-ink-muted">
+    <section aria-label="Checks" className="mt-3 flex items-start gap-2.5 rounded-sheet border border-line bg-panel/75 p-4 shadow-md shadow-edge backdrop-blur-xl">
+      <span aria-hidden className={`mt-1.5 size-1.75 shrink-0 rounded-full ${errors ? 'bg-reject' : 'bg-approve'}`} />
+      <p className="text-body text-ink-muted">
         <strong className="font-semibold text-ink">{errors ? `${errors} blocking ${errors === 1 ? 'problem' : 'problems'}.` : 'Design check passed.'}</strong>{' '}
         {errors ? 'Approve stays off until they are fixed.' : `Tokens and contracts only, no raw colours or sizes${warnings ? `, ${warnings} ${warnings === 1 ? 'warning' : 'warnings'}` : ''}.`}
       </p>

@@ -1,42 +1,42 @@
 {
   "$extensions": {
     "designhub": {
-      "status": "approved",
-      "by": "akhiakl"
+      "status": "in_review",
+      "by": "agent"
     }
   },
   "color": {
     "$type": "color",
     "canvas": {
-      "$value": "{color.carbon.1000}",
+      "$value": "{color.ui.dark-bg}",
       "$description": "App background"
     },
     "panel": {
-      "$value": "{color.carbon.925}",
+      "$value": "{color.ui.dark-card}",
       "$description": "Lists, panes and cards"
     },
     "raised": {
-      "$value": "{color.carbon.900}",
+      "$value": "{color.ui.dark-surface}",
       "$description": "Cards and bars that sit above a panel"
     },
     "sunken": {
-      "$value": "{color.carbon.950}",
+      "$value": "{color.ui.dark-well}",
       "$description": "Wells, code, swatch backdrops"
     },
     "ink": {
-      "$value": "{color.carbon.25}",
+      "$value": "{color.ui.dark-ink}",
       "$description": "Primary text"
     },
     "ink-muted": {
-      "$value": "{color.carbon.300}",
+      "$value": "{color.ui.dark-muted}",
       "$description": "Secondary text, metadata"
     },
     "ink-faint": {
-      "$value": "{color.carbon.400}",
+      "$value": "{color.ui.dark-faint}",
       "$description": "Tertiary text, placeholders, large only"
     },
     "line": {
-      "$value": "{color.carbon.850}",
+      "$value": "{color.ui.dark-line}",
       "$description": "Hairline dividers"
     },
     "line-strong": {

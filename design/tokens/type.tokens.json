@@ -1,8 +1,8 @@
 {
   "$extensions": {
     "designhub": {
-      "status": "approved",
-      "by": "akhiakl"
+      "status": "in_review",
+      "by": "agent"
     }
   },
   "type": {
@@ -32,7 +32,7 @@
           "value": 12,
           "unit": "px"
         },
-        "fontWeight": 500,
+        "fontWeight": 400,
         "lineHeight": 1.35,
         "letterSpacing": {
           "value": 0,
@@ -74,13 +74,13 @@
       "$value": {
         "fontFamily": "{type.family.sans}",
         "fontSize": {
-          "value": 16,
+          "value": 17,
           "unit": "px"
         },
-        "fontWeight": 600,
-        "lineHeight": 1.35,
+        "fontWeight": 650,
+        "lineHeight": 1.3,
         "letterSpacing": {
-          "value": -0.2,
+          "value": -0.3,
           "unit": "px"
         }
       }
@@ -89,13 +89,13 @@
       "$value": {
         "fontFamily": "{type.family.sans}",
         "fontSize": {
-          "value": 20,
+          "value": 19,
           "unit": "px"
         },
-        "fontWeight": 600,
+        "fontWeight": 650,
         "lineHeight": 1.2,
         "letterSpacing": {
-          "value": -0.4,
+          "value": -0.38,
           "unit": "px"
         }
       }
@@ -129,6 +129,70 @@
           "unit": "px"
         }
       }
+    },
+    "action": {
+      "$value": {
+        "fontFamily": "{type.family.sans}",
+        "fontSize": {
+          "value": 15,
+          "unit": "px"
+        },
+        "fontWeight": 600,
+        "lineHeight": 1.2,
+        "letterSpacing": {
+          "value": -0.1,
+          "unit": "px"
+        }
+      },
+      "$description": "Big decision buttons: Approve, Ask for changes, Run"
+    },
+    "body-lg": {
+      "$value": {
+        "fontFamily": "{type.family.sans}",
+        "fontSize": {
+          "value": 15,
+          "unit": "px"
+        },
+        "fontWeight": 400,
+        "lineHeight": 1.5,
+        "letterSpacing": {
+          "value": -0.1,
+          "unit": "px"
+        }
+      },
+      "$description": "Lead lines under a title, the asked card"
+    },
+    "micro": {
+      "$value": {
+        "fontFamily": "{type.family.sans}",
+        "fontSize": {
+          "value": 11,
+          "unit": "px"
+        },
+        "fontWeight": 500,
+        "lineHeight": 1.2,
+        "letterSpacing": {
+          "value": 0,
+          "unit": "px"
+        }
+      },
+      "$description": "Phone tab labels, key hints"
+    },
+    "kbd": {
+      "$value": {
+        "fontFamily": "{type.family.mono}",
+        "fontSize": {
+          "value": 11,
+          "unit": "px"
+        },
+        "fontWeight": 400,
+        "lineHeight": 1.2,
+        "letterSpacing": {
+          "value": 0,
+          "unit": "px"
+        }
+      },
+      "$description": "Keyboard keys"
     }
   }
 }

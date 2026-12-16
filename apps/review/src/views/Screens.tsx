@@ -6,7 +6,7 @@ import { Button } from '../ui/Button';
 import { Icon } from '../ui/Icon';
 import { StatusChip } from '../ui/StatusChip';
 import { repoKey } from '../lib/source';
-import { CheckNote, ContrastCard, FilesCard, Group, Phones } from './Proposal';
+import { Asked, CheckNote, ContrastCard, FilesCard, Group, Phones } from './Proposal';
 
 type Comment = { id: string; on: string; status: string; text: string; by: string };
 type Queued = { id: string; action: string; on?: string; note?: string };
@@ -173,53 +173,40 @@ function ScreenDetail({ l, files, css, s, options, checks, notes, onBack, onOpen
   const { html, err } = useRender(proto ? { cmd: 'prototype', files, id: s.id, state, platform, theme: view === 'light' ? 'light' : 'dark', tokens_css: css, frame: true, player: '/proto-player.js' } : undefined);
   const errors = checks.filter((c) => !c.warn).length;
   const t = l.target;
-  const seg = 'inline-flex gap-0.5 rounded-panel border border-line bg-sunken p-1';
-  const segBtn = (on: boolean) => `h-8 rounded-control px-3 text-body-sm font-medium transition-colors duration-(--motion-duration-fast) ${on ? 'bg-raised text-ink shadow-sm shadow-edge' : 'text-ink-muted hover:text-ink'}`;
+  const seg = 'inline-flex gap-1 rounded-row border border-line bg-sunken p-1';
+  const segBtn = (on: boolean) => `h-9 rounded-control px-3 text-body-sm font-semibold transition-colors duration-(--motion-duration-fast) ${on ? 'bg-raised text-ink shadow-sm shadow-edge' : 'text-ink-muted hover:text-ink'}`;
   const sel = 'h-9 rounded-control border border-line bg-panel px-2 text-body-sm text-ink';
+  const pill = s.status === 'in_review' ? ['Waiting', 'text-ink-muted'] : s.status === 'approved' ? ['Approved', 'text-status-approved'] : [s.status, 'text-ink-muted'];
+  const n = options.findIndex((o) => o.id === s.id) + 1;
   return (
-    <div className="grid gap-6">
-      <header className="sticky top-0 z-20 -mx-4 -mt-5 flex min-h-16 items-center gap-3 border-b border-line bg-canvas/90 px-4 py-2.5 backdrop-blur-md md:-mx-9 md:-mt-6 md:px-9">
-        <button type="button" onClick={onBack} aria-label="Back to screens" className="inline-flex size-10 shrink-0 items-center justify-center rounded-panel border border-line bg-raised text-ink shadow-sm shadow-edge hover:bg-sunken"><Icon name="back" size={18} /></button>
+    <div>
+      <header className="sticky top-0 z-20 -mx-4 -mt-5 flex min-h-14 items-center gap-2.5 border-b border-line bg-canvas/92 px-4 backdrop-blur-md md:-mx-9 md:-mt-6 md:min-h-16 md:px-9">
+        <button type="button" onClick={onBack} aria-label="Back to screens" className="inline-flex size-11 shrink-0 items-center justify-center rounded-row border border-line bg-panel/75 text-ink hover:bg-ink/6"><Icon name="back" size={18} /></button>
         <div className="min-w-0 flex-1">
-          <h2 className="truncate text-title-sm font-semibold text-ink">{s.title ?? s.id}</h2>
+          <h2 className="truncate text-title text-ink">{s.title ?? s.id}</h2>
           <p className="truncate font-mono text-code text-ink-muted">{repoKey(t.repo)}{t.kind === 'pr' ? `#${t.number}` : ''} · {t.ref}</p>
         </div>
-        <StatusChip status={s.status as never} />
+        <span className={`inline-flex h-6 shrink-0 items-center rounded-full border border-line px-2.25 text-caption font-[550] ${pill[1]}`}>{pill[0]}</span>
       </header>
-      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,23.75rem)]">
-        <div className="grid min-w-0 content-start gap-4">
-          <div className="flex flex-wrap items-center gap-2">
+      <div className="grid lg:grid-cols-[minmax(0,1fr)_23.75rem] lg:items-start lg:gap-9">
+        <div className="min-w-0">
+          <div className="mt-4.5 flex flex-wrap items-center gap-2.5">
             {options.length > 0 && (
               <div role="group" aria-label="Versions" className={seg}>
-                {options.map((v, i) => <button key={v.id} type="button" className={segBtn(v.id === s.id)} aria-pressed={v.id === s.id} title={v.id} onClick={() => onOpen(v.id)}>v{i + 1}</button>)}
+                {options.map((v, i) => <button key={v.id} type="button" className={`${segBtn(v.id === s.id)} px-3.5`} aria-pressed={v.id === s.id} title={v.id} onClick={() => onOpen(v.id)}>v{i + 1}</button>)}
               </div>
             )}
-            <div role="group" aria-label="Theme" className={seg}>
+            <div role="group" aria-label="Theme" className={`${seg} lg:hidden`}>
               {(['both', 'light', 'dark'] as const).map((x) => <button key={x} type="button" className={`${segBtn(view === x)} capitalize`} aria-pressed={view === x} onClick={() => setView(x)}>{x}</button>)}
             </div>
-            <div role="group" aria-label="Mode" className={seg}>
-              <button type="button" className={segBtn(!proto)} aria-pressed={!proto} onClick={() => setProto(false)}>Screen</button>
-              <button type="button" className={`${segBtn(proto)} inline-flex items-center gap-1`} aria-pressed={proto} onClick={() => setProto(true)}><Icon name="play" size={14} />Prototype</button>
-            </div>
-            {proto && s.states.length > 1 && (
-              <><label className="sr-only" htmlFor="dh-state">State</label>
-              <select id="dh-state" className={sel} value={state} onChange={(e) => setState(e.target.value)}>{s.states.map((x) => <option key={x}>{x}</option>)}</select></>
-            )}
-            {s.platforms.length > 1 && (
-              <><label className="sr-only" htmlFor="dh-platform">Platform</label>
-              <select id="dh-platform" className={sel} value={platform} onChange={(e) => setPlatform(e.target.value)}>{s.platforms.map((x) => <option key={x}>{x}</option>)}</select></>
-            )}
           </div>
           {proto
-            ? <div className="dh-canvas grid justify-items-center rounded-sheet border border-line p-6">{err ? <p className="text-body-sm text-reject">{err}</p> : <Frame html={html} title={`${s.id} prototype`} scale={0.8} />}</div>
+            ? <div className="dh-canvas mt-4 grid justify-items-center rounded-screen border border-line p-6">{err ? <p className="text-body-sm text-reject">{err}</p> : <Frame html={html} title={`${s.id} prototype`} scale={0.8} />}</div>
             : <Phones files={files} css={css} id={s.id} design={l.design} board themes={view === 'both' ? ['light', 'dark'] : [view]} />}
+          {!proto && view === 'both' && <p className="mt-2.5 text-center text-caption text-ink-muted lg:hidden">Swipe to compare light and dark.</p>}
         </div>
-        <aside aria-label="About this screen" className="grid min-w-0 content-start gap-5">
-          <div className="rounded-sheet border border-line bg-panel/75 p-4 shadow-md shadow-edge backdrop-blur-xl">
-            <p className="text-caption text-ink-muted">{s.id} · {s.states.length} {s.states.length === 1 ? 'state' : 'states'} · {s.platforms.join(', ')}</p>
-            <p className="mt-1 text-body font-semibold text-ink">{goal ? `“${goal}”` : s.title ?? s.id}</p>
-            {t.kind === 'pr' && t.title && <p className="mt-1 text-body-sm text-ink-muted">From #{t.number}: {t.title}</p>}
-          </div>
+        <aside aria-label="About this screen" className="min-w-0">
+          <div className="mt-4.5"><Asked loaded={l} item={{ by: 'agent' }} avatar why={goal ? `Goal: ${goal}` : `${s.states.length} ${s.states.length === 1 ? 'state' : 'states'} on ${s.platforms.join(', ')}.`} /></div>
           <ContrastCard design={l.design} />
           {diff && diff.some((d) => d !== 'no changes') && (
             <Group title="Changes" aside="this pull request">
@@ -228,20 +215,39 @@ function ScreenDetail({ l, files, css, s, options, checks, notes, onBack, onOpen
           )}
           <FilesCard loaded={l} />
           <CheckNote errors={errors} warnings={checks.length - errors} />
-          {checks.length > 0 && <Checks checks={checks} />}
           {options.length > 0 && l.target.writable && s.status === 'in_review' && (
-            <div className="grid gap-2">
-              <Button variant={picked.includes(s.id) ? 'approve' : 'quiet'} size="lg" onClick={() => onPick(s.id)} aria-pressed={picked.includes(s.id)}>{picked.includes(s.id) ? <><Icon name="check" size={16} />Keeping v{options.findIndex((o) => o.id === s.id) + 1}</> : `Use v${options.findIndex((o) => o.id === s.id) + 1}`}</Button>
+            <div className="mt-4.5 grid gap-2">
+              <Button variant={picked.includes(s.id) ? 'primary' : 'quiet'} size="lg" onClick={() => onPick(s.id)} aria-pressed={picked.includes(s.id)}>{picked.includes(s.id) ? `Keeping v${n}` : `Use v${n}`}</Button>
               <p className="text-caption text-ink-muted">Keep one version. The others are removed when you submit the review.</p>
             </div>
           )}
           {options.length === 0 && l.target.writable && s.status === 'in_review' && (
-            <div className="grid grid-cols-2 gap-2.5">
-              <Button variant="approve" size="lg" onClick={() => onPick(s.id)} aria-pressed={picked.includes(s.id)} disabled={errors > 0}><Icon name="check" size={18} />{picked.includes(s.id) ? 'Queued' : 'Approve'}</Button>
-              <Button variant="reject" size="lg" onClick={() => document.getElementById('dh-comment')?.focus()}>Ask for changes</Button>
+            <div className="mt-4.5 flex gap-2">
+              <Button variant="primary" size="lg" className="flex-1" onClick={() => onPick(s.id)} aria-pressed={picked.includes(s.id)} disabled={errors > 0}>{picked.includes(s.id) ? 'Queued' : 'Approve'}</Button>
+              <Button variant="quiet" size="lg" className="flex-1" onClick={() => { const d = document.getElementById('dh-more') as HTMLDetailsElement | null; if (d) d.open = true; document.getElementById('dh-comment')?.focus(); }}>Ask for changes</Button>
             </div>
           )}
-          <CommentsSection screen={s.id} notes={notes} team={team} writable={l.target.writable} />
+          <details id="dh-more" className="group mt-6" open={notes.length > 0 || undefined}>
+            <summary className="-ml-2 inline-flex h-9 cursor-pointer list-none items-center gap-1.5 rounded-control px-2 text-body-sm font-medium text-ink-muted hover:bg-ink/6 hover:text-ink">Details<Icon name="back" size={14} className="-rotate-90 transition-transform group-open:rotate-90" /></summary>
+            <div className="mt-3 grid gap-5">
+              <div className="flex flex-wrap items-center gap-2">
+                <div role="group" aria-label="Mode" className={seg}>
+                  <button type="button" className={segBtn(!proto)} aria-pressed={!proto} onClick={() => setProto(false)}>Screen</button>
+                  <button type="button" className={`${segBtn(proto)} inline-flex items-center gap-1`} aria-pressed={proto} onClick={() => setProto(true)}><Icon name="play" size={14} />Prototype</button>
+                </div>
+                {proto && s.states.length > 1 && (
+                  <><label className="sr-only" htmlFor="dh-state">State</label>
+                  <select id="dh-state" className={sel} value={state} onChange={(e) => setState(e.target.value)}>{s.states.map((x) => <option key={x}>{x}</option>)}</select></>
+                )}
+                {s.platforms.length > 1 && (
+                  <><label className="sr-only" htmlFor="dh-platform">Platform</label>
+                  <select id="dh-platform" className={sel} value={platform} onChange={(e) => setPlatform(e.target.value)}>{s.platforms.map((x) => <option key={x}>{x}</option>)}</select></>
+                )}
+              </div>
+              {checks.length > 0 && <Checks checks={checks} />}
+              <CommentsSection screen={s.id} notes={notes} team={team} writable={l.target.writable} />
+            </div>
+          </details>
         </aside>
       </div>
     </div>

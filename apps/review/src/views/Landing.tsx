@@ -7,7 +7,7 @@ import { Split, useNear, useRenders } from './Rendered';
 import story from './story.json';
 import { LINE, PAGE } from './story-consts';
 
-const H2 = 'text-[clamp(2rem,8.6vw,4rem)] leading-none font-semibold tracking-[-.045em] text-balance text-ink';
+const H2 = 'text-[clamp(2rem,calc((100vw-2.25rem)*.086),4rem)] leading-none font-[650] tracking-[-.045em] text-balance text-ink';
 const calm = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /** Short commit ids for the demo, from the message, so the same decision gives the same id. */
@@ -28,11 +28,11 @@ function useCopy() {
 }
 
 /** A terminal window. Terminals stay dark in both themes, as they are on most screens. */
-function Term({ title, children, className = '', right }: { title?: string; children: ReactNode; className?: string; right?: ReactNode }) {
+function Term({ title, children, className = '', right, tabs }: { title?: string; children: ReactNode; className?: string; right?: ReactNode; tabs?: ReactNode }) {
   return (
-    <div data-theme="dark" className={`flex min-w-0 flex-col overflow-hidden rounded-sheet border border-line bg-sunken text-ink shadow-lg shadow-edge ${className}`}>
-      <div className="flex h-10 items-center gap-1.5 border-b border-line px-4">
-        {[0, 1, 2].map((i) => <i key={i} className="size-2 rounded-full bg-line" />)}
+    <div data-theme="dark" className={`flex min-w-0 flex-col overflow-hidden rounded-sheet border border-line bg-canvas text-ink shadow-lg shadow-edge ${className}`}>
+      <div className="flex min-h-10 items-center gap-1.5 border-b border-line px-3.5 py-2.5">
+        {tabs ?? [0, 1, 2].map((i) => <i key={i} className="size-2.25 rounded-full bg-line" />)}
         {title && <span className="ml-2 truncate font-mono text-code text-ink-faint">{title}</span>}
         {right && <span className="ml-auto">{right}</span>}
       </div>
@@ -309,6 +309,11 @@ const DRIFT = [
   { label: 'New ledger', out: ['src/screens/Welcome.tsx welcome copy: #page/stack-2/start copy "Create a ledger" not found', 'drift: 1 errors, 0 warnings'] },
 ] as const;
 
+/** The generated file without its header comment, as the reader cares about the component. */
+const codeOf = (head: readonly string[]) => head.slice(head.findIndex((l) => !l.startsWith('//') && !l.startsWith('<!--')));
+/** Imports quiet, markup plain, logic in the accent, as on the canvas. */
+const tone = (l: string) => (!l.trim() || /^\s*(import|\$|✓|<link|\/\/)/.test(l) ? 'text-ink-faint' : /^\s*(<\/?[A-Za-z]|\/>)/.test(l) ? 'text-ink' : 'text-accent');
+
 function Code() {
   const [target, setTarget] = useState(0);
   const [edit, setEdit] = useState(0);
@@ -317,31 +322,29 @@ function Code() {
   return (
     <section id="code" className="scroll-mt-20 pt-16 md:pt-28">
       <h2 className={H2}>Approved means buildable.</h2>
-      <p className="mt-4 max-w-2xl text-body text-ink-muted"><code className="font-mono text-code text-ink">designhub gen</code> writes components from the files with no model in the loop. <code className="font-mono text-code text-ink">designhub drift</code> tells you when code and design part ways.</p>
+      <p className="mt-2.5 max-w-2xl text-body-lg text-ink-muted">designhub gen writes components from the files with no model in the loop. designhub drift tells you when code and design part ways.</p>
       <div className="mt-5.5 grid grid-cols-1 items-start gap-3 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
-        <Term right={
-          <span role="tablist" aria-label="Code target" className="flex gap-0.5">
-            {TARGETS.map((x, i) => <button key={x.id} type="button" role="tab" aria-selected={i === target} onClick={() => setTarget(i)} className={`h-7 rounded-sm px-2.5 text-caption ${i === target ? 'bg-raised text-ink' : 'text-ink-faint hover:text-ink'}`}>{x.label}</button>)}
+        <Term tabs={
+          <span role="tablist" aria-label="Code target" className="flex gap-1">
+            {TARGETS.map((x, i) => <button key={x.id} type="button" role="tab" aria-selected={i === target} onClick={() => setTarget(i)} className={`h-6.5 rounded-control px-2.5 text-caption ${i === target ? 'bg-ink/10 text-ink' : 'text-ink-faint hover:text-ink'}`}>{x.label}</button>)}
           </span>
         }>
-          <div className="border-b border-line px-4 py-2 font-mono text-code text-ink-muted">$ {t.cmd}<div>{t.file.path} {t.file.lines} lines</div></div>
-          <pre className="max-h-80 min-h-58 overflow-auto py-3 font-mono text-code leading-relaxed" tabIndex={0} aria-label={t.file.path}>
-            {t.file.head.map((l, i) => <div key={i} className="flex"><span className="w-9 shrink-0 pr-3 text-right text-ink-faint select-none">{i + 1}</span><span className="pr-4 whitespace-pre">{l}</span></div>)}
+          <pre className="max-h-80 min-h-57.5 overflow-auto px-4 py-3.5 font-mono text-code leading-[1.7]" tabIndex={0} aria-label={`${t.file.path}, from: ${t.cmd}`}>
+            {codeOf(t.file.head).map((l, i) => <div key={i} className={`whitespace-pre ${tone(l)}`}>{l || ' '}</div>)}
           </pre>
         </Term>
         <div className={`p-4.5 ${GLASS}`}>
-          <div className="truncate font-mono text-code text-ink-muted">$ designhub drift welcome · src/screens/Welcome.tsx</div>
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-            <span className="text-body-sm text-ink">Button label in code</span>
-            <div role="group" aria-label="Label in code" className="flex gap-1 rounded-panel border border-line bg-sunken p-1">
+          <div className="truncate font-mono text-code text-ink-muted">$ designhub drift · src/screens/Welcome.tsx</div>
+          <div className="mt-4 flex items-center gap-3.5">
+            <span className="flex-1 text-body text-ink">Button label in code</span>
+            <div role="group" aria-label="Label in code" className="flex gap-1 rounded-row border border-line bg-sunken p-1">
               {DRIFT.map((x, i) => <button key={x.label} type="button" aria-pressed={i === edit} onClick={() => setEdit(i)} className={`h-9 rounded-control px-3 text-body-sm ${i === edit ? 'bg-raised text-ink shadow-sm shadow-edge' : 'text-ink-muted'}`}>{x.label}</button>)}
             </div>
           </div>
-          <div aria-hidden className="mt-5 mb-4 flex h-11 items-center justify-center rounded-control text-body font-semibold text-on-approve transition-colors duration-(--motion-duration-base)" style={{ background: story.themes[0]!.primary }}>{d.label}</div>
-          <div className="grid gap-1 font-mono text-code [overflow-wrap:anywhere]">
-            {d.out.map((l) => <div key={l} className={edit ? 'text-reject' : 'text-status-approved'}>{edit ? '✗ ' : '✓ '}{l}</div>)}
+          <div aria-hidden className="mt-5.5 mb-4 flex h-11.5 items-center justify-center rounded-control text-body-lg font-semibold text-on-approve transition-colors duration-(--motion-duration-base)" style={{ background: story.themes[0]!.primary }}>{d.label}</div>
+          <div className="grid gap-1 font-mono text-body-sm [overflow-wrap:anywhere]">
+            {d.out.map((l) => <div key={l} className={edit ? 'text-status-review' : 'text-status-approved'}>{edit ? '✗ ' : '✓ '}{l}</div>)}
           </div>
-          <p className="mt-4 text-caption text-ink-muted">Drift also checks every node, component and link of the screen. It exits 1 on errors, so CI can fail the build.</p>
         </div>
       </div>
     </section>
@@ -402,7 +405,7 @@ export function Landing({ signedIn = false }: { signedIn?: boolean }) {
                 <span className="font-mono text-code text-ink-muted">0{i + 1}</span>
                 <b className="mt-2.5 text-title-sm text-ink">{s.t}</b>
                 <p className="text-body-sm text-ink-muted">{s.d}</p>
-                <code data-theme="dark" className="mt-2 rounded-panel bg-sunken px-3 py-2.5 font-mono text-code text-ink [overflow-wrap:anywhere]">{s.code}</code>
+                <code data-theme="dark" className="mt-2 rounded-panel bg-canvas px-3 py-2.5 font-mono text-code text-ink [overflow-wrap:anywhere]">{s.code}</code>
               </li>
             ))}
           </ol>

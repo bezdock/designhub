@@ -1,8 +1,8 @@
 {
   "$extensions": {
     "designhub": {
-      "status": "approved",
-      "by": "akhiakl"
+      "status": "in_review",
+      "by": "agent"
     }
   },
   "space": {
@@ -70,6 +70,12 @@
   },
   "radius": {
     "$type": "dimension",
+    "xs": {
+      "$value": {
+        "value": 6,
+        "unit": "px"
+      }
+    },
     "sm": {
       "$value": {
         "value": 4,
@@ -88,9 +94,22 @@
         "unit": "px"
       }
     },
+    "row": {
+      "$value": {
+        "value": 14,
+        "unit": "px"
+      },
+      "$description": "Selectable list rows"
+    },
     "xl": {
       "$value": {
         "value": 16,
+        "unit": "px"
+      }
+    },
+    "2xl": {
+      "$value": {
+        "value": 20,
         "unit": "px"
       }
     },
@@ -101,8 +120,26 @@
       "$value": "{radius.lg}"
     },
     "sheet": {
-      "$value": "{radius.xl}",
-      "$description": "Bottom sheets and the review card on phones"
+      "$value": "{radius.2xl}",
+      "$description": "Cards, lists and bottom sheets"
+    },
+    "key": {
+      "$value": "{radius.xs}",
+      "$description": "Keyboard hints"
+    },
+    "device": {
+      "$value": {
+        "value": 30,
+        "unit": "px"
+      },
+      "$description": "Phone frames around screen previews"
+    },
+    "screen": {
+      "$value": {
+        "value": 24,
+        "unit": "px"
+      },
+      "$description": "The screen inside a phone frame"
     }
   },
   "size": {

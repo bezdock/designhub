@@ -23,9 +23,9 @@ const FONTS = [
   { name: 'GeistMono', data: font('geist-mono/GeistMono-Regular.ttf'), weight: 400 },
 ];
 
-/** oklch(L% C H) to #rrggbb (sRGB, clamped). */
-export function oklchToHex(value) {
-  const m = /oklch\(\s*([\d.]+)%\s+([\d.]+)\s+([\d.]+)\s*\)/.exec(value);
+/** oklch(L% C H [/ alpha]) to #rrggbb (sRGB, clamped). A translucent colour is laid over `under`, itself an oklch() string. */
+export function oklchToHex(value, under) {
+  const m = /oklch\(\s*([\d.]+)%\s+([\d.]+)\s+([\d.]+)\s*(?:\/\s*([\d.]+)\s*)?\)/.exec(value);
   if (!m) throw new Error(`share-cards: not an oklch colour: ${value}`);
   const [L, C, H] = [Number(m[1]) / 100, Number(m[2]), (Number(m[3]) * Math.PI) / 180];
   const a = C * Math.cos(H), b = C * Math.sin(H);
@@ -38,7 +38,9 @@ export function oklchToHex(value) {
     -0.0041960863 * l - 0.7034186147 * mm + 1.707614701 * s,
   ];
   const gamma = (x) => (x <= 0.0031308 ? 12.92 * x : 1.055 * x ** (1 / 2.4) - 0.055);
-  return `#${lin.map((x) => Math.round(Math.min(1, Math.max(0, gamma(x))) * 255).toString(16).padStart(2, '0')).join('')}`;
+  const alpha = m[4] === undefined ? 1 : Number(m[4]);
+  const base = alpha < 1 && under ? oklchToHex(under).slice(1).match(/../g).map((x) => parseInt(x, 16) / 255) : [0, 0, 0];
+  return `#${lin.map((x, i) => Math.round((Math.min(1, Math.max(0, gamma(x))) * alpha + base[i] * (1 - alpha)) * 255).toString(16).padStart(2, '0')).join('')}`;
 }
 
 /** The dark theme's colours, resolved from design/generated/tokens.css. */
@@ -57,7 +59,7 @@ export function darkColors(css = readFileSync(resolve(dir, '../../design/generat
     const ref = /^var\(--([\w-]+)\)$/.exec(v);
     return ref ? resolveVar(ref[1], depth + 1) : v;
   };
-  const hex = (n) => oklchToHex(resolveVar(`color-${n}`));
+  const hex = (n) => oklchToHex(resolveVar(`color-${n}`), resolveVar('color-canvas'));
   return { canvas: hex('canvas'), ink: hex('ink'), muted: hex('ink-muted'), faint: hex('ink-faint'), line: hex('line'), accent: hex('accent') };
 }
 
