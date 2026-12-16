@@ -30,22 +30,21 @@ export function Start() {
   const n = done.filter(Boolean).length;
   const tick = (i: number, v = !done[i]) => setDone((d) => d.map((x, j) => (j === i ? v : x)));
   return (
-    <div className="mx-auto max-w-4xl">
+    <div>
       <div className="flex items-center gap-3">
-        <h1 className="text-display text-ink">Setup</h1>
         <span className={`ml-auto rounded-full border border-line px-2.5 py-0.5 text-caption ${n === 4 ? 'text-status-approved' : 'text-ink-muted'}`}>{n} of 4 done</span>
       </div>
-      <div className="mt-4 h-1 overflow-hidden rounded-full bg-sunken"><span className="block h-full bg-approve transition-[width] duration-(--motion-duration-slow)" style={{ width: `${n * 25}%` }} /></div>
+      <div className="mt-3 h-1 overflow-hidden rounded-full bg-sunken"><span className="block h-full bg-approve transition-[width] duration-(--motion-duration-slow)" style={{ width: `${n * 25}%` }} /></div>
       <p className="mt-6 text-body-sm font-medium text-ink-muted">Your agent</p>
       <div role="group" aria-label="Your agent" className="mt-2 flex gap-2 overflow-x-auto pb-1">
         {AGENTS.map((x) => (
           <button key={x.id} type="button" aria-pressed={agent === x.id} onClick={() => setAgent(x.id)}
-            className={`h-9 shrink-0 rounded-full border px-3.5 text-body-sm transition-colors duration-(--motion-duration-fast) ${agent === x.id ? 'border-ink bg-ink text-canvas' : 'border-line text-ink hover:bg-sunken'}`}>{x.label}</button>
+            className={`h-9 shrink-0 rounded-full border px-3.5 text-body-sm transition-colors duration-(--motion-duration-fast) ${agent === x.id ? 'border-ink bg-ink text-canvas' : 'border-line bg-panel/75 text-ink hover:bg-sunken'}`}>{x.label}</button>
         ))}
       </div>
       <ol className="mt-5 grid gap-3 md:grid-cols-2">
         {steps(agent).map((s, i) => (
-          <li key={s.title} className={`rounded-sheet border border-line bg-panel p-4 shadow-sm shadow-edge transition-opacity duration-(--motion-duration-slow) ${done[i] ? 'opacity-60' : ''}`}>
+          <li key={s.title} className={`rounded-sheet border border-line bg-panel/75 p-4 shadow-lg shadow-edge backdrop-blur-xl transition-opacity duration-(--motion-duration-slow) ${done[i] ? 'opacity-60' : ''}`}>
             <div className="flex items-start gap-3">
               <button type="button" aria-label={`Mark "${s.title}" done`} aria-pressed={done[i]} onClick={() => tick(i)}
                 className={`inline-flex size-6 shrink-0 items-center justify-center rounded-full border transition-colors duration-(--motion-duration-fast) ${done[i] ? 'border-approve bg-approve text-on-approve' : 'border-line-strong'}`}>

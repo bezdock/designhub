@@ -5,7 +5,7 @@ test('screens board renders every screen and opens a clickable prototype', async
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   await page.goto('/app?demo');
-  await page.getByRole('button', { name: /^Screens/ }).first().click();
+  await page.getByRole('navigation', { name: 'Views' }).first().getByRole('button', { name: 'Repos' }).click();
   const board = page.getByRole('list', { name: 'Screens' });
   await expect(board.getByRole('button', { name: /^Open screen/ })).toHaveCount(8);
   await expect(board.locator('iframe').first()).toBeVisible();
@@ -20,7 +20,7 @@ test('screens board renders every screen and opens a clickable prototype', async
 
 test('variants and comments show on the screen', async ({ page }) => {
   await page.goto('/app?demo');
-  await page.getByRole('button', { name: /^Screens/ }).first().click();
+  await page.getByRole('navigation', { name: 'Views' }).first().getByRole('button', { name: 'Repos' }).click();
   await page.getByRole('button', { name: 'Open screen landing', exact: true }).click();
   const variants = page.getByRole('region', { name: 'Variants' });
   await expect(variants.getByRole('button', { name: 'Show landing.b' })).toBeVisible();
@@ -30,14 +30,14 @@ test('variants and comments show on the screen', async ({ page }) => {
   // picking the other version swaps the pick instead of keeping both
   await variants.getByRole('button', { name: 'Use this one' }).click();
   await expect(page.getByRole('region', { name: 'Review' })).toContainText('1 approve');
-  await page.getByRole('button', { name: 'Screens', exact: true }).last().click();
+  await page.getByRole('tab', { name: 'Screens' }).click();
   await page.getByRole('button', { name: 'Open screen ledger', exact: true }).click();
   await expect(page.getByRole('region', { name: 'Comments' }).getByRole('listitem')).not.toHaveCount(0);
 });
 
 test('a reviewer comments on a screen and resolves another; both land in one commit', async ({ page }) => {
   await page.goto('/app?demo');
-  await page.getByRole('button', { name: /^Screens/ }).first().click();
+  await page.getByRole('navigation', { name: 'Views' }).first().getByRole('button', { name: 'Repos' }).click();
   await page.getByRole('button', { name: 'Open screen ledger', exact: true }).click();
   const comments = page.getByRole('region', { name: 'Comments' });
   await comments.getByLabel('On').fill('ledger#balance');

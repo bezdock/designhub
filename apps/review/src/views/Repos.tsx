@@ -1,0 +1,112 @@
+import type { ReactNode } from 'react';
+import type { Loaded } from '../lib/model';
+import { repoKey, type Target } from '../lib/source';
+import type { View } from '../lib/route';
+
+const GLASS = 'rounded-sheet border border-line bg-panel/75 shadow-lg shadow-edge backdrop-blur-xl';
+const PARTS = [['screens', 'Screens'], ['components', 'Components'], ['icons', 'Icons'], ['flows', 'Flows']] as const;
+
+interface Repo { name: string; targets: { key: string; loaded: Loaded }[] }
+
+/** One card per connected repo, from the design/ folders the app read: what waits for review, what is approved, open pull requests. */
+export function Repos({ entries, waiting, current, onPick, part, onPart, children }: {
+  entries: { key: string; loaded: Loaded }[];
+  /** items waiting in the inbox, per repo */
+  waiting: Map<string, number>;
+  current?: string;
+  onPick: (key: string) => void;
+  part: View;
+  onPart: (v: View) => void;
+  children: ReactNode;
+}) {
+  const repos = new Map<string, Repo>();
+  for (const e of entries) {
+    const name = repoKey(e.loaded.target.repo);
+    const r = repos.get(name) ?? { name, targets: [] };
+    r.targets.push(e);
+    repos.set(name, r);
+  }
+  const on = part === 'repos' ? 'screens' : part;
+  return (
+    <>
+      <p className="text-body-sm text-ink-muted">Each repo keeps its design in a <code className="font-mono text-code text-ink">design/</code> folder.</p>
+      <ul className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+        {[...repos.values()].map((r) => {
+          const main = r.targets.find((t) => t.loaded.target.kind !== 'pr') ?? r.targets[0]!;
+          const d = main.loaded.design;
+          const approved = main.loaded.items.filter((i) => i.status === 'approved').length;
+          const prs = r.targets.filter((t) => t.loaded.target.kind === 'pr');
+          const sel = r.targets.some((t) => t.key === current);
+          return (
+            <li key={r.name}>
+              <button type="button" onClick={() => onPick(main.key)} aria-pressed={sel}
+                className={`block w-full p-4 text-left transition-shadow duration-(--motion-duration-fast) ${GLASS} ${sel ? 'ring-2 ring-accent/45' : 'hover:shadow-xl'}`}>
+                <span className="flex items-baseline justify-between gap-3">
+                  <b className="truncate font-mono text-body-sm font-semibold text-ink">{r.name}</b>
+                  <span className="shrink-0 text-caption text-ink-muted">{main.loaded.target.ref}</span>
+                </span>
+                <span className="mt-3 grid grid-cols-4 gap-1.5 rounded-panel bg-sunken p-2.5 text-center">
+                  {[['Screens', main.loaded.items.filter((i) => i.kind === 'screen').length], ['Tokens', d.tokenFiles.length], ['Components', d.contracts.length], ['Icons', d.icons.length]].map(([k, n]) => (
+                    <span key={k} className="grid gap-0.5"><b className="text-title-sm font-semibold text-ink">{n}</b><span className="truncate text-caption text-ink-muted">{k}</span></span>
+                  ))}
+                </span>
+                <span className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-body-sm">
+                  <span className="text-ink-muted"><b className="font-semibold text-ink">{waiting.get(r.name) ?? 0}</b> waiting</span>
+                  <span className="text-ink-muted"><b className="font-semibold text-ink">{approved}</b> approved</span>
+                  <span className="text-ink-muted"><b className="font-semibold text-ink">{prs.length}</b> open {prs.length === 1 ? 'pull request' : 'pull requests'}</span>
+                </span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+
+      {(() => {
+        const prs = entries.filter((e) => e.loaded.target.kind === 'pr');
+        if (!prs.length) return null;
+        return (
+          <section className="mt-6">
+            <h2 className="flex justify-between text-caption font-semibold text-ink-muted"><span>Open pull requests</span><span>from GitHub</span></h2>
+            <ul className={`mt-2.5 divide-y divide-line px-4 ${GLASS}`}>
+              {prs.map((e) => (
+                <li key={e.key} className="flex items-start gap-3 py-3">
+                  <span aria-hidden className="mt-2 size-1.5 shrink-0 rounded-full bg-accent" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-body-sm text-ink">{label(e.loaded.target)}</span>
+                    <span className="block truncate font-mono text-code text-ink-muted">{repoKey(e.loaded.target.repo)} · {e.loaded.target.ref}</span>
+                  </span>
+                  <span className="shrink-0 text-caption text-ink-muted">{e.loaded.pending.length} in review</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        );
+      })()}
+
+      <section className="mt-8">
+        <div role="tablist" aria-label="Design" className="flex w-fit gap-1 rounded-panel border border-line bg-sunken p-1">
+          {PARTS.map(([id, l]) => (
+            <button key={id} type="button" role="tab" aria-selected={on === id} onClick={() => onPart(id)}
+              className={`h-9 rounded-control px-3 text-body-sm font-medium ${on === id ? 'bg-raised text-ink shadow-sm shadow-edge' : 'text-ink-muted hover:text-ink'}`}>{l}</button>
+          ))}
+        </div>
+        <div className="mt-5">{children}</div>
+      </section>
+
+      <div data-theme="dark" className="mt-8 overflow-hidden rounded-sheet border border-line bg-canvas text-ink">
+        <div className="flex h-10 items-center gap-1.5 border-b border-line px-4">
+          {[0, 1, 2].map((i) => <i key={i} className="size-2 rounded-full bg-line" />)}
+          <span className="ml-2 font-mono text-code text-ink-faint">add another repo</span>
+        </div>
+        <div className="p-4 font-mono text-code">
+          <div>$ npx @bezdock/designhub init</div>
+          <div className="text-ink-muted">Then install the DesignHub GitHub App on the repo, and it shows up here.</div>
+        </div>
+      </div>
+    </>
+  );
+}
+
+function label(t: Target) {
+  return t.kind === 'pr' ? `#${t.number} ${t.title ?? t.ref}` : t.ref;
+}

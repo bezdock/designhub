@@ -7,7 +7,7 @@ import { Icon } from '../ui/Icon';
 import { KIND_LABEL } from '../ui/ItemRow';
 import { ScreenReview } from './Screens';
 import { StatusChip } from '../ui/StatusChip';
-import { ComponentPreview, ContractFacts, ContrastTable, DiffRows, IconPreview, Section, Thumb, TokenPreview, TokenTable } from './previews';
+import { ComponentPreview, ContractFacts, ContrastTable, DiffRows, IconPreview, Section, TokenPreview, TokenTable } from './previews';
 import { FlowGraph } from './FlowGraph';
 
 export interface DetailProps {
@@ -19,8 +19,6 @@ export interface DetailProps {
   setNote: (s: string) => void;
   position: number;
   total: number;
-  onBack: () => void;
-  onMove: (d: number) => void;
   onApprove: () => void;
   onStartReject: () => void;
   onReject: () => void;
@@ -50,58 +48,34 @@ export function Detail(p: DetailProps) {
   const swipe = useSwipe(pending && !p.rejecting, (dir) => { if (dir > 0) { if (canApprove) p.onApprove(); } else p.onStartReject(); });
 
   return (
-    <article ref={top} aria-label={`${KIND_LABEL[item.kind]} ${item.name}`} className="min-w-0 pb-28 md:pb-10">
-      {/* phone: back to the list, where you are in the queue, previous and next */}
-      <div className="sticky top-0 z-20 flex h-14 items-center gap-1 border-b border-line bg-canvas/80 px-2 backdrop-blur-md md:hidden">
-        <button type="button" onClick={p.onBack} className="inline-flex h-11 items-center gap-1 rounded-control pr-2 text-body-sm font-medium text-ink">
-          <Icon name="back" />Inbox
-        </button>
-        <span className="ml-auto pr-1 text-body-sm text-ink-muted"><span className="text-ink">{p.position + 1}</span> of {p.total}</span>
-        <button type="button" aria-label="Previous item" disabled={p.position <= 0} onClick={() => p.onMove(-1)} className="inline-flex size-11 items-center justify-center rounded-control text-ink disabled:opacity-30"><Icon name="up" /></button>
-        <button type="button" aria-label="Next item" disabled={p.position >= p.total - 1} onClick={() => p.onMove(1)} className="inline-flex size-11 items-center justify-center rounded-control text-ink disabled:opacity-30"><Icon name="down" /></button>
-      </div>
-
-      {/* phone: the item is a card you can swipe; desktop: a sticky header */}
-      <div className="max-md:px-3 max-md:pt-3">
-        <header
-          {...swipe.handlers}
-          style={swipe.style}
-          className="relative bg-canvas max-md:touch-pan-y max-md:overflow-hidden max-md:rounded-sheet max-md:border max-md:border-line max-md:bg-raised max-md:shadow-lg max-md:shadow-edge md:sticky md:top-0 md:z-10 md:border-b md:border-line md:bg-canvas/85 md:px-8 md:py-5 md:backdrop-blur-md"
-        >
-          <div className="dh-canvas flex h-36 items-center justify-center border-b border-line md:hidden"><Thumb design={l.design} item={item} size="lg" /></div>
-          <div className="flex max-w-5xl items-center justify-between gap-6 max-md:p-4">
-            <div className="flex min-w-0 items-center gap-4">
-              <span className="max-md:hidden"><Thumb design={l.design} item={item} size="lg" /></span>
-              <div className="min-w-0">
-                <p className="text-caption text-ink-muted">{KIND_LABEL[item.kind]}{change ? ` · ${change === 'added' ? 'new in this pull request' : 'changed in this pull request'}` : ''}</p>
-                <h2 className="mt-0.5 font-mono text-title break-words text-ink">{item.name}</h2>
-                <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
-                  <StatusChip status={item.status} />
-                  <span className="font-mono text-code break-all text-ink-faint">{item.path}</span>
-                </div>
-                {p.queued && (
-                  <p className="mt-1.5 flex items-center gap-2 text-body-sm text-ink-muted">
-                    Queued to {p.queued}. Nothing is written until you submit the review.
-                    <button type="button" onClick={p.onUndo} className="text-ink underline underline-offset-2">Undo</button>
-                  </p>
-                )}
-              </div>
-            </div>
-            {pending && !p.rejecting && (
-              <div className="hidden shrink-0 gap-2 md:flex">
-                <Button variant="reject" kbd="r" onClick={p.onStartReject} disabled={p.busy}><Icon name="x" size={16} />Reject</Button>
-                <Button variant="approve" kbd="a" onClick={p.onApprove} disabled={!canApprove} loading={p.busy}><Icon name="check" size={16} />Approve</Button>
-              </div>
-            )}
+    <article ref={top} aria-label={`${KIND_LABEL[item.kind]} ${item.name}`} className="min-w-0">
+      {/* the item: a big title, where it lives, then the decision. On phones the card swipes. */}
+      <header {...swipe.handlers} style={swipe.style} className="relative max-md:touch-pan-y">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <h2 className="min-w-0 text-[clamp(1.75rem,8.4vw,2.75rem)] leading-none font-semibold tracking-[-.04em] break-words text-ink md:text-[clamp(2.5rem,4.4vw,3.75rem)]">{item.name}</h2>
+          <span className="inline-flex h-6 items-center rounded-full border border-line px-2.5 text-caption font-medium text-ink">{KIND_LABEL[item.kind]}{change ? ` · ${change === 'added' ? 'new' : 'changed'}` : ''}</span>
+          <StatusChip status={item.status} />
+        </div>
+        <p className="mt-2 font-mono text-code break-all text-ink-muted">{item.path}</p>
+        {p.queued && (
+          <p className="mt-2 flex items-center gap-2 text-body-sm text-ink-muted">
+            Queued to {p.queued}. Nothing is written until you submit the review.
+            <button type="button" onClick={p.onUndo} className="text-ink underline underline-offset-2">Undo</button>
+          </p>
+        )}
+        {/* swipe stamps */}
+        <span aria-hidden className="pointer-events-none absolute top-0 right-0 rounded-control border-2 border-approve px-2 py-0.5 text-title-sm text-status-approved uppercase md:hidden" style={{ opacity: swipe.right }}>{canApprove ? 'Approve' : 'Blocked'}</span>
+        <span aria-hidden className="pointer-events-none absolute top-0 right-0 rounded-control border-2 border-reject px-2 py-0.5 text-title-sm text-status-deprecated uppercase md:hidden" style={{ opacity: swipe.left }}>Reject</span>
+        {pending && !p.rejecting && (
+          <div className="mt-5 grid grid-cols-2 gap-2.5 md:max-w-xl">
+            <Button variant="approve" size="lg" kbd="a" onClick={p.onApprove} disabled={!canApprove} loading={p.busy}><Icon name="check" size={18} />Approve</Button>
+            <Button variant="reject" size="lg" kbd="r" onClick={p.onStartReject} disabled={p.busy}><Icon name="x" size={18} />Reject</Button>
           </div>
-          {/* swipe stamps */}
-          <span aria-hidden className="pointer-events-none absolute top-4 left-4 rounded-control border-2 border-approve px-2 py-0.5 text-title-sm text-status-approved uppercase md:hidden" style={{ opacity: swipe.right }}>{canApprove ? 'Approve' : 'Blocked'}</span>
-          <span aria-hidden className="pointer-events-none absolute top-4 right-4 rounded-control border-2 border-reject px-2 py-0.5 text-title-sm text-status-deprecated uppercase md:hidden" style={{ opacity: swipe.left }}>Reject</span>
-        </header>
-        {pending && !p.rejecting && <p className="mt-2 text-center text-caption text-ink-faint md:hidden">Swipe right to approve, left to reject</p>}
-      </div>
+        )}
+        {pending && !p.rejecting && <p className="mt-2 text-caption text-ink-faint md:hidden">Or swipe right to approve, left to reject. {p.position + 1} of {p.total}.</p>}
+      </header>
 
-      <div className="grid max-w-5xl gap-8 px-4 pt-6 md:px-8 md:pt-8">
+      <div className="mt-8 grid max-w-5xl gap-8">
         {p.hint}
         {p.rejecting && (
           <>
@@ -152,13 +126,6 @@ export function Detail(p: DetailProps) {
         <div><Body {...p} /><Reach loaded={l} item={item} /></div>
       </div>
 
-      {/* phone: decisions within thumb reach */}
-      {pending && !p.rejecting && (
-        <div className="fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-20 grid grid-cols-2 gap-2 rounded-sheet border border-line bg-raised/90 p-2 shadow-lg shadow-edge backdrop-blur-md md:hidden">
-          <Button variant="reject" size="lg" onClick={p.onStartReject} disabled={p.busy}><Icon name="x" size={18} />Reject</Button>
-          <Button variant="approve" size="lg" onClick={p.onApprove} disabled={!canApprove} loading={p.busy}><Icon name="check" size={18} />Approve</Button>
-        </div>
-      )}
     </article>
   );
 }

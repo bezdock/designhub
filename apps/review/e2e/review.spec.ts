@@ -29,7 +29,7 @@ test('every view and item has its own address, so Back and shared links work', a
   await page.getByRole('option', { name: /badge/ }).click();
   await expect(page).toHaveURL(/\/app\/review\/component\/badge\?demo$/);
   await expect(page).toHaveTitle('badge · Inbox · DesignHub');
-  await page.keyboard.press('2');
+  await page.keyboard.press('3');
   await expect(page).toHaveURL(/\/app\/tokens\?demo$/);
   await page.goBack();
   await expect(page.getByRole('heading', { level: 2, name: 'badge', exact: true })).toBeVisible();
@@ -90,14 +90,16 @@ test('approve all empties the PR, then default-branch leftovers surface', async 
 });
 
 test('catalog views render tokens, contrast, components, icons and flows', async ({ page }) => {
-  await page.keyboard.press('2');
+  await page.keyboard.press('3');
   await expect(page.getByRole('heading', { name: 'Contrast pairs' })).toBeVisible();
   await expect(page.getByText('text.default', { exact: true }).first()).toBeVisible();
-  await page.keyboard.press('4');
+  await page.keyboard.press('2');
+  await page.getByRole('tab', { name: 'Components' }).click();
+  await expect(page).toHaveURL(/\/app\/components\?demo$/);
   await expect(page.getByTestId('cell-dark-primary-hover')).toBeVisible();
-  await page.keyboard.press('3');
+  await page.getByRole('tab', { name: 'Icons' }).click();
   await expect(page.getByRole('img', { name: 'check 24px on dark' })).toBeVisible();
-  await page.keyboard.press('5');
+  await page.getByRole('tab', { name: 'Flows' }).click();
   await expect(page.getByTestId('flow-graph').getByText('Sign up')).toBeVisible();
 });
 
@@ -114,12 +116,11 @@ test('app follows the system theme, light or dark', async ({ page }) => {
 test.describe('phone', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 
-  test('list, then detail with thumb-reach actions, no sideways scroll', async ({ page }) => {
+  test('the item first, the list under it, decisions in reach, no sideways scroll', async ({ page }) => {
     const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
     expect(await overflow()).toBeLessThanOrEqual(0);
     await page.getByRole('option', { name: /badge/ }).click();
     await expect(page.getByRole('heading', { level: 2, name: 'badge', exact: true })).toBeVisible();
-    await expect(page.getByRole('listbox').first()).toBeHidden();
     expect(await overflow()).toBeLessThanOrEqual(0);
     const approve = page.getByRole('button', { name: 'Approve', exact: true });
     await expect(approve).toBeInViewport();
@@ -132,12 +133,10 @@ test.describe('phone', () => {
     await expect(page.getByTestId('log')).toContainText('Submitted 1 decision');
     await page.getByRole('button', { name: 'Inbox' }).first().click();
     await expect(rows(page)).toHaveCount(24);
-    const nav = page.getByRole('navigation', { name: 'Views' });
-    for (const v of ['Tokens', 'Components', 'Icons', 'Flows']) {
-      // Icons and Flows sit behind More, so the bar stays one row
-      if (v === 'Icons' || v === 'Flows') await nav.locator('[aria-expanded]').click();
-      await nav.getByRole('button', { name: v, exact: true }).first().click();
-      await expect(page).toHaveURL(new RegExp(`/app/${v.toLowerCase()}\\?demo$`));
+    const nav = page.getByRole('navigation', { name: 'Views' }).last();
+    for (const v of ['Repos', 'Tokens', 'Setup']) {
+      await nav.getByRole('button', { name: v, exact: true }).click();
+      await expect(page).toHaveURL(new RegExp(`/app/${v === 'Setup' ? 'start' : v.toLowerCase()}\\?demo$`));
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
       expect(await overflow(), v).toBeLessThanOrEqual(0);
     }
@@ -150,7 +149,12 @@ test('landing explains the product and its demos respond', async ({ page }) => {
   // the hero steps jump; the review pane renders the sample screen in light and dark
   await page.getByRole('group', { name: 'Steps' }).getByRole('button', { name: /Review/ }).click();
   await expect(page.getByText('Opened pull request #12')).toBeVisible();
-  await expect(page.getByRole('img', { name: 'welcome, light and dark' }).first().locator('iframe')).toHaveCount(2);
+  await expect(page.getByRole('img', { name: 'ledger, light and dark' }).first().locator('iframe')).toHaveCount(2);
+  // the theme switch overrides the system theme and remembers it
+  await page.getByRole('button', { name: 'Dark theme' }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await page.getByRole('button', { name: 'System theme' }).click();
+  await expect(page.locator('html')).not.toHaveAttribute('data-theme');
   // the review demo takes the keys and submits one commit
   const queue = page.getByRole('list', { name: 'Screens in review' });
   await queue.scrollIntoViewIfNeeded();

@@ -77,3 +77,18 @@
 @keyframes dh-sweep-clip { from { clip-path: inset(0 0 0 22%); } to { clip-path: inset(0 0 0 78%); } }
 @keyframes dh-sweep-seam { from { left: 22%; } to { left: 78%; } }
 @media (prefers-reduced-motion: reduce) { .dh-dark-half, .dh-seam, .dh-caret, .dh-blink, .dh-beat, .dh-enter { animation: none !important; } }
+
+/* Landing hero: the line between two panes, with a dot that runs along it when a change moves on. Vertical on phones. */
+.dh-wire { display: flex; justify-content: center; height: var(--spacing-6); }
+.dh-wire i { position: relative; width: 2px; height: 100%; background: var(--color-line); }
+.dh-wire i::after { content: ""; position: absolute; left: calc(var(--space-1) * -0.75); top: 0; width: var(--space-2); height: var(--space-2); border-radius: 50%; background: var(--color-accent); opacity: 0; }
+.dh-wire[data-on] i::after { animation: dh-run-y calc(var(--motion-duration-slow) * 4) var(--motion-ease-standard) both; }
+@keyframes dh-run-y { 0% { top: 0; opacity: 0; } 15%, 85% { opacity: 1; } 100% { top: calc(100% - var(--space-2)); opacity: 0; } }
+@media (min-width: 64rem) {
+  .dh-wire { height: auto; align-items: center; }
+  .dh-wire i { width: 100%; height: 2px; }
+  .dh-wire i::after { top: calc(var(--space-1) * -0.75); left: 0; }
+  .dh-wire[data-on] i::after { animation-name: dh-run-x; }
+}
+@keyframes dh-run-x { 0% { left: 0; opacity: 0; } 15%, 85% { opacity: 1; } 100% { left: calc(100% - var(--space-2)); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .dh-wire i::after { display: none; } }

@@ -12,25 +12,28 @@ import { Button } from './ui/Button';
 import { ItemRow } from './ui/ItemRow';
 import { Icon, type IconName, Mark } from './ui/Icon';
 import { Kbd } from './ui/Kbd';
-import { Catalog } from './views/Catalog';
+import { Catalog, type CatalogView } from './views/Catalog';
 import { Screens } from './views/Screens';
 import { Detail } from './views/Detail';
 import { Thumb } from './views/previews';
 import { SignIn } from './views/SignIn';
+import { Repos } from './views/Repos';
 import { Start } from './views/Start';
+import { ThemeSwitch } from './ui/ThemeSwitch';
 import { type LoadStep, LoadingInbox } from './views/Shell';
 
-const VIEWS: { id: View; label: string; key: string; icon: IconName }[] = [
+const NAV: { id: View; label: string; key: string; icon: IconName }[] = [
   { id: 'inbox', label: 'Inbox', key: '1', icon: 'inbox' },
-  { id: 'screens', label: 'Screens', key: '6', icon: 'screens' },
-  { id: 'tokens', label: 'Tokens', key: '2', icon: 'tokens' },
-  { id: 'icons', label: 'Icons', key: '3', icon: 'icons' },
-  { id: 'components', label: 'Components', key: '4', icon: 'components' },
-  { id: 'flows', label: 'Flows', key: '5', icon: 'flows' },
-  { id: 'start', label: 'Setup', key: '7', icon: 'start' },
+  { id: 'repos', label: 'Repos', key: '2', icon: 'repos' },
+  { id: 'tokens', label: 'Tokens', key: '3', icon: 'tokens' },
+  { id: 'start', label: 'Setup', key: '4', icon: 'start' },
 ];
-/** Phones show four views in the tab bar; the rest sit behind More, so the bar stays one row at 320px. */
-const PHONE_TABS: View[] = ['inbox', 'screens', 'tokens', 'components'];
+const LABEL: Record<View, string> = { inbox: 'Inbox', repos: 'Repos', screens: 'Screens', tokens: 'Tokens', icons: 'Icons', components: 'Components', flows: 'Flows', start: 'Setup' };
+/** Screens, components, icons and flows are parts of a repo: they open under Repos. */
+const IN_REPOS: View[] = ['repos', 'screens', 'components', 'icons', 'flows'];
+const navOf = (v: View): View => (IN_REPOS.includes(v) ? 'repos' : v);
+const KINDS = [['screen', 'Screens'], ['token', 'Tokens'], ['component', 'Components'], ['icon', 'Icons'], ['flow', 'Flows']] as const;
+const kindOf = (k: ReviewItem['kind']) => (k === 'tokens' ? 'token' : k);
 
 interface Entry { key: string; loaded: Loaded }
 /** A decision waiting for "Submit review". Keyed by `${entry key}|${item id}`. */
@@ -73,7 +76,7 @@ export function App() {
   const [initial] = useState(() => readRoute());
   const [view, setView] = useState<View>(initial.view);
   const [screen, setScreen] = useState(initial.screen);
-  const [more, setMore] = useState(false);
+  const [filter, setFilter] = useState('all');
   const [hintSeen, setHintSeen] = useState(() => { try { return localStorage.getItem('dh-demo-hint') === '1'; } catch { return false; } });
   const [sel, setSel] = useState<{ key: string; id: string }>();
   const [catalogKey, setCatalogKey] = useState<string>();
@@ -147,7 +150,13 @@ export function App() {
       .map((e) => ({ ...e, items: e.loaded.target.kind === 'pr' ? e.loaded.pending : e.loaded.pending.filter((i) => !inPr.has(`${repoKey(e.loaded.target.repo)}|${i.id}`)) }))
       .filter((e) => e.items.length);
   }, [entries]);
-  const flat = useMemo(() => inbox.flatMap((e) => e.items.map((item) => ({ key: e.key, item }))), [inbox]);
+  const repoNames = useMemo(() => [...new Set(inbox.map((e) => repoKey(e.loaded.target.repo)))], [inbox]);
+  const shown = useMemo(() => inbox
+    .filter((e) => !filter.startsWith('repo:') || repoKey(e.loaded.target.repo) === filter.slice(5))
+    .map((e) => ({ ...e, items: filter.startsWith('kind:') ? e.items.filter((i) => kindOf(i.kind) === filter.slice(5)) : e.items }))
+    .filter((e) => e.items.length), [inbox, filter]);
+  const flat = useMemo(() => shown.flatMap((e) => e.items.map((item) => ({ key: e.key, item }))), [shown]);
+  const total = useMemo(() => inbox.reduce((n, e) => n + e.items.length, 0), [inbox]);
   const [lastIndex, setLastIndex] = useState(0);
   useEffect(() => {
     if (!flat.length) { setSel(undefined); setOpen(false); return; }
@@ -180,12 +189,12 @@ export function App() {
     addEventListener('popstate', onPop);
     return () => removeEventListener('popstate', onPop);
   }, [flat]);
-  const label = VIEWS.find((v) => v.id === view)!.label;
+  const label = LABEL[view];
   useEffect(() => {
     const name = view === 'inbox' && open && item ? item.name : view === 'screens' ? screen : undefined;
     document.title = `${name ? `${name} · ` : ''}${label} · DesignHub`;
   }, [view, open, item, screen, label]);
-  const go = useCallback((v: View) => { setView(v); setOpen(false); setMore(false); if (v === 'screens') setScreen(undefined); }, []);
+  const go = useCallback((v: View) => { setView(v); setOpen(false); if (v === 'screens') setScreen(undefined); }, []);
 
   const move = useCallback((d: number) => {
     if (!flat.length) return;
@@ -262,16 +271,16 @@ export function App() {
     move(1);
   }, [current, item, note, queueUp, move]);
   const approveAll = useCallback(() => {
-    const e = inbox.find((x) => x.key === current?.key) ?? inbox[0];
+    const e = shown.find((x) => x.key === current?.key) ?? shown[0];
     // a screen variant is picked one at a time; approving the screen itself drops its variants
     if (e) queueUp(e, e.items.filter((i) => !i.variantOf), { action: 'approve' });
-  }, [inbox, current, queueUp]);
+  }, [shown, current, queueUp]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
       if (t.closest('input, textarea, select') || e.metaKey || e.ctrlKey || e.altKey) return;
-      const v = VIEWS.find((x) => x.key === e.key);
+      const v = NAV.find((x) => x.key === e.key);
       if (v) { go(v.id); return; }
       if (view !== 'inbox') return;
       if (e.key === 'j' || e.key === 'ArrowDown') { e.preventDefault(); move(1); }
@@ -296,48 +305,46 @@ export function App() {
 
   const repoCount = new Set(entries.map((e) => repoKey(e.loaded.target.repo))).size;
   const position = flat.findIndex((f) => f.key === sel?.key && f.item.id === sel?.id);
-  const detailOpen = view === 'inbox' && open && !!item;
+  const nav = navOf(view);
+  const waiting = new Map<string, number>();
+  for (const e of inbox) waiting.set(repoKey(e.loaded.target.repo), (waiting.get(repoKey(e.loaded.target.repo)) ?? 0) + e.items.length);
+  const bar = 'sticky top-0 z-20 flex min-h-14 shrink-0 items-center gap-2.5 border-b border-line bg-canvas/90 px-4 backdrop-blur-md md:min-h-16 md:px-9';
+  const page = 'min-w-0 flex-1 px-4 pt-5 pb-36 md:px-9 md:pt-6 md:pb-14';
+  const title = 'text-title-sm font-semibold tracking-tight text-ink md:text-title';
+  const chips: [string, string, number][] = [
+    ['all', 'All', total],
+    ...KINDS.map(([k, l]): [string, string, number] => [`kind:${k}`, l, inbox.reduce((n, e) => n + e.items.filter((i) => kindOf(i.kind) === k).length, 0)]).filter((c) => c[2] > 0),
+    ...(repoNames.length > 1 ? repoNames.map((r): [string, string, number] => [`repo:${r}`, r, waiting.get(r) ?? 0]) : []),
+  ];
+  const account = login && (
+    <div className="flex items-center gap-2.5 text-body-sm">
+      <span aria-hidden className="inline-flex size-8 shrink-0 items-center justify-center rounded-full border border-line bg-sunken text-caption font-semibold text-ink uppercase">{login.slice(0, 1)}</span>
+      <span className="min-w-0 flex-1 truncate text-ink" title={`Signed in as @${login}`}>@{login}<span className="block text-caption text-ink-muted">{source.mode === 'demo' ? 'Demo' : 'GitHub'}</span></span>
+      {source.mode === 'github' && (
+        <button type="button" aria-label="Sign out" title="Sign out" onClick={() => { void signOut().then(() => location.assign('/')); }}
+          className="inline-flex size-9 shrink-0 items-center justify-center rounded-control text-ink-muted hover:bg-sunken hover:text-ink"><Icon name="out" /></button>
+      )}
+    </div>
+  );
 
   return (
-    <div className="min-h-dvh min-w-0 md:grid md:h-dvh md:grid-cols-[15rem_minmax(0,1fr)]">
-      <nav aria-label="Views" className="hidden min-h-0 flex-col gap-0.5 border-r border-line bg-panel px-3 py-4 md:flex">
-        <span className="flex items-center gap-2.5 px-2.5 py-1.5 text-title-sm text-ink"><Mark size={22} />DesignHub</span>
+    <div className="min-h-dvh min-w-0 md:grid md:h-dvh md:grid-cols-[14.5rem_minmax(0,1fr)]">
+      <nav aria-label="Views" className="hidden min-h-0 flex-col gap-0.5 border-r border-line bg-panel/50 px-3.5 py-4.5 md:flex">
+        <span className="flex items-center gap-2.5 px-2.5 py-1 text-title-sm font-semibold text-ink"><Mark size={22} />DesignHub</span>
         <span className="px-2.5 pb-4 font-mono text-code text-ink-muted">{repoCount} {repoCount === 1 ? 'repo' : 'repos'} connected</span>
-        {VIEWS.map((v) => (
-          <button key={v.id} type="button" onClick={() => go(v.id)} aria-current={view === v.id ? 'page' : undefined} title={`${v.label} (${v.key})`}
-            className={`flex h-10 items-center gap-2.5 rounded-panel px-2.5 text-body-sm transition-colors duration-(--motion-duration-fast) ${view === v.id ? 'bg-ink font-medium text-canvas shadow-sm shadow-edge' : 'text-ink-muted hover:bg-sunken hover:text-ink'}`}>
+        {NAV.map((v) => (
+          <button key={v.id} type="button" onClick={() => go(v.id)} aria-current={nav === v.id ? 'page' : undefined} title={`${v.label} (${v.key})`}
+            className={`flex h-10 items-center gap-2.5 rounded-panel px-2.5 text-body-sm transition-colors duration-(--motion-duration-fast) ${nav === v.id ? 'bg-ink font-semibold text-canvas shadow-sm shadow-edge' : 'text-ink-muted hover:bg-sunken hover:text-ink'}`}>
             <Icon name={v.icon} size={18} />{v.label}
-            {v.id === 'inbox' && flat.length > 0 && <span className="ml-auto"><Count n={flat.length} on={view === v.id} /></span>}
+            {v.id === 'inbox' && total > 0 && <span className="ml-auto"><Count n={total} on={nav === v.id} /></span>}
           </button>
         ))}
-        <div className="mt-auto flex items-center gap-2.5 px-2.5 pt-4 text-body-sm">
-          {login && <>
-            <span aria-hidden className="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-ink text-caption text-canvas uppercase">{login.slice(0, 1)}</span>
-            <span className="min-w-0 flex-1 truncate text-ink" title={`Signed in as @${login}`}>@{login}<span className="block text-caption text-ink-muted">{source.mode === 'demo' ? 'Demo' : 'GitHub'}</span></span>
-          </>}
-          {source.mode === 'github' && (
-            <button type="button" aria-label="Sign out" title="Sign out" onClick={() => { void signOut().then(() => location.assign('/')); }}
-              className="inline-flex size-9 shrink-0 items-center justify-center rounded-control text-ink-muted hover:bg-sunken hover:text-ink"><Icon name="out" /></button>
-          )}
+        <div className="mt-auto grid gap-3 px-1 pt-4">
+          <ThemeSwitch className="w-fit" />
+          {account}
         </div>
       </nav>
-      <div className="flex min-h-dvh min-w-0 flex-col md:min-h-0">
-      <header className={`sticky top-0 z-20 flex h-14 shrink-0 items-center gap-2 border-b border-line bg-canvas/90 px-4 backdrop-blur-md md:hidden ${detailOpen ? 'max-md:hidden' : ''}`}>
-        <span className="flex items-center gap-2 pr-2"><Mark /><span className="text-title-sm text-ink">DesignHub</span></span>
-        <div className="ml-auto flex items-center gap-1 text-body-sm text-ink-muted">
-          {login && <span aria-hidden title={`Signed in as @${login}`} className="inline-flex size-8 items-center justify-center rounded-full bg-ink text-caption text-canvas uppercase">{login.slice(0, 1)}</span>}
-          {source.mode === 'github' && (
-            <button type="button" aria-label="Sign out" title="Sign out" onClick={() => { void signOut().then(() => location.assign('/')); }}
-              className="inline-flex size-10 items-center justify-center rounded-control hover:bg-sunken hover:text-ink"><Icon name="out" /></button>
-          )}
-        </div>
-      </header>
-      {source.mode === 'demo' && (
-        <p className={`flex shrink-0 items-center gap-2 border-b border-line px-4 py-2 text-caption text-ink-muted md:px-5 ${detailOpen ? 'max-md:hidden' : ''}`}>
-          <span className="rounded-full bg-ink px-2 py-px text-caption text-canvas">Demo</span>
-          Sample repo. Decisions are simulated; nothing is written to GitHub.
-        </p>
-      )}
+      <div className="flex min-h-dvh min-w-0 flex-col md:min-h-0 md:overflow-y-auto">
 
       {state === 'loading' && <LoadingInbox {...(source.mode === 'github' ? { steps } : {})} />}
       {state === 'error' && (
@@ -349,12 +356,33 @@ export function App() {
       )}
 
       {state === 'ready' && view === 'inbox' && (
-        <div className="flex flex-1 flex-col md:grid md:min-h-0 md:grid-cols-[22rem_1fr]">
-          <aside className={`flex-1 bg-panel pb-28 md:overflow-y-auto md:border-r md:border-line md:pb-6 ${detailOpen ? 'max-md:hidden' : ''}`} aria-label="Pending review">
-            <div className="flex items-end justify-between px-4 pt-6 pb-1">
-              <h1 className="text-display text-ink">To review</h1>
-              <span className="pb-1 font-mono text-code text-ink-muted">{flat.length} {flat.length === 1 ? 'item' : 'items'}</span>
-            </div>
+        <>
+          <header className={bar}>
+            <h1 className={title}>Inbox</h1>
+            {total > 0 && <span className="inline-flex h-6 items-center gap-1.5 rounded-full border border-line px-2.5 text-caption font-medium text-ink"><span aria-hidden className="size-1.5 rounded-full bg-accent" />{total} waiting</span>}
+            {total > 0 && (
+              <p className="ml-auto hidden items-center gap-4 text-caption text-ink-muted pointer-fine:md:flex">
+                <span><Kbd>j</Kbd> <Kbd>k</Kbd> move</span><span><Kbd>a</Kbd> approve</span><span><Kbd>r</Kbd> reject</span><span><Kbd>s</Kbd> submit</span>
+              </p>
+            )}
+          </header>
+          <div className={page}>
+            {source.mode === 'demo' && (
+              <p className="mb-4 flex items-start gap-2 text-caption text-ink-muted">
+                <span className="shrink-0 rounded-full bg-ink px-2 py-px text-caption text-canvas">Demo</span>
+                Sample repo. Decisions are simulated; nothing is written to GitHub.
+              </p>
+            )}
+            {inbox.length > 0 && (
+              <div role="group" aria-label="Filter" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 md:mx-0 md:flex-wrap md:px-0">
+                {chips.map(([id, l, n]) => (
+                  <button key={id} type="button" aria-pressed={filter === id} onClick={() => setFilter(id)}
+                    className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-body-sm font-medium transition-colors duration-(--motion-duration-fast) ${filter === id ? 'border-ink bg-ink text-canvas' : 'border-line bg-panel/75 text-ink hover:bg-sunken'} ${id.startsWith('repo:') ? 'font-mono' : ''}`}>
+                    {l}<span className={filter === id ? 'opacity-70' : 'text-ink-muted'}>{n}</span>
+                  </button>
+                ))}
+              </div>
+            )}
             {!entries.length && source.mode === 'github' && (
               <div className="px-4 py-12 text-center">
                 <p className="text-body font-medium text-ink">No repos with a design/ folder yet</p>
@@ -371,94 +399,96 @@ export function App() {
                 <p className="mt-1 text-body-sm text-ink-muted">When agents propose design changes, they show up here.</p>
               </div>
             )}
-            {inbox.map((e) => (
-              <section key={e.key} className="mt-5">
-                <div className="flex items-center justify-between gap-3 px-4 pb-2">
-                  <div className="min-w-0">
-                    <h2 className="truncate text-body-sm font-medium text-ink">{targetLabel(e.loaded.target)}</h2>
-                    <p className="truncate font-mono text-code text-ink-muted">{repoKey(e.loaded.target.repo)}</p>
+            {shown.length > 0 && (
+              <div className="mt-5 grid gap-6 md:grid-cols-[minmax(0,22.5rem)_minmax(0,1fr)] md:items-start md:gap-9">
+                <aside aria-label="Pending review" className="order-2 min-w-0 md:sticky md:top-21 md:order-1 md:max-h-[calc(100dvh-6rem)] md:overflow-y-auto md:rounded-sheet">
+                  <p className="mb-2 text-caption font-semibold text-ink-muted md:hidden">Up next</p>
+                  <div className="rounded-sheet border border-line bg-panel/75 p-1.5 shadow-lg shadow-edge backdrop-blur-xl">
+                    {shown.map((e, n) => (
+                      <section key={e.key} className={n ? 'mt-2 border-t border-line pt-2' : ''}>
+                        <div className="flex items-center justify-between gap-3 px-2.5 pt-1.5 pb-2">
+                          <div className="min-w-0">
+                            <h3 className="truncate text-body-sm font-semibold text-ink">{targetLabel(e.loaded.target)}</h3>
+                            <p className="truncate font-mono text-code text-ink-muted">{repoKey(e.loaded.target.repo)}</p>
+                          </div>
+                          {e.items.length > 1 && e.loaded.target.writable && (
+                            <Button variant="ghost" kbd="A" title="Approve every item here that has no blocking problems" onClick={() => queueUp(e, e.items.filter((i) => !i.variantOf), { action: 'approve' })} disabled={busy} className="shrink-0">
+                              <Icon name="check" size={16} />Approve all
+                            </Button>
+                          )}
+                        </div>
+                        <ul role="listbox" aria-label={targetLabel(e.loaded.target)} className="grid gap-0.5">
+                          {e.items.map((it) => (
+                            <ItemRow key={it.id} item={it} selected={sel?.key === e.key && sel.id === it.id} change={changeOf(e.loaded, it)} queued={itemAction(queue[qid(e.key, it.id)]?.action)}
+                              errors={blocking(itemViolations(e.loaded, it)).length} thumb={<Thumb design={e.loaded.design} item={it} />} onSelect={() => { setSel({ key: e.key, id: it.id }); setRejecting(false); setOpen(true); }} />
+                          ))}
+                        </ul>
+                        {!e.loaded.target.writable && <p className="px-2.5 py-2 text-caption text-ink-muted">From a fork: review on GitHub instead.</p>}
+                      </section>
+                    ))}
                   </div>
-                  {e.items.length > 1 && e.loaded.target.writable && (
-                    <Button variant="ghost" kbd="A" title="Approve every item here that has no blocking problems" onClick={() => queueUp(e, e.items.filter((i) => !i.variantOf), { action: 'approve' })} disabled={busy} className="shrink-0">
-                      <Icon name="check" size={16} />Approve all
-                    </Button>
-                  )}
-                </div>
-                <ul role="listbox" aria-label={targetLabel(e.loaded.target)} className="grid gap-0.5">
-                  {e.items.map((it) => (
-                    <ItemRow key={it.id} item={it} selected={sel?.key === e.key && sel.id === it.id} change={changeOf(e.loaded, it)} queued={itemAction(queue[qid(e.key, it.id)]?.action)}
-                      errors={blocking(itemViolations(e.loaded, it)).length} thumb={<Thumb design={e.loaded.design} item={it} />} onSelect={() => { setSel({ key: e.key, id: it.id }); setRejecting(false); setOpen(true); }} />
-                  ))}
-                </ul>
-                {!e.loaded.target.writable && <p className="px-4 py-2 text-caption text-ink-muted">From a fork: review on GitHub instead.</p>}
-              </section>
-            ))}
-            {inbox.length > 0 && (
-              <p className="hidden px-4 pt-6 text-caption text-ink-muted pointer-fine:md:block">
-                <Kbd>j</Kbd> <Kbd>k</Kbd> move · <Kbd>a</Kbd> approve · <Kbd>r</Kbd> reject · <Kbd>u</Kbd> undo · <Kbd>s</Kbd> submit
-              </p>
+                </aside>
+                <main className="order-1 min-w-0 md:order-2">
+                  {current && item ? (
+                    <Detail loaded={current.loaded} item={item} busy={busy} rejecting={rejecting} note={note} setNote={setNote} queued={itemAction(queue[qid(current.key, item.id)]?.action)} onUndo={() => unqueue(current.key, item.id)}
+                      position={position} total={flat.length}
+                      {...(source.mode === 'demo' && !hintSeen ? { hint: <DemoHint onClose={() => { setHintSeen(true); try { localStorage.setItem('dh-demo-hint', '1'); } catch { /* private mode */ } }} /> } : {})}
+                      onApprove={approve} onStartReject={() => setRejecting(true)} onReject={reject} onCancel={() => setRejecting(false)} />
+                  ) : null}
+                </main>
+              </div>
             )}
-          </aside>
-          <main className={`min-w-0 md:overflow-y-auto ${detailOpen ? '' : 'max-md:hidden'}`}>
-            {current && item ? (
-              <Detail loaded={current.loaded} item={item} busy={busy} rejecting={rejecting} note={note} setNote={setNote} queued={itemAction(queue[qid(current.key, item.id)]?.action)} onUndo={() => unqueue(current.key, item.id)}
-                position={position} total={flat.length} onBack={() => { setOpen(false); setRejecting(false); }} onMove={move}
-                {...(source.mode === 'demo' && !hintSeen ? { hint: <DemoHint onClose={() => { setHintSeen(true); try { localStorage.setItem('dh-demo-hint', '1'); } catch { /* private mode */ } }} /> } : {})}
-                onApprove={approve} onStartReject={() => setRejecting(true)} onReject={reject} onCancel={() => setRejecting(false)} />
-            ) : null}
-          </main>
-        </div>
+          </div>
+        </>
       )}
 
       {view === 'start' && (
-        <main className="min-w-0 flex-1 px-4 pt-5 pb-28 md:overflow-y-auto md:px-8 md:pt-8 md:pb-10"><Start /></main>
+        <>
+          <header className={bar}><h1 className={title}>Setup</h1></header>
+          <main className={page}>
+            <Start />
+            <div className="mt-8 grid gap-4 border-t border-line pt-5 md:hidden">
+              <ThemeSwitch className="w-fit" />
+              {account}
+            </div>
+          </main>
+        </>
       )}
 
       {state === 'ready' && view !== 'inbox' && view !== 'start' && catalog && (
-        <main className="min-w-0 flex-1 px-4 pt-5 pb-24 md:overflow-y-auto md:px-8 md:pt-8 md:pb-10">
-          <div className="mx-auto max-w-6xl">
-            <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-              <h1 className="text-display text-ink">{label}</h1>
-              {entries.length > 1 && (
-                <label className="grid gap-1 text-caption text-ink-muted sm:w-80">
-                  Showing
-                  <select value={catalog.key} onChange={(e) => setCatalogKey(e.target.value)}
-                    className="h-10 w-full rounded-control border border-line bg-raised px-2 text-body-sm text-ink shadow-sm shadow-edge">
-                    {entries.map((e) => <option key={e.key} value={e.key}>{targetLabel(e.loaded.target)}</option>)}
-                  </select>
-                </label>
-              )}
+        <>
+          <header className={bar}>
+            <h1 className={title}>{LABEL[nav]}</h1>
+            {entries.length > 1 && (
+              <label className="ml-auto flex items-center gap-2 text-caption text-ink-muted">
+                <span className="max-sm:sr-only">Showing</span>
+                <select value={catalog.key} onChange={(e) => setCatalogKey(e.target.value)}
+                  className="h-9 max-w-[14rem] rounded-control border border-line bg-raised px-2 text-body-sm text-ink shadow-sm shadow-edge">
+                  {entries.map((e) => <option key={e.key} value={e.key}>{targetLabel(e.loaded.target)}</option>)}
+                </select>
+              </label>
+            )}
+          </header>
+          <main className={page}>
+            <div className="mx-auto max-w-6xl">
+              {nav === 'repos' ? (
+                <Repos entries={entries} waiting={waiting} current={catalog.key} onPick={setCatalogKey} part={view} onPart={go}>
+                  {view === 'repos' || view === 'screens'
+                    ? <Screens loaded={catalog.loaded} open={screen} onOpen={(id) => { setView('screens'); setScreen(id); }} onPick={(name) => pick(catalog, name)} picked={catalog.loaded.pending.filter((i) => queue[qid(catalog.key, i.id)]?.action === 'approve').map((i) => i.name)} queued={queued.filter((x) => x.key === catalog.key)} onNote={(d) => queueNote(catalog, d)} onUnqueue={(id) => unqueue(catalog.key, id)} />
+                    : <Catalog loaded={catalog.loaded} view={view as CatalogView} />}
+                </Repos>
+              ) : <Catalog loaded={catalog.loaded} view="tokens" />}
             </div>
-            {view === 'screens' ? <Screens loaded={catalog.loaded} open={screen} onOpen={setScreen} onPick={(name) => pick(catalog, name)} picked={catalog.loaded.pending.filter((i) => queue[qid(catalog.key, i.id)]?.action === 'approve').map((i) => i.name)} queued={queued.filter((x) => x.key === catalog.key)} onNote={(d) => queueNote(catalog, d)} onUnqueue={(id) => unqueue(catalog.key, id)} /> : <Catalog loaded={catalog.loaded} view={view} />}
-          </div>
-        </main>
+          </main>
+        </>
       )}
 
-      {!detailOpen && (
-        <nav aria-label="Views" className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-canvas/95 px-1.5 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] backdrop-blur-md md:hidden">
-          {more && (
-            <div className="mb-1.5 grid grid-cols-2 gap-1 border-b border-line pb-1.5">
-              {VIEWS.filter((v) => !PHONE_TABS.includes(v.id)).map((v) => (
-                <button key={v.id} type="button" onClick={() => { go(v.id); window.scrollTo({ top: 0 }); }} aria-current={view === v.id ? 'page' : undefined}
-                  className={`flex h-12 items-center justify-center gap-2 rounded-panel text-body-sm ${view === v.id ? 'bg-ink text-canvas' : 'text-ink-muted'}`}>
-                  <Icon name={v.icon} />{v.label}
-                </button>
-              ))}
-            </div>
-          )}
-          <div className="grid grid-cols-5">
-            {VIEWS.filter((v) => PHONE_TABS.includes(v.id)).map((v) => <Tab key={v.id} icon={v.icon} label={v.label} on={view === v.id} onClick={() => { go(v.id); window.scrollTo({ top: 0 }); }} badge={v.id === 'inbox' ? flat.length : 0} />)}
-            {(() => {
-              const inMore = !PHONE_TABS.includes(view);
-              const shown = inMore ? VIEWS.find((v) => v.id === view)! : undefined;
-              return <Tab icon={shown?.icon ?? 'more'} label={shown?.label ?? 'More'} on={inMore} onClick={() => setMore(!more)} expanded={more} />;
-            })()}
-          </div>
-        </nav>
-      )}
+      <nav aria-label="Views" className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-4 border-t border-line bg-canvas/95 px-1.5 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] backdrop-blur-md md:hidden">
+        {NAV.map((v) => <Tab key={v.id} icon={v.icon} label={v.label} on={nav === v.id} onClick={() => { go(v.id); window.scrollTo({ top: 0 }); }} badge={v.id === 'inbox' ? total : 0} />)}
+      </nav>
 
       {queued.length > 0 && (view === 'inbox' || view === 'screens') && (
-        <div role="region" aria-label="Review" className={`fixed inset-x-3 z-30 mx-auto flex max-w-md items-center gap-2 rounded-sheet border border-line bg-raised p-2 pl-4 shadow-lg shadow-edge md:inset-x-auto md:bottom-6 md:left-6 md:w-80 ${detailOpen ? 'bottom-24' : 'bottom-[calc(max(0.75rem,env(safe-area-inset-bottom))+4.75rem)]'}`}>
+        <div role="region" aria-label="Review" className="fixed inset-x-3 bottom-[calc(max(0.75rem,env(safe-area-inset-bottom))+4.75rem)] z-30 mx-auto flex max-w-md items-center gap-2 rounded-sheet border border-line bg-raised p-2 pl-4 shadow-lg shadow-edge md:inset-x-auto md:bottom-6 md:left-62 md:w-80">
           <span className="min-w-0 flex-1 text-body-sm text-ink">
             {queued.filter((x) => x.action === 'approve').length} approve · {queued.filter((x) => x.action === 'reject').length} reject
             {queued.some((x) => x.action === 'comment' || x.action === 'resolve') && ` · ${queued.filter((x) => x.action === 'comment' || x.action === 'resolve').length} comment`}
@@ -468,7 +498,7 @@ export function App() {
         </div>
       )}
 
-      <ol aria-live="polite" data-testid="log" className={`pointer-events-none fixed inset-x-4 z-40 grid justify-items-center gap-2 md:inset-x-auto md:right-6 md:bottom-6 md:justify-items-end ${detailOpen ? 'bottom-28' : 'bottom-24'}`}>
+      <ol aria-live="polite" data-testid="log" className="pointer-events-none fixed inset-x-4 bottom-24 z-40 grid justify-items-center gap-2 md:inset-x-auto md:right-6 md:bottom-6 md:justify-items-end">
         {log.map((l) => (
           <li key={l.id} className={`pointer-events-auto flex w-full max-w-sm items-start gap-2 rounded-panel border bg-raised px-4 py-3 text-body-sm shadow-lg shadow-edge ${l.error ? 'border-reject text-status-deprecated' : 'border-line text-ink'}`}>
             <Icon name={l.error ? 'x' : 'check'} size={16} className={`mt-0.5 ${l.error ? '' : 'text-status-approved'}`} />{l.text}
