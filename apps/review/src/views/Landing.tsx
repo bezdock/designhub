@@ -128,7 +128,7 @@ function Hero() {
   const lc = story.themes.map((x) => x.pairs[0]!.lc).join(' / ');
   return (
     <div ref={ref} className="mt-8">
-      <div role="group" aria-label="Steps" className="flex gap-1.5 overflow-x-auto pb-1">
+      <div role="group" aria-label="Steps" className="flex gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none]">
         {STEPS.map(([label], i) => (
           <button key={label} type="button" onClick={() => jump(i)} aria-pressed={i === step}
             className={`flex h-9 shrink-0 items-center gap-2 rounded-full border px-3 text-body-sm transition-colors duration-(--motion-duration-base) ${i === step ? 'border-ink bg-ink text-canvas' : i < step ? 'border-line text-ink' : 'border-line text-ink-muted'}`}>
@@ -412,13 +412,13 @@ export function Landing({ signedIn = false }: { signedIn?: boolean }) {
         <Guard />
         <Code />
 
-        <section id="start" data-theme="dark" className="mt-16 rounded-sheet bg-canvas px-5 py-8 text-ink md:mt-28 md:p-14">
+        <section id="start" data-theme="dark" className="mt-16 rounded-sheet border border-line bg-raised px-5 py-8 text-ink shadow-lg shadow-edge md:mt-28 md:p-14">
           <h2 className={h2}>Yours, in git.</h2>
           <p className="mt-4 max-w-[35rem] text-body text-ink-muted md:text-title-sm md:font-normal">Your design is plain files next to your code. Git history is the audit log. Install the Claude Code plugin, or set up the repo for your whole team with <code className="font-mono text-code text-ink">init</code>.</p>
           <ul className="mt-5.5 grid gap-2 lg:grid-cols-3">
             {INSTALL.map((c) => (
               <li key={c} className="flex min-w-0 items-center gap-2.5 rounded-sheet border border-line bg-panel py-2.5 pr-2.5 pl-3.5">
-                <code className="min-w-0 flex-1 overflow-x-auto font-mono text-code whitespace-nowrap">{c}</code>
+                <code className="min-w-0 flex-1 font-mono text-code break-all">{c}</code>
                 <button type="button" aria-label={`Copy ${c}`} onClick={() => copy(c)} className="h-7 shrink-0 rounded-control bg-raised px-2.5 text-caption text-ink-muted hover:text-ink">{done === c ? 'Copied' : 'Copy'}</button>
               </li>
             ))}
