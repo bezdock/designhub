@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import type { Loaded } from '../lib/model';
 import { repoKey, type Target } from '../lib/source';
 import type { View } from '../lib/route';
+import { RepoShots } from './Proposal';
 
 const GLASS = 'rounded-sheet border border-line bg-panel/75 shadow-lg shadow-edge backdrop-blur-xl';
 const PARTS = [['screens', 'Screens'], ['components', 'Components'], ['icons', 'Icons'], ['flows', 'Flows']] as const;
@@ -45,16 +46,13 @@ export function Repos({ entries, waiting, current, onPick, part, onPart, childre
                   <b className="truncate font-mono text-body-sm font-semibold text-ink">{r.name}</b>
                   <span className="shrink-0 text-caption text-ink-muted">{main.loaded.target.ref}</span>
                 </span>
-                <span className="mt-3 grid grid-cols-4 gap-1.5 rounded-panel bg-sunken p-2.5 text-center">
-                  {[['Screens', main.loaded.items.filter((i) => i.kind === 'screen').length], ['Tokens', d.tokenFiles.length], ['Components', d.contracts.length], ['Icons', d.icons.length]].map(([k, n]) => (
-                    <span key={k} className="grid gap-0.5"><b className="text-title-sm font-semibold text-ink">{n}</b><span className="truncate text-caption text-ink-muted">{k}</span></span>
-                  ))}
-                </span>
+                <span className="mt-3 block"><RepoShots loaded={main.loaded} /></span>
                 <span className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-body-sm">
                   <span className="text-ink-muted"><b className="font-semibold text-ink">{waiting.get(r.name) ?? 0}</b> waiting</span>
                   <span className="text-ink-muted"><b className="font-semibold text-ink">{approved}</b> approved</span>
                   <span className="text-ink-muted"><b className="font-semibold text-ink">{prs.length}</b> open {prs.length === 1 ? 'pull request' : 'pull requests'}</span>
                 </span>
+                <span className="mt-2 block truncate text-caption text-ink-muted">{main.loaded.items.filter((i) => i.kind === 'screen').length} screens · {d.tokenFiles.length} token files · {d.contracts.length} components · {d.icons.length} icons</span>
               </button>
             </li>
           );

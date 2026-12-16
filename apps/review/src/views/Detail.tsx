@@ -1,5 +1,8 @@
 import { blastRadius, formatViolation, previewUrl, type ReviewItem } from '@designhub/format/core';
-import { type CSSProperties, type PointerEvent, type ReactNode, useEffect, useRef, useState } from 'react';
+import { type CSSProperties, type PointerEvent, useEffect, useMemo, useRef, useState } from 'react';
+import { tokensCss } from '@designhub/format/core';
+import { designFiles } from '../lib/core';
+import { Asked, Phones } from './Proposal';
 import { jsonDiff, type Row, tokenFileDiff } from '../lib/diff';
 import { blocking, changeOf, itemViolations, type Loaded } from '../lib/model';
 import { Button } from '../ui/Button';
@@ -26,8 +29,6 @@ export interface DetailProps {
   /** a decision already queued for this item */
   queued?: 'approve' | 'reject';
   onUndo: () => void;
-  /** shown above the item, such as the demo's first-visit hint */
-  hint?: ReactNode;
 }
 
 export function Detail(p: DetailProps) {
@@ -35,6 +36,8 @@ export function Detail(p: DetailProps) {
   const vs = itemViolations(l, item);
   const errors = blocking(vs);
   const change = changeOf(l, item);
+  const files = useMemo(() => designFiles(l.head.files), [l.head.files]);
+  const css = useMemo(() => { try { return tokensCss(l.design); } catch { return ''; } }, [l.design]);
   const noteRef = useRef<HTMLTextAreaElement>(null);
   const top = useRef<HTMLElement>(null);
   useEffect(() => { if (p.rejecting) noteRef.current?.focus(); }, [p.rejecting]);
@@ -66,17 +69,28 @@ export function Detail(p: DetailProps) {
         {/* swipe stamps */}
         <span aria-hidden className="pointer-events-none absolute top-0 right-0 rounded-control border-2 border-approve px-2 py-0.5 text-title-sm text-status-approved uppercase md:hidden" style={{ opacity: swipe.right }}>{canApprove ? 'Approve' : 'Blocked'}</span>
         <span aria-hidden className="pointer-events-none absolute top-0 right-0 rounded-control border-2 border-reject px-2 py-0.5 text-title-sm text-status-deprecated uppercase md:hidden" style={{ opacity: swipe.left }}>Reject</span>
-        {pending && !p.rejecting && (
-          <div className="mt-5 grid grid-cols-2 gap-2.5 md:max-w-xl">
-            <Button variant="approve" size="lg" kbd="a" onClick={p.onApprove} disabled={!canApprove} loading={p.busy}><Icon name="check" size={18} />Approve</Button>
-            <Button variant="reject" size="lg" kbd="r" onClick={p.onStartReject} disabled={p.busy}><Icon name="x" size={18} />Reject</Button>
-          </div>
-        )}
-        {pending && !p.rejecting && <p className="mt-2 text-caption text-ink-faint md:hidden">Or swipe right to approve, left to reject. {p.position + 1} of {p.total}.</p>}
       </header>
 
-      <div className="mt-8 grid max-w-5xl gap-8">
-        {p.hint}
+      <div className="mt-6 grid max-w-3xl gap-4">
+        {item.kind === 'screen' && !item.path.startsWith('design/patterns/') && <Phones files={files} css={css} id={item.name} design={l.design} />}
+        <Asked loaded={l} item={item} />
+        {vs.length > 0 && (
+          <div className={`rounded-sheet border bg-panel p-4 shadow-md shadow-edge ${errors.length ? 'border-reject' : 'border-line'}`}>
+            <h3 className="text-body font-medium text-ink">{errors.length ? `${errors.length} blocking ${errors.length > 1 ? 'problems' : 'problem'}` : 'Warnings'}</h3>
+            <ul className="mt-2 grid gap-1 font-mono text-code break-words">
+              {vs.map((v) => <li key={formatViolation(v)} className={v.severity === 'error' ? 'text-status-deprecated' : 'text-ink-muted'}>{formatViolation(v).replace(`${item.path} `, '')}</li>)}
+            </ul>
+            {errors.length > 0 && <p className="mt-2 text-body-sm text-ink-muted">Approve stays off until these are fixed. Reject with a note and the agent fixes them.</p>}
+          </div>
+        )}
+
+        {pending && !p.rejecting && (
+          <div className="grid grid-cols-2 gap-2.5">
+            <Button variant="approve" size="lg" kbd="a" onClick={p.onApprove} disabled={!canApprove} loading={p.busy}><Icon name="check" size={18} />Approve</Button>
+            <Button variant="reject" size="lg" kbd="r" onClick={p.onStartReject} disabled={p.busy}>Ask for changes</Button>
+          </div>
+        )}
+        {pending && !p.rejecting && <p className="-mt-1 text-caption text-ink-faint md:hidden">Or swipe right to approve, left to ask for changes. {p.position + 1} of {p.total}.</p>}
         {p.rejecting && (
           <>
             <div aria-hidden className="fixed inset-0 z-30 bg-canvas/70 backdrop-blur-sm md:hidden" onClick={p.onCancel} />
@@ -107,16 +121,9 @@ export function Detail(p: DetailProps) {
           </>
         )}
 
-        {vs.length > 0 && (
-          <div className={`rounded-panel border bg-panel p-4 shadow-edge ${errors.length ? 'border-reject' : 'border-line'}`}>
-            <h3 className="text-body font-medium text-ink">{errors.length ? `${errors.length} blocking ${errors.length > 1 ? 'problems' : 'problem'}` : 'Warnings'}</h3>
-            <ul className="mt-2 grid gap-1 font-mono text-code break-words">
-              {vs.map((v) => <li key={formatViolation(v)} className={v.severity === 'error' ? 'text-status-deprecated' : 'text-ink-muted'}>{formatViolation(v).replace(`${item.path} `, '')}</li>)}
-            </ul>
-            {errors.length > 0 && <p className="mt-2 text-body-sm text-ink-muted">Approve stays off until these are fixed. Reject with a note and the agent fixes them.</p>}
-          </div>
-        )}
+      </div>
 
+      <div className="mt-10 grid max-w-5xl gap-8">
         {priorNote && (
           <Section title="Earlier review note">
             <blockquote className="border-l-2 border-line-strong pl-3 text-body text-ink-muted">{priorNote}</blockquote>

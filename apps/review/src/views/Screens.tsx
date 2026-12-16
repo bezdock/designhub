@@ -5,6 +5,8 @@ import type { Loaded } from '../lib/model';
 import { Button } from '../ui/Button';
 import { Icon } from '../ui/Icon';
 import { StatusChip } from '../ui/StatusChip';
+import { repoKey } from '../lib/source';
+import { CheckNote, ContrastCard, FilesCard, Group, Phones } from './Proposal';
 
 type Comment = { id: string; on: string; status: string; text: string; by: string };
 type Queued = { id: string; action: string; on?: string; note?: string };
@@ -28,8 +30,8 @@ function Checks({ checks }: { checks: CheckLine[] }) {
   }
   const list = [...rows.values()].sort((a, b) => Number(a.warn) - Number(b.warn));
   return (
-    <section aria-label="Checks" className="grid gap-2">
-      <h3 className="text-title-sm text-ink">Checks</h3>
+    <section aria-label="Check details" className="grid gap-2">
+      <h3 className="text-title-sm text-ink">Check details</h3>
       {list.length ? (
         <ul className="grid gap-2">
           {list.map((r) => (
@@ -159,8 +161,7 @@ function ScreenDetail({ l, files, css, s, options, checks, notes, onBack, onOpen
   const goal = s.goal ? goals(files).get(s.goal) : undefined;
   const [state, setState] = useState(s.states[0] ?? 'default');
   const [platform, setPlatform] = useState(s.platforms[0] ?? 'web');
-  const [theme, setTheme] = useState<'light' | 'dark'>('dark');
-  const [proto, setProto] = useState(true);
+  const [proto, setProto] = useState(false);
   const [diff, setDiff] = useState<string[]>();
   const base = l.baseDesign ? designFiles(l.base!.files) : undefined;
   useEffect(() => {
@@ -168,57 +169,80 @@ function ScreenDetail({ l, files, css, s, options, checks, notes, onBack, onOpen
     core<{ lines: string[] }>({ cmd: 'diff', id: s.id, files, base }).then((r) => setDiff(r.lines), () => setDiff(undefined));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [s.id, files]);
-  const { html, err } = useRender({ cmd: proto ? 'prototype' : 'render', files, id: s.id, state, platform, theme, tokens_css: css, frame: true, player: '/proto-player.js' });
-  const sel = 'h-8 rounded-control border border-line bg-panel px-2 text-body-sm text-ink';
+  const [view, setView] = useState<'both' | 'light' | 'dark'>('both');
+  const { html, err } = useRender(proto ? { cmd: 'prototype', files, id: s.id, state, platform, theme: view === 'light' ? 'light' : 'dark', tokens_css: css, frame: true, player: '/proto-player.js' } : undefined);
+  const errors = checks.filter((c) => !c.warn).length;
+  const t = l.target;
+  const seg = 'inline-flex gap-0.5 rounded-panel border border-line bg-sunken p-1';
+  const segBtn = (on: boolean) => `h-8 rounded-control px-3 text-body-sm font-medium transition-colors duration-(--motion-duration-fast) ${on ? 'bg-raised text-ink shadow-sm shadow-edge' : 'text-ink-muted hover:text-ink'}`;
+  const sel = 'h-9 rounded-control border border-line bg-panel px-2 text-body-sm text-ink';
   return (
-    <div className="grid gap-6 lg:grid-cols-[auto_1fr]">
-      <div className="grid content-start gap-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <button type="button" onClick={onBack} className="inline-flex h-8 items-center gap-1 rounded-control px-2 text-body-sm text-ink-muted hover:text-ink"><Icon name="back" size={16} />Screens</button>
-          <label className="sr-only" htmlFor="dh-state">State</label>
-          <select id="dh-state" className={sel} value={state} onChange={(e) => { setState(e.target.value); setProto(false); }} disabled={proto}>
-            {s.states.map((x) => <option key={x}>{x}</option>)}
-          </select>
-          <label className="sr-only" htmlFor="dh-platform">Platform</label>
-          <select id="dh-platform" className={sel} value={platform} onChange={(e) => setPlatform(e.target.value)}>
-            {s.platforms.map((x) => <option key={x}>{x}</option>)}
-          </select>
-          <button type="button" className={sel} onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} aria-label={`Theme: ${theme}`}><Icon name={theme === 'dark' ? 'moon' : 'sun'} size={16} /></button>
-          <button type="button" className={`${sel} inline-flex items-center gap-1`} aria-pressed={proto} onClick={() => setProto(!proto)}><Icon name="play" size={14} />Prototype</button>
+    <div className="grid gap-6">
+      <header className="sticky top-0 z-20 -mx-4 -mt-5 flex min-h-16 items-center gap-3 border-b border-line bg-canvas/90 px-4 py-2.5 backdrop-blur-md md:-mx-9 md:-mt-6 md:px-9">
+        <button type="button" onClick={onBack} aria-label="Back to screens" className="inline-flex size-10 shrink-0 items-center justify-center rounded-panel border border-line bg-raised text-ink shadow-sm shadow-edge hover:bg-sunken"><Icon name="back" size={18} /></button>
+        <div className="min-w-0 flex-1">
+          <h2 className="truncate text-title-sm font-semibold text-ink">{s.title ?? s.id}</h2>
+          <p className="truncate font-mono text-code text-ink-muted">{repoKey(t.repo)}{t.kind === 'pr' ? `#${t.number}` : ''} · {t.ref}</p>
         </div>
-        {err ? <p className="text-body-sm text-reject">{err}</p> : <Frame html={html} title={`${s.id} ${proto ? 'prototype' : state}`} scale={0.8} />}
-      </div>
-      <div className="grid content-start gap-6">
-        <header className="grid gap-1">
-          <div className="flex items-center gap-3"><h2 className="text-title text-ink">{s.id}</h2><StatusChip status={s.status as never} /></div>
-          {s.title && <p className="text-body text-ink-muted">{s.title}</p>}
-          {goal && <p className="text-body-sm text-ink-muted">Goal: {goal}</p>}
-        </header>
-        {options.length > 0 && (
-          <section aria-label="Variants" className="grid gap-3">
-            <div>
-              <h3 className="text-title-sm text-ink">{options.length} versions of this screen</h3>
-              <p className="text-body-sm text-ink-muted">Keep one. The others are removed when you submit the review.</p>
+        <StatusChip status={s.status as never} />
+      </header>
+      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,23.75rem)]">
+        <div className="grid min-w-0 content-start gap-4">
+          <div className="flex flex-wrap items-center gap-2">
+            {options.length > 0 && (
+              <div role="group" aria-label="Versions" className={seg}>
+                {options.map((v, i) => <button key={v.id} type="button" className={segBtn(v.id === s.id)} aria-pressed={v.id === s.id} title={v.id} onClick={() => onOpen(v.id)}>v{i + 1}</button>)}
+              </div>
+            )}
+            <div role="group" aria-label="Theme" className={seg}>
+              {(['both', 'light', 'dark'] as const).map((x) => <button key={x} type="button" className={`${segBtn(view === x)} capitalize`} aria-pressed={view === x} onClick={() => setView(x)}>{x}</button>)}
             </div>
-            <ul className="flex gap-4 overflow-x-auto pb-1">
-              {options.map((v) => {
-                const kept = picked.includes(v.id);
-                return (
-                  <li key={v.id} className={`grid shrink-0 gap-2 rounded-panel border p-2 ${kept ? 'border-ink' : v.id === s.id ? 'border-line-strong' : 'border-line'}`}>
-                    <button type="button" onClick={() => onOpen(v.id)} aria-label={`Show ${v.id}`} aria-current={v.id === s.id ? 'true' : undefined}><Thumb files={files} css={css} id={v.id} platform={platform} scale={0.32} /></button>
-                    <span className="truncate font-mono text-code text-ink-muted">{v.id}</span>
-                    {l.target.writable && v.status === 'in_review' && (
-                      <Button variant={kept ? 'approve' : 'quiet'} onClick={() => onPick(v.id)} aria-pressed={kept}>{kept ? <><Icon name="check" size={16} />Keeping</> : 'Use this one'}</Button>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
-          </section>
-        )}
-        <Checks checks={checks} />
-        <Changes {...(diff ? { lines: diff } : {})} />
-        <CommentsSection screen={s.id} notes={notes} team={team} writable={l.target.writable} />
+            <div role="group" aria-label="Mode" className={seg}>
+              <button type="button" className={segBtn(!proto)} aria-pressed={!proto} onClick={() => setProto(false)}>Screen</button>
+              <button type="button" className={`${segBtn(proto)} inline-flex items-center gap-1`} aria-pressed={proto} onClick={() => setProto(true)}><Icon name="play" size={14} />Prototype</button>
+            </div>
+            {proto && s.states.length > 1 && (
+              <><label className="sr-only" htmlFor="dh-state">State</label>
+              <select id="dh-state" className={sel} value={state} onChange={(e) => setState(e.target.value)}>{s.states.map((x) => <option key={x}>{x}</option>)}</select></>
+            )}
+            {s.platforms.length > 1 && (
+              <><label className="sr-only" htmlFor="dh-platform">Platform</label>
+              <select id="dh-platform" className={sel} value={platform} onChange={(e) => setPlatform(e.target.value)}>{s.platforms.map((x) => <option key={x}>{x}</option>)}</select></>
+            )}
+          </div>
+          {proto
+            ? <div className="dh-canvas grid justify-items-center rounded-sheet border border-line p-6">{err ? <p className="text-body-sm text-reject">{err}</p> : <Frame html={html} title={`${s.id} prototype`} scale={0.8} />}</div>
+            : <Phones files={files} css={css} id={s.id} design={l.design} board themes={view === 'both' ? ['light', 'dark'] : [view]} />}
+        </div>
+        <aside aria-label="About this screen" className="grid min-w-0 content-start gap-5">
+          <div className="rounded-sheet border border-line bg-panel/75 p-4 shadow-md shadow-edge backdrop-blur-xl">
+            <p className="text-caption text-ink-muted">{s.id} · {s.states.length} {s.states.length === 1 ? 'state' : 'states'} · {s.platforms.join(', ')}</p>
+            <p className="mt-1 text-body font-semibold text-ink">{goal ? `“${goal}”` : s.title ?? s.id}</p>
+            {t.kind === 'pr' && t.title && <p className="mt-1 text-body-sm text-ink-muted">From #{t.number}: {t.title}</p>}
+          </div>
+          <ContrastCard design={l.design} />
+          {diff && diff.some((d) => d !== 'no changes') && (
+            <Group title="Changes" aside="this pull request">
+              <ul className="grid gap-1 font-mono text-code">{diff.filter((d) => d !== 'no changes').map((d, i) => <li key={i} className={d.startsWith('+') ? 'text-status-approved' : d.startsWith('-') ? 'text-status-deprecated' : 'text-ink'}>{d}</li>)}</ul>
+            </Group>
+          )}
+          <FilesCard loaded={l} />
+          <CheckNote errors={errors} warnings={checks.length - errors} />
+          {checks.length > 0 && <Checks checks={checks} />}
+          {options.length > 0 && l.target.writable && s.status === 'in_review' && (
+            <div className="grid gap-2">
+              <Button variant={picked.includes(s.id) ? 'approve' : 'quiet'} size="lg" onClick={() => onPick(s.id)} aria-pressed={picked.includes(s.id)}>{picked.includes(s.id) ? <><Icon name="check" size={16} />Keeping v{options.findIndex((o) => o.id === s.id) + 1}</> : `Use v${options.findIndex((o) => o.id === s.id) + 1}`}</Button>
+              <p className="text-caption text-ink-muted">Keep one version. The others are removed when you submit the review.</p>
+            </div>
+          )}
+          {options.length === 0 && l.target.writable && s.status === 'in_review' && (
+            <div className="grid grid-cols-2 gap-2.5">
+              <Button variant="approve" size="lg" onClick={() => onPick(s.id)} aria-pressed={picked.includes(s.id)} disabled={errors > 0}><Icon name="check" size={18} />{picked.includes(s.id) ? 'Queued' : 'Approve'}</Button>
+              <Button variant="reject" size="lg" onClick={() => document.getElementById('dh-comment')?.focus()}>Ask for changes</Button>
+            </div>
+          )}
+          <CommentsSection screen={s.id} notes={notes} team={team} writable={l.target.writable} />
+        </aside>
       </div>
     </div>
   );
@@ -227,7 +251,6 @@ function ScreenDetail({ l, files, css, s, options, checks, notes, onBack, onOpen
 /** A screen in the review queue: its render, its checks and diff, and for a variant what approving it does. */
 export function ScreenReview({ loaded: l, item }: { loaded: Loaded; item: ReviewItem }) {
   const files = useMemo(() => designFiles(l.head.files), [l.head.files]);
-  const css = useMemo(() => { try { return tokensCss(l.design); } catch { return ''; } }, [l.design]);
   const [checks, setChecks] = useState<CheckLine[]>([]);
   const [diff, setDiff] = useState<string[]>();
   const pattern = item.path.startsWith('design/patterns/');
@@ -235,7 +258,6 @@ export function ScreenReview({ loaded: l, item }: { loaded: Loaded; item: Review
     core<CheckLine[]>({ cmd: 'check', files }).then((c) => setChecks(c.filter((x) => x.file === item.path)), () => setChecks([]));
     if (l.base && !pattern) core<{ lines: string[] }>({ cmd: 'diff', id: item.name, files, base: designFiles(l.base.files) }).then((r) => setDiff(r.lines), () => setDiff(undefined));
   }, [files, item.path, item.name, l.base, pattern]);
-  const { html, err } = useRender(pattern ? undefined : { cmd: 'prototype', files, id: item.name, theme: 'dark', tokens_css: css, frame: true, player: '/proto-player.js' });
   const siblings = item.variantOf ? Object.keys(files).filter((p) => p.startsWith(`design/screens/${item.variantOf}.`) && p !== item.path) : [];
   return (
     <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-6">
@@ -244,7 +266,6 @@ export function ScreenReview({ loaded: l, item }: { loaded: Loaded; item: Review
           One of {siblings.length + 1} versions of {item.variantOf}. Approving keeps this one; the {siblings.length > 1 ? 'others are' : 'other is'} removed when you submit the review.
         </p>
       )}
-      {!pattern && (err ? <p className="text-body-sm text-reject">{err}</p> : <Frame html={html} title={`${item.name} prototype`} scale={0.7} />)}
       <Checks checks={checks} />
       <Changes {...(diff ? { lines: diff } : {})} />
       <pre className="overflow-x-auto rounded-panel border border-line bg-sunken p-3 font-mono text-code text-ink">{files[item.path]}</pre>
@@ -297,7 +318,7 @@ function CommentsSection({ screen, notes, team, writable }: { screen: string; no
             <input value={on} onChange={(e) => setOn(e.target.value)} className="h-8 rounded-control border border-line bg-panel px-2 font-mono text-code text-ink" placeholder={`${screen}#node`} />
           </label>
           <label className="grid gap-1 text-caption text-ink-muted">Comment
-            <textarea value={text} onChange={(e) => setText(e.target.value)} rows={3} className="rounded-control border border-line bg-panel p-2 text-body-sm text-ink" placeholder="What should change, and why" />
+            <textarea id="dh-comment" value={text} onChange={(e) => setText(e.target.value)} rows={3} className="rounded-control border border-line bg-panel p-2 text-body-sm text-ink" placeholder="What should change, and why" />
           </label>
           <p className="text-caption text-ink-faint">Sent with your review as a file in design/comments/. Agents read open comments and reply with a fix.</p>
           <button type="button" onClick={add} disabled={!text.trim()} className="h-8 justify-self-start rounded-control border border-line px-3 text-body-sm text-ink hover:border-accent disabled:opacity-50">Add comment</button>

@@ -36,8 +36,8 @@ test('every view and item has its own address, so Back and shared links work', a
   await page.goto('/app/review/component/card?demo');
   await expect(page.getByRole('heading', { level: 2, name: 'card', exact: true })).toBeVisible();
   await page.goto('/app/screens/landing?demo');
-  await expect(page.getByRole('heading', { level: 2, name: 'landing' })).toBeVisible();
-  await expect(page.getByText('Goal: Log a shared expense in under 10 seconds.')).toBeVisible();
+  await expect(page.getByRole('heading', { level: 2, name: /^Ledgerline/ })).toBeVisible();
+  await expect(page.getByText('“Log a shared expense in under 10 seconds.”')).toBeVisible();
 });
 
 test('decisions queue until the review is submitted as one commit', async ({ page }) => {

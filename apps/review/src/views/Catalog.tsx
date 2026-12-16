@@ -2,6 +2,7 @@ import type { Loaded } from '../lib/model';
 import { StatusChip } from '../ui/StatusChip';
 import { ComponentPreview, ContractFacts, ContrastTable, IconPreview, Section, TokenTable } from './previews';
 import { FlowGraph } from './FlowGraph';
+import { TokensBoard } from './Tokens';
 
 export type CatalogView = 'tokens' | 'icons' | 'components' | 'flows';
 
@@ -16,6 +17,8 @@ export function Catalog({ loaded: l, view }: { loaded: Loaded; view: CatalogView
     case 'tokens':
       return d.tokenFiles.length ? (
         <>
+          <TokensBoard loaded={l} />
+          <h2 className="mt-12 mb-4 border-t border-line pt-6 text-title-sm text-ink">Every token file</h2>
           {d.tokenFiles.map((f) => (
             <Section key={f.path} title={f.group} aside={aside(f.inherited, f.meta && <StatusChip status={f.meta.status} />)}>
               <TokenTable design={d} path={f.path} />

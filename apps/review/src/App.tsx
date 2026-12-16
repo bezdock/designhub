@@ -14,6 +14,7 @@ import { Icon, type IconName, Mark } from './ui/Icon';
 import { Kbd } from './ui/Kbd';
 import { Catalog, type CatalogView } from './views/Catalog';
 import { Screens } from './views/Screens';
+import { MiniPhones } from './views/Proposal';
 import { Detail } from './views/Detail';
 import { Thumb } from './views/previews';
 import { SignIn } from './views/SignIn';
@@ -77,7 +78,6 @@ export function App() {
   const [view, setView] = useState<View>(initial.view);
   const [screen, setScreen] = useState(initial.screen);
   const [filter, setFilter] = useState('all');
-  const [hintSeen, setHintSeen] = useState(() => { try { return localStorage.getItem('dh-demo-hint') === '1'; } catch { return false; } });
   const [sel, setSel] = useState<{ key: string; id: string }>();
   const [catalogKey, setCatalogKey] = useState<string>();
   const [rejecting, setRejecting] = useState(false);
@@ -308,6 +308,7 @@ export function App() {
   const nav = navOf(view);
   const waiting = new Map<string, number>();
   for (const e of inbox) waiting.set(repoKey(e.loaded.target.repo), (waiting.get(repoKey(e.loaded.target.repo)) ?? 0) + e.items.length);
+  const screensView = catalog && <Screens loaded={catalog.loaded} open={screen} onOpen={(id) => { setView('screens'); setScreen(id); }} onPick={(name) => pick(catalog, name)} picked={catalog.loaded.pending.filter((i) => queue[qid(catalog.key, i.id)]?.action === 'approve').map((i) => i.name)} queued={queued.filter((x) => x.key === catalog.key)} onNote={(d) => queueNote(catalog, d)} onUnqueue={(id) => unqueue(catalog.key, id)} />;
   const bar = 'sticky top-0 z-20 flex min-h-14 shrink-0 items-center gap-2.5 border-b border-line bg-canvas/90 px-4 backdrop-blur-md md:min-h-16 md:px-9';
   const page = 'min-w-0 flex-1 px-4 pt-5 pb-36 md:px-9 md:pt-6 md:pb-14';
   const title = 'text-title-sm font-semibold tracking-tight text-ink md:text-title';
@@ -360,19 +361,14 @@ export function App() {
           <header className={bar}>
             <h1 className={title}>Inbox</h1>
             {total > 0 && <span className="inline-flex h-6 items-center gap-1.5 rounded-full border border-line px-2.5 text-caption font-medium text-ink"><span aria-hidden className="size-1.5 rounded-full bg-accent" />{total} waiting</span>}
+            {source.mode === 'demo' && <span title="Sample repo. Decisions are simulated; nothing is written to GitHub." className="inline-flex h-6 items-center rounded-full bg-ink px-2.5 text-caption font-medium text-canvas">Demo</span>}
             {total > 0 && (
               <p className="ml-auto hidden items-center gap-4 text-caption text-ink-muted pointer-fine:md:flex">
-                <span><Kbd>j</Kbd> <Kbd>k</Kbd> move</span><span><Kbd>a</Kbd> approve</span><span><Kbd>r</Kbd> reject</span><span><Kbd>s</Kbd> submit</span>
+                <span><Kbd>j</Kbd> <Kbd>k</Kbd> move</span><span><Kbd>a</Kbd> approve</span><span><Kbd>r</Kbd> changes</span><span><Kbd>s</Kbd> submit</span>
               </p>
             )}
           </header>
           <div className={page}>
-            {source.mode === 'demo' && (
-              <p className="mb-4 flex items-start gap-2 text-caption text-ink-muted">
-                <span className="shrink-0 rounded-full bg-ink px-2 py-px text-caption text-canvas">Demo</span>
-                Sample repo. Decisions are simulated; nothing is written to GitHub.
-              </p>
-            )}
             {inbox.length > 0 && (
               <div role="group" aria-label="Filter" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 md:mx-0 md:flex-wrap md:px-0">
                 {chips.map(([id, l, n]) => (
@@ -420,7 +416,7 @@ export function App() {
                         <ul role="listbox" aria-label={targetLabel(e.loaded.target)} className="grid gap-0.5">
                           {e.items.map((it) => (
                             <ItemRow key={it.id} item={it} selected={sel?.key === e.key && sel.id === it.id} change={changeOf(e.loaded, it)} queued={itemAction(queue[qid(e.key, it.id)]?.action)}
-                              errors={blocking(itemViolations(e.loaded, it)).length} thumb={<Thumb design={e.loaded.design} item={it} />} onSelect={() => { setSel({ key: e.key, id: it.id }); setRejecting(false); setOpen(true); }} />
+                              errors={blocking(itemViolations(e.loaded, it)).length} where={`${repoKey(e.loaded.target.repo)}${e.loaded.target.kind === 'pr' ? `#${e.loaded.target.number}` : ''}`} thumb={it.kind === 'screen' && !it.path.startsWith('design/patterns/') ? <MiniPhones loaded={e.loaded} id={it.name} /> : <Thumb design={e.loaded.design} item={it} size="lg" />} onSelect={() => { setSel({ key: e.key, id: it.id }); setRejecting(false); setOpen(true); }} />
                           ))}
                         </ul>
                         {!e.loaded.target.writable && <p className="px-2.5 py-2 text-caption text-ink-muted">From a fork: review on GitHub instead.</p>}
@@ -432,7 +428,6 @@ export function App() {
                   {current && item ? (
                     <Detail loaded={current.loaded} item={item} busy={busy} rejecting={rejecting} note={note} setNote={setNote} queued={itemAction(queue[qid(current.key, item.id)]?.action)} onUndo={() => unqueue(current.key, item.id)}
                       position={position} total={flat.length}
-                      {...(source.mode === 'demo' && !hintSeen ? { hint: <DemoHint onClose={() => { setHintSeen(true); try { localStorage.setItem('dh-demo-hint', '1'); } catch { /* private mode */ } }} /> } : {})}
                       onApprove={approve} onStartReject={() => setRejecting(true)} onReject={reject} onCancel={() => setRejecting(false)} />
                   ) : null}
                 </main>
@@ -455,7 +450,13 @@ export function App() {
         </>
       )}
 
-      {state === 'ready' && view !== 'inbox' && view !== 'start' && catalog && (
+      {state === 'ready' && view === 'screens' && screen && catalog && (
+        <main className={page}>
+          {screensView}
+        </main>
+      )}
+
+      {state === 'ready' && view !== 'inbox' && view !== 'start' && !(view === 'screens' && screen) && catalog && (
         <>
           <header className={bar}>
             <h1 className={title}>{LABEL[nav]}</h1>
@@ -474,7 +475,7 @@ export function App() {
               {nav === 'repos' ? (
                 <Repos entries={entries} waiting={waiting} current={catalog.key} onPick={setCatalogKey} part={view} onPart={go}>
                   {view === 'repos' || view === 'screens'
-                    ? <Screens loaded={catalog.loaded} open={screen} onOpen={(id) => { setView('screens'); setScreen(id); }} onPick={(name) => pick(catalog, name)} picked={catalog.loaded.pending.filter((i) => queue[qid(catalog.key, i.id)]?.action === 'approve').map((i) => i.name)} queued={queued.filter((x) => x.key === catalog.key)} onNote={(d) => queueNote(catalog, d)} onUnqueue={(id) => unqueue(catalog.key, id)} />
+                    ? screensView
                     : <Catalog loaded={catalog.loaded} view={view as CatalogView} />}
                 </Repos>
               ) : <Catalog loaded={catalog.loaded} view="tokens" />}
@@ -519,20 +520,6 @@ function Tab({ icon, label, on, onClick, badge = 0, expanded }: { icon: IconName
       <span className="max-w-full truncate">{label}</span>
       {badge > 0 && <span className="absolute top-0 left-1/2 ml-2"><Count n={badge} /></span>}
     </button>
-  );
-}
-
-/** The demo's first screen opens on an item with no context; this says what it is and what to do. */
-function DemoHint({ onClose }: { onClose: () => void }) {
-  return (
-    <div role="note" className="flex items-start gap-3 rounded-panel border border-line bg-panel p-4 shadow-edge">
-      <span className="mt-1.5 size-2 shrink-0 rounded-full bg-accent" aria-hidden />
-      <p className="min-w-0 flex-1 text-body-sm text-ink">
-        An agent proposed this change on a pull request. Check the preview and the contrast, then approve it or reject it with a note.
-        <span className="text-ink-muted"><span className="pointer-coarse:hidden"> Keys: <Kbd>a</Kbd> approve, <Kbd>r</Kbd> reject, <Kbd>j</Kbd> next.</span><span className="pointer-fine:hidden"> Swipe the card right to approve, left to reject.</span> Decisions are queued and sent together with Submit review.</span>
-      </p>
-      <button type="button" onClick={onClose} aria-label="Hide this tip" className="inline-flex size-8 shrink-0 items-center justify-center rounded-control text-ink-muted hover:bg-sunken hover:text-ink"><Icon name="x" size={16} /></button>
-    </div>
   );
 }
 

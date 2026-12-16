@@ -10,6 +10,8 @@ test('screens board renders every screen and opens a clickable prototype', async
   await expect(board.getByRole('button', { name: /^Open screen/ })).toHaveCount(8);
   await expect(board.locator('iframe').first()).toBeVisible();
   await board.getByRole('button', { name: 'Open screen welcome', exact: true }).click();
+  await expect(page.getByRole('img', { name: 'welcome, light' })).toBeVisible();
+  await page.getByRole('button', { name: 'Prototype' }).click();
   const frame = page.frameLocator('iframe[title="welcome prototype"]');
   await expect(frame.locator('[data-dh="welcome#page/stack-2/start"]')).toBeVisible();
   await frame.locator('[data-dh="welcome#page/stack-2/start"]').click();
@@ -22,15 +24,16 @@ test('variants and comments show on the screen', async ({ page }) => {
   await page.goto('/app?demo');
   await page.getByRole('navigation', { name: 'Views' }).first().getByRole('button', { name: 'Repos' }).click();
   await page.getByRole('button', { name: 'Open screen landing', exact: true }).click();
-  const variants = page.getByRole('region', { name: 'Variants' });
-  await expect(variants.getByRole('button', { name: 'Show landing.b' })).toBeVisible();
-  await variants.getByRole('button', { name: 'Use this one' }).last().click();
-  await expect(variants.getByRole('button', { name: 'Keeping' })).toHaveCount(1);
+  const versions = page.getByRole('group', { name: 'Versions' });
+  await versions.getByRole('button', { name: 'v2' }).click();
+  await page.getByRole('button', { name: 'Use v2' }).click();
+  await expect(page.getByRole('button', { name: 'Keeping v2' })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Review' })).toContainText('1 approve');
   // picking the other version swaps the pick instead of keeping both
-  await variants.getByRole('button', { name: 'Use this one' }).click();
+  await versions.getByRole('button', { name: 'v1' }).click();
+  await page.getByRole('button', { name: 'Use v1' }).click();
   await expect(page.getByRole('region', { name: 'Review' })).toContainText('1 approve');
-  await page.getByRole('tab', { name: 'Screens' }).click();
+  await page.getByRole('button', { name: 'Back to screens' }).click();
   await page.getByRole('button', { name: 'Open screen ledger', exact: true }).click();
   await expect(page.getByRole('region', { name: 'Comments' }).getByRole('listitem')).not.toHaveCount(0);
 });
