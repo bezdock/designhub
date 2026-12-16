@@ -24,7 +24,7 @@ const INK = [/^color\.(text|fg|foreground)\.default$/, /^color\.(ink|text|fg)$/]
 const BRAND = [/^color\.action\.primary$/, /^color\.(primary|brand|accent|approve)$/, /^color\.action/];
 
 /** The proposed system's own page and text colors for a theme, so previews sit on real surfaces. */
-export function surfaceOf(set: TokenSet, dark: boolean): CSSProperties {
+function surfaceOf(set: TokenSet, dark: boolean): CSSProperties {
   return { background: pick(set, SURFACE) ?? 'Canvas', color: pick(set, INK) ?? 'CanvasText' };
 }
 
@@ -260,23 +260,6 @@ export function ComponentPreview({ design, contract }: { design: Design; contrac
                 ))}
               </tbody>
             </table>
-          </div>
-        );
-      })}
-    </div>
-  );
-}
-
-/** One line per theme: every variant in its first state, on that theme's surface. Small enough for a tile. */
-export function ComponentStrip({ design, contract }: { design: Design; contract: Contract }) {
-  return (
-    <div className="grid gap-2">
-      {themeSets(design).map(({ theme, set }) => {
-        const m = componentMatrix(contract, set);
-        return (
-          <div key={theme} className="flex items-center gap-3 rounded-control border border-line px-4 py-3 shadow-sm" style={surfaceOf(set, theme === 'dark')}>
-            {(m.variants.length ? m.variants : [undefined]).map((v) => <Cell key={v ?? 'base'} design={design} cell={m.cell(v, m.states[0]!)} />)}
-            <span className="ml-auto pl-4 font-mono text-code opacity-70">{theme}</span>
           </div>
         );
       })}

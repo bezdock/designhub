@@ -101,11 +101,14 @@ test('catalog views render tokens, contrast, components, icons and flows', async
   await expect(page.getByTestId('flow-graph').getByText('Sign up')).toBeVisible();
 });
 
-test('app is always dark, with no theme switcher', async ({ page }) => {
+test('app follows the system theme, light or dark', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Change theme' })).toHaveCount(0);
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-  const bg = await page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor);
-  expect(bg).not.toBe('rgba(0, 0, 0, 0)');
+  await expect(page.locator('html')).not.toHaveAttribute('data-theme');
+  const bg = () => page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor);
+  await page.emulateMedia({ colorScheme: 'light' });
+  const light = await bg();
+  await page.emulateMedia({ colorScheme: 'dark' });
+  expect(await bg()).not.toBe(light);
 });
 
 test.describe('phone', () => {
@@ -143,16 +146,31 @@ test.describe('phone', () => {
 
 test('landing explains the product and its demos respond', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('Agents design it. You approve it.');
-  // the hero opens on DesignHub with the proposal in it, not an empty inbox
-  await expect(page.getByText('color.status.overdue').first()).toBeVisible();
-  const versions = page.getByRole('list', { name: 'Versions of the landing screen' });
-  await versions.scrollIntoViewIfNeeded();
-  await expect(versions.locator('iframe')).toHaveCount(2);
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Design lives in your repo.');
+  // the hero steps jump; the review pane renders the sample screen in light and dark
+  await page.getByRole('group', { name: 'Steps' }).getByRole('button', { name: /Review/ }).click();
+  await expect(page.getByText('Opened pull request #12')).toBeVisible();
+  await expect(page.getByRole('img', { name: 'welcome, light and dark' }).first().locator('iframe')).toHaveCount(2);
+  // the review demo takes the keys and submits one commit
+  const queue = page.getByRole('list', { name: 'Screens in review' });
+  await queue.scrollIntoViewIfNeeded();
+  // the keys attach once the section is on screen
+  await expect(async () => {
+    await page.keyboard.press('a');
+    await expect(queue.getByText('Approve')).toBeVisible({ timeout: 500 });
+  }).toPass();
+  await page.keyboard.press('r');
+  await page.keyboard.press('s');
+  await expect(page.getByText('design: review, approve 1, reject 1')).toBeVisible();
+  // the hook demo blocks a raw colour and lets the token through
+  await page.getByRole('button', { name: 'rgb(3, 111, 79)' }).click();
+  await expect(page.getByText('Error: PreToolUse:Edit hook denied this tool')).toBeVisible();
+  await page.getByRole('button', { name: 'var(--color-action-primary)' }).click();
+  await expect(page.getByText('Updated src/components/Button.tsx with 1 change')).toBeVisible();
   await page.getByRole('tab', { name: 'Expo' }).click();
   await expect(page.getByText('src/native/screens/Ledgers.tsx').first()).toBeVisible();
-  await page.getByRole('list', { name: 'Steps' }).getByRole('button').nth(3).click();
-  await expect(page.getByText('Token · new in this pull request')).toBeVisible();
+  await page.getByRole('button', { name: 'New ledger' }).click();
+  await expect(page.getByText('drift: 1 errors, 0 warnings')).toBeVisible();
   await page.getByRole('link', { name: 'Open the demo' }).first().click();
   await expect(page.getByRole('option', { selected: true })).toHaveCount(1);
 });

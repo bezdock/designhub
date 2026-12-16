@@ -1,55 +1,70 @@
 {
-  "item": {
-    "id": "design/tokens/color.tokens.json#color.status.overdue",
-    "kind": "token",
-    "name": "color.status.overdue",
-    "path": "design/tokens/color.tokens.json",
-    "status": "in_review",
-    "by": "agent",
-    "token": "color.status.overdue"
-  },
-  "written": [
-    "design/generated/DESIGN.md",
-    "design/generated/tailwind.css",
-    "design/generated/tokens.css",
-    "design/generated/tokens.ts",
-    "design/manifest.json",
-    "design/tokens/color.tokens.json"
+  "guard": [
+    {
+      "value": "#036f4f",
+      "hook": [
+        "src/components/Button.tsx (new text):1 hardcoded-color: #036f4f -> var(--color-action-primary)"
+      ]
+    },
+    {
+      "value": "rgb(3, 111, 79)",
+      "hook": [
+        "src/components/Button.tsx (new text):1 hardcoded-color: rgb(3, 111, 79) -> var(--color-action-primary)"
+      ]
+    },
+    {
+      "value": "var(--color-action-primary)",
+      "hook": []
+    }
   ],
   "themes": [
     {
       "theme": "light",
-      "css": "oklch(58% 0.15 45)",
-      "text": "oklch(58% 0.15 45)",
-      "surface": {
-        "background": "#fbfaf8",
-        "color": "#0b121a"
-      },
-      "lc": 67.9,
-      "wcag": 4.35,
-      "bg": "oklch(98.5% 0.003 90)"
+      "primary": "oklch(48% 0.1 165)",
+      "pairs": [
+        {
+          "fg": "color.text.default",
+          "bg": "color.surface.default",
+          "lc": 102,
+          "wcag": 18
+        },
+        {
+          "fg": "color.text.on-action",
+          "bg": "color.action.primary",
+          "lc": 82,
+          "wcag": 5.9
+        },
+        {
+          "fg": "color.text.muted",
+          "bg": "color.surface.default",
+          "lc": 86,
+          "wcag": 8.1
+        }
+      ]
     },
     {
       "theme": "dark",
-      "css": "oklch(58% 0.15 45)",
-      "text": "oklch(58% 0.15 45)",
-      "surface": {
-        "background": "#0b121a",
-        "color": "#fbfaf8"
-      },
-      "lc": 30.2,
-      "wcag": 4.14,
-      "bg": "oklch(18% 0.02 250)"
+      "primary": "oklch(82% 0.08 165)",
+      "pairs": [
+        {
+          "fg": "color.text.default",
+          "bg": "color.surface.default",
+          "lc": 104,
+          "wcag": 18
+        },
+        {
+          "fg": "color.text.on-action",
+          "bg": "color.action.primary",
+          "lc": 73,
+          "wcag": 11.1
+        },
+        {
+          "fg": "color.text.muted",
+          "bg": "color.surface.default",
+          "lc": 67,
+          "wcag": 10.1
+        }
+      ]
     }
-  ],
-  "hook": [
-    "src/app/ledger/page.tsx (new text):1 hardcoded-color: #c2410c -> var(--color-focus)",
-    "src/app/ledger/page.tsx (new text):1 hardcoded-spacing: 6px -> var(--space-1)"
-  ],
-  "check": [],
-  "rev": {
-    "proposed": "141c010",
-    "approved": "f0344c1"
-  },
-  "manifest": "{\"v\":1,\"gen\":1,\"name\":\"Ledgerline\",\"stack\":\"react-tailwind4\",\"themes\":[\"light\",\"dark\"],\"tokens\":{\"color\":14,\"layout\":7,\"marketing\":39,\"motion\":9,\"space\":16,\"type\":8,\"hash\":\"c115\"},\"components\":{\"button\":\"approved\",\"card\":\"draft\",\"cta\":\"in_review\",\"input\":\"in_review\",\"list-row\":\"in_review\"},\"icons\":7,\"flows\":[\"onboarding\"],\"pending\":12,\"rejected\":1,\"screens\":{\"draft\":1,\"in_review\":9},\"comments\":1,\"questions\":1,\"rev\":\"64afa35\"}"
+  ]
 }

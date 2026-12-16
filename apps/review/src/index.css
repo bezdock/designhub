@@ -7,7 +7,7 @@
     background: var(--color-canvas);
     color: var(--color-ink);
     font: var(--type-body);
-    color-scheme: dark;
+    color-scheme: light dark;
   }
   :root[data-theme="light"] { color-scheme: light; }
   :root[data-theme="dark"] { color-scheme: dark; }
@@ -53,12 +53,6 @@
 .dh-enter { animation: dh-in var(--motion-duration-slow) var(--motion-ease-out); }
 @keyframes dh-in { from { opacity: 0; transform: translateY(var(--space-2)); } }
 
-/* ---------- landing tiles: small loops, paused off screen, off for reduced motion ---------- */
-.dh-tiles { --loop: calc(var(--motion-duration-slow) * 16); }
-.dh-tiles:not([data-live]) * { animation-play-state: paused !important; }
-@media (prefers-reduced-motion: reduce) {
-  .dh-tiles *, .dh-enter, .dh-beat, .dh-caret, .dh-blink { animation: none !important; }
-}
 .dh-caret { display: inline-block; width: 0.5em; height: 1.1em; margin-left: 1px; vertical-align: text-bottom; background: var(--color-ink); animation: dh-blink calc(var(--motion-duration-slow) * 4) steps(1) infinite; }
 @keyframes dh-blink { 50% { opacity: 0; } }
 .dh-blink { animation: dh-blink calc(var(--motion-duration-slow) * 3) steps(1) infinite; }
@@ -77,5 +71,9 @@
 @keyframes dh-late { from { visibility: hidden; } }
 @media (prefers-reduced-motion: reduce) { .dh-mark-piece { animation: none; } }
 
-/* code inside landing tiles: wrap at spaces, never mid-token */
-.dh-code .min-w-0 { white-space: pre-wrap; overflow-wrap: normal; word-break: normal; }
+/* light and dark of one screen: the dark render is clipped to the right of the seam, which sweeps across */
+.dh-dark-half { clip-path: inset(0 0 0 50%); animation: dh-sweep-clip calc(var(--motion-duration-slow) * 25) var(--motion-ease-standard) infinite alternate; }
+.dh-seam { left: 50%; animation: dh-sweep-seam calc(var(--motion-duration-slow) * 25) var(--motion-ease-standard) infinite alternate; }
+@keyframes dh-sweep-clip { from { clip-path: inset(0 0 0 22%); } to { clip-path: inset(0 0 0 78%); } }
+@keyframes dh-sweep-seam { from { left: 22%; } to { left: 78%; } }
+@media (prefers-reduced-motion: reduce) { .dh-dark-half, .dh-seam, .dh-caret, .dh-blink, .dh-beat, .dh-enter { animation: none !important; } }

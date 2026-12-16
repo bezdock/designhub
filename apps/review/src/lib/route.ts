@@ -10,11 +10,11 @@ export function isLandingRoute(): boolean {
 /** Whether this browser has a session (the readable dh_in cookie). */
 export const signedIn = () => /(?:^|;\s*)dh_in=1/.test(document.cookie);
 
-export type View = 'inbox' | 'screens' | 'tokens' | 'icons' | 'components' | 'flows';
+export type View = 'inbox' | 'screens' | 'tokens' | 'icons' | 'components' | 'flows' | 'start';
 /** Where the app is in its own address: /app/<view>, /app/review/<kind>/<name> and /app/screens/<screen> on the website, the same without /app on an app-only install. */
 /** item is `<kind>/<name>`, such as component/cta. */
 export interface AppRoute { view: View; item?: string; screen?: string }
-const VIEW_PATHS: View[] = ['screens', 'tokens', 'icons', 'components', 'flows'];
+const VIEW_PATHS: View[] = ['screens', 'tokens', 'icons', 'components', 'flows', 'start'];
 
 const appBase = () => (document.documentElement.hasAttribute('data-dh-app-root') ? '' : '/app');
 

@@ -17,6 +17,7 @@ import { Screens } from './views/Screens';
 import { Detail } from './views/Detail';
 import { Thumb } from './views/previews';
 import { SignIn } from './views/SignIn';
+import { Start } from './views/Start';
 import { type LoadStep, LoadingInbox } from './views/Shell';
 
 const VIEWS: { id: View; label: string; key: string; icon: IconName }[] = [
@@ -26,6 +27,7 @@ const VIEWS: { id: View; label: string; key: string; icon: IconName }[] = [
   { id: 'icons', label: 'Icons', key: '3', icon: 'icons' },
   { id: 'components', label: 'Components', key: '4', icon: 'components' },
   { id: 'flows', label: 'Flows', key: '5', icon: 'flows' },
+  { id: 'start', label: 'Setup', key: '7', icon: 'start' },
 ];
 /** Phones show four views in the tab bar; the rest sit behind More, so the bar stays one row at 320px. */
 const PHONE_TABS: View[] = ['inbox', 'screens', 'tokens', 'components'];
@@ -292,29 +294,38 @@ export function App() {
     return <SignIn {...(authError ? { error: authError } : {})} />;
   }
 
+  const repoCount = new Set(entries.map((e) => repoKey(e.loaded.target.repo))).size;
   const position = flat.findIndex((f) => f.key === sel?.key && f.item.id === sel?.id);
   const detailOpen = view === 'inbox' && open && !!item;
 
   return (
-    <div className="flex min-h-dvh min-w-0 flex-col md:h-dvh">
-      <header className={`sticky top-0 z-20 flex h-14 shrink-0 items-center gap-2 border-b border-line bg-canvas/80 px-4 backdrop-blur-md md:px-5 ${detailOpen ? 'max-md:hidden' : ''}`}>
-        <span className="flex items-center gap-2 pr-2"><Mark /><span className="text-title-sm text-ink">DesignHub</span></span>
-        <nav aria-label="Views" className="ml-4 hidden gap-0.5 rounded-panel border border-line bg-sunken p-0.5 md:flex">
-          {VIEWS.map((v) => (
-            <button key={v.id} type="button" onClick={() => go(v.id)} aria-current={view === v.id ? 'page' : undefined} title={`${v.label} (${v.key})`}
-              className={`inline-flex h-8 items-center gap-2 rounded-control px-3 text-body-sm font-medium transition-colors duration-(--motion-duration-fast) ${view === v.id ? 'bg-raised text-ink shadow-sm shadow-edge' : 'text-ink-muted hover:text-ink'}`}>
-              <Icon name={v.icon} size={16} className={view === v.id ? 'text-accent' : ''} />{v.label}
-              {v.id === 'inbox' && flat.length > 0 && <Count n={flat.length} />}
-            </button>
-          ))}
-        </nav>
-        <div className="ml-auto flex items-center gap-1 text-body-sm text-ink-muted">
-          {login && (
-            <span className="ml-1 flex items-center gap-2" title={`Signed in as @${login}`}>
-              <span aria-hidden className="inline-flex size-8 items-center justify-center rounded-full border border-line bg-raised text-caption text-ink uppercase shadow-edge">{login.slice(0, 1)}</span>
-              <span className="hidden text-ink lg:inline">@{login}</span>
-            </span>
+    <div className="min-h-dvh min-w-0 md:grid md:h-dvh md:grid-cols-[15rem_minmax(0,1fr)]">
+      <nav aria-label="Views" className="hidden min-h-0 flex-col gap-0.5 border-r border-line bg-panel px-3 py-4 md:flex">
+        <span className="flex items-center gap-2.5 px-2.5 py-1.5 text-title-sm text-ink"><Mark size={22} />DesignHub</span>
+        <span className="px-2.5 pb-4 font-mono text-code text-ink-muted">{repoCount} {repoCount === 1 ? 'repo' : 'repos'} connected</span>
+        {VIEWS.map((v) => (
+          <button key={v.id} type="button" onClick={() => go(v.id)} aria-current={view === v.id ? 'page' : undefined} title={`${v.label} (${v.key})`}
+            className={`flex h-10 items-center gap-2.5 rounded-panel px-2.5 text-body-sm transition-colors duration-(--motion-duration-fast) ${view === v.id ? 'bg-ink font-medium text-canvas shadow-sm shadow-edge' : 'text-ink-muted hover:bg-sunken hover:text-ink'}`}>
+            <Icon name={v.icon} size={18} />{v.label}
+            {v.id === 'inbox' && flat.length > 0 && <span className="ml-auto"><Count n={flat.length} on={view === v.id} /></span>}
+          </button>
+        ))}
+        <div className="mt-auto flex items-center gap-2.5 px-2.5 pt-4 text-body-sm">
+          {login && <>
+            <span aria-hidden className="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-ink text-caption text-canvas uppercase">{login.slice(0, 1)}</span>
+            <span className="min-w-0 flex-1 truncate text-ink" title={`Signed in as @${login}`}>@{login}<span className="block text-caption text-ink-muted">{source.mode === 'demo' ? 'Demo' : 'GitHub'}</span></span>
+          </>}
+          {source.mode === 'github' && (
+            <button type="button" aria-label="Sign out" title="Sign out" onClick={() => { void signOut().then(() => location.assign('/')); }}
+              className="inline-flex size-9 shrink-0 items-center justify-center rounded-control text-ink-muted hover:bg-sunken hover:text-ink"><Icon name="out" /></button>
           )}
+        </div>
+      </nav>
+      <div className="flex min-h-dvh min-w-0 flex-col md:min-h-0">
+      <header className={`sticky top-0 z-20 flex h-14 shrink-0 items-center gap-2 border-b border-line bg-canvas/90 px-4 backdrop-blur-md md:hidden ${detailOpen ? 'max-md:hidden' : ''}`}>
+        <span className="flex items-center gap-2 pr-2"><Mark /><span className="text-title-sm text-ink">DesignHub</span></span>
+        <div className="ml-auto flex items-center gap-1 text-body-sm text-ink-muted">
+          {login && <span aria-hidden title={`Signed in as @${login}`} className="inline-flex size-8 items-center justify-center rounded-full bg-ink text-caption text-canvas uppercase">{login.slice(0, 1)}</span>}
           {source.mode === 'github' && (
             <button type="button" aria-label="Sign out" title="Sign out" onClick={() => { void signOut().then(() => location.assign('/')); }}
               className="inline-flex size-10 items-center justify-center rounded-control hover:bg-sunken hover:text-ink"><Icon name="out" /></button>
@@ -399,7 +410,11 @@ export function App() {
         </div>
       )}
 
-      {state === 'ready' && view !== 'inbox' && catalog && (
+      {view === 'start' && (
+        <main className="min-w-0 flex-1 px-4 pt-5 pb-28 md:overflow-y-auto md:px-8 md:pt-8 md:pb-10"><Start /></main>
+      )}
+
+      {state === 'ready' && view !== 'inbox' && view !== 'start' && catalog && (
         <main className="min-w-0 flex-1 px-4 pt-5 pb-24 md:overflow-y-auto md:px-8 md:pt-8 md:pb-10">
           <div className="mx-auto max-w-6xl">
             <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
@@ -420,36 +435,23 @@ export function App() {
       )}
 
       {!detailOpen && (
-        <nav aria-label="Views" className="fixed inset-x-2 bottom-[max(0.5rem,env(safe-area-inset-bottom))] z-20 rounded-sheet border border-line bg-raised/90 p-1 shadow-lg shadow-edge backdrop-blur-md md:hidden">
+        <nav aria-label="Views" className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-canvas/95 px-1.5 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] backdrop-blur-md md:hidden">
           {more && (
-            <div className="grid grid-cols-2 gap-1 border-b border-line pb-1 mb-1">
+            <div className="mb-1.5 grid grid-cols-2 gap-1 border-b border-line pb-1.5">
               {VIEWS.filter((v) => !PHONE_TABS.includes(v.id)).map((v) => (
                 <button key={v.id} type="button" onClick={() => { go(v.id); window.scrollTo({ top: 0 }); }} aria-current={view === v.id ? 'page' : undefined}
-                  className={`flex h-12 items-center justify-center gap-2 rounded-panel text-body-sm ${view === v.id ? 'bg-selection text-ink' : 'text-ink-muted'}`}>
-                  <Icon name={v.icon} className={view === v.id ? 'text-accent' : ''} />{v.label}
+                  className={`flex h-12 items-center justify-center gap-2 rounded-panel text-body-sm ${view === v.id ? 'bg-ink text-canvas' : 'text-ink-muted'}`}>
+                  <Icon name={v.icon} />{v.label}
                 </button>
               ))}
             </div>
           )}
           <div className="grid grid-cols-5">
-            {VIEWS.filter((v) => PHONE_TABS.includes(v.id)).map((v) => (
-              <button key={v.id} type="button" onClick={() => { go(v.id); window.scrollTo({ top: 0 }); }} aria-current={view === v.id ? 'page' : undefined}
-                className={`relative flex h-14 min-w-0 flex-col items-center justify-center gap-0.5 rounded-panel text-caption transition-colors duration-(--motion-duration-fast) ${view === v.id ? 'bg-selection text-ink' : 'text-ink-muted'}`}>
-                <Icon name={v.icon} className={view === v.id ? 'text-accent' : ''} />
-                <span className="max-w-full truncate">{v.label}</span>
-                {v.id === 'inbox' && flat.length > 0 && <span className="absolute top-1 left-1/2 ml-1.5"><Count n={flat.length} /></span>}
-              </button>
-            ))}
+            {VIEWS.filter((v) => PHONE_TABS.includes(v.id)).map((v) => <Tab key={v.id} icon={v.icon} label={v.label} on={view === v.id} onClick={() => { go(v.id); window.scrollTo({ top: 0 }); }} badge={v.id === 'inbox' ? flat.length : 0} />)}
             {(() => {
               const inMore = !PHONE_TABS.includes(view);
               const shown = inMore ? VIEWS.find((v) => v.id === view)! : undefined;
-              return (
-                <button type="button" onClick={() => setMore(!more)} aria-expanded={more} aria-current={inMore ? 'page' : undefined}
-                  className={`flex h-14 min-w-0 flex-col items-center justify-center gap-0.5 rounded-panel text-caption ${inMore ? 'bg-selection text-ink' : 'text-ink-muted'}`}>
-                  <Icon name={shown?.icon ?? 'more'} className={inMore ? 'text-accent' : ''} />
-                  <span className="max-w-full truncate">{shown?.label ?? 'More'}</span>
-                </button>
-              );
+              return <Tab icon={shown?.icon ?? 'more'} label={shown?.label ?? 'More'} on={inMore} onClick={() => setMore(!more)} expanded={more} />;
             })()}
           </div>
         </nav>
@@ -473,7 +475,20 @@ export function App() {
           </li>
         ))}
       </ol>
+      </div>
     </div>
+  );
+}
+
+/** A phone tab: the icon sits in a pill that fills when the tab is current. */
+function Tab({ icon, label, on, onClick, badge = 0, expanded }: { icon: IconName; label: string; on: boolean; onClick: () => void; badge?: number; expanded?: boolean }) {
+  return (
+    <button type="button" onClick={onClick} aria-current={on ? 'page' : undefined} {...(expanded !== undefined ? { 'aria-expanded': expanded } : {})}
+      className={`relative flex h-14 min-w-0 flex-col items-center justify-center gap-1 text-caption ${on ? 'font-medium text-ink' : 'text-ink-muted'}`}>
+      <span className={`inline-flex h-7 w-11 items-center justify-center rounded-panel transition-colors duration-(--motion-duration-fast) ${on ? 'bg-ink text-canvas shadow-sm shadow-edge' : ''}`}><Icon name={icon} size={18} /></span>
+      <span className="max-w-full truncate">{label}</span>
+      {badge > 0 && <span className="absolute top-0 left-1/2 ml-2"><Count n={badge} /></span>}
+    </button>
   );
 }
 
@@ -491,8 +506,8 @@ function DemoHint({ onClose }: { onClose: () => void }) {
   );
 }
 
-function Count({ n }: { n: number }) {
-  return <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-ink px-1.5 font-mono text-caption text-canvas">{n}</span>;
+function Count({ n, on }: { n: number; on?: boolean }) {
+  return <span className={`inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 font-mono text-caption ${on ? 'bg-canvas text-ink' : 'bg-ink text-canvas'}`}>{n}</span>;
 }
 
 function targetLabel(t: Target) {

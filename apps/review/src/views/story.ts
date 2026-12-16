@@ -1,35 +1,34 @@
-import { applyDecision, buildManifest, checkCode, codeContext, contrast, decisionChanges, formatViolation, parseDesign, reviewItems } from '@designhub/format/core';
+import { checkCode, codeContext, contrast, formatViolation, parseDesign } from '@designhub/format/core';
 import { fixtureFiles } from '../lib/demo';
 import { hex, resolveCss, themeSets } from '../lib/model';
-import { surfaceOf } from './previews';
-
-import { FIXED, PAGE, RAW, TOKEN } from './story-consts';
+import { LINE, PAGE, TOKEN } from './story-consts';
 
 /**
- * The landing's story: Ledgerline plus the token the agent proposes, the approval, and what that approval writes.
- * Computed with the real format library, then frozen into story.json so the landing ships none of it.
+ * The landing's numbers for the sample repo (Ledgerline): what the edit hook says to each value the agent tries,
+ * and the contrast of the screens' text in each theme. Computed with the real format library, then frozen into
+ * story.json so the landing ships none of it.
  * test/story.test.ts fails when story.json drifts; regenerate with `UPDATE=1 pnpm vitest run apps/review/test/story.test.ts`.
  */
 export function computeStory() {
-  const { files } = fixtureFiles();
-  const colorFile = JSON.parse(files['design/tokens/color.tokens.json']!);
-  colorFile.color.status = { overdue: { $value: '{color.clay.600}', $description: 'Overdue badge text on ledger rows', $extensions: { designhub: { status: 'in_review', by: 'agent' } } } };
-  const head = { ...files, 'design/tokens/color.tokens.json': `${JSON.stringify(colorFile, null, 2)}\n` };
-  const base = parseDesign(files);
+  const design = parseDesign(fixtureFiles().files);
+  const ctx = codeContext(design);
+  const sets = themeSets(design);
+  const light = sets.find((s) => s.theme === 'light')!.set;
+  const primary = hex(resolveCss(light, TOKEN)!.value as string);
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(primary.slice(i, i + 2), 16));
   // the PreToolUse hook's reason, as plugin/src/hook.ts builds it
-  const hook = checkCode(PAGE, RAW, codeContext(base)).map((v) => formatViolation({ ...v, path: `${v.path} (new text)` }));
-  const design = parseDesign(head);
-  const item = reviewItems(design).find((i) => i.token === TOKEN)!;
-  const after = applyDecision(head, item, { action: 'approve' }, 'you', '2026-11-30');
-  const written = Object.keys(decisionChanges(head, after)).sort();
-  const approved = parseDesign(after);
-  const check = checkCode(PAGE, FIXED, codeContext(approved)).map(formatViolation);
-  const rev = { proposed: buildManifest(design).rev, approved: buildManifest(approved).rev };
-  const themes = themeSets(design).map(({ theme, set }) => {
-    const fg = resolveCss(set, TOKEN);
-    const bg = resolveCss(set, 'color.surface.default');
-    const c = fg?.type === 'color' && bg?.type === 'color' ? contrast(hex(fg.value), hex(bg.value)) : undefined;
-    return { theme, css: fg?.css ?? '', text: fg?.text ?? '', surface: surfaceOf(set, theme === 'dark'), lc: c ? Math.abs(c.lc) : 0, wcag: c?.wcag ?? 0, bg: bg?.css ?? '' };
-  });
-  return JSON.parse(JSON.stringify({ item, written, themes, hook, check, rev, manifest: files['design/manifest.json']!.trim() }));
+  const guard = [primary, `rgb(${r}, ${g}, ${b})`, `var(--color-${TOKEN.split('.').slice(1).join('-')})`].map((value) => ({
+    value,
+    hook: checkCode(PAGE, LINE.replace('$', value), ctx).map((v) => formatViolation({ ...v, path: `${v.path} (new text)` })),
+  }));
+  const pairs = [['color.text.default', 'color.surface.default'], ['color.text.on-action', 'color.action.primary'], ['color.text.muted', 'color.surface.default']];
+  const themes = sets.map(({ theme, set }) => ({
+    theme,
+    primary: resolveCss(set, TOKEN)?.text ?? '',
+    pairs: pairs.map(([fg, bg]) => {
+      const c = contrast(hex(resolveCss(set, fg!)!.value as string), hex(resolveCss(set, bg!)!.value as string));
+      return { fg, bg, lc: Math.round(Math.abs(c.lc)), wcag: Number(c.wcag.toFixed(1)) };
+    }),
+  }));
+  return JSON.parse(JSON.stringify({ guard, themes }));
 }

@@ -21,7 +21,7 @@ export function fixtureFiles(): { files: Record<string, string>; paths: Set<stri
 const j = (v: unknown) => `${JSON.stringify(v, null, 2)}\n`;
 
 /** A pull request an agent might open: new badge, card fixed per review, a moss tweak, a new icon. */
-export function demoHead(base: Record<string, string>): Record<string, string> {
+function demoHead(base: Record<string, string>): Record<string, string> {
   const files = { ...base };
   const card = JSON.parse(files['design/components/card.contract.json']!);
   card.tokens['root.border'] = '{color.border.default}';
