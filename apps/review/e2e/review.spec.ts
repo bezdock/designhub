@@ -53,7 +53,7 @@ test('decisions queue until the review is submitted as one commit', async ({ pag
   await expect(page.getByRole('region', { name: 'Review' })).toHaveCount(0);
   await page.keyboard.press('a');
   await page.getByRole('button', { name: 'Submit review' }).click();
-  await expect(page.getByTestId('log')).toContainText('Submitted 1 decision · 0000001 on PR #7');
+  await expect(page.getByTestId('log')).toContainText(/Submitted 1 decision · [0-9a-f]{7} on PR #7/);
   await expect(rows(page)).toHaveCount(24);
   await expect(page.getByRole('option', { name: /badge/ })).toHaveCount(0);
   const [c] = await commits(page);
@@ -78,7 +78,7 @@ test('reject writes a review note without a modal', async ({ page }) => {
 
 test('approve all empties the PR, then default-branch leftovers surface', async ({ page }) => {
   await page.keyboard.press('Shift+A');
-  await expect(page.getByRole('region', { name: 'Review' })).toContainText('24 approve');
+  await expect(page.getByRole('region', { name: 'Review' })).toContainText('24 approvals');
   await page.keyboard.press('s');
   await expect(page.getByTestId('log')).toContainText('Submitted 24 decisions');
   await expect(page.getByRole('listbox', { name: /#7/ })).toHaveCount(0);
@@ -149,7 +149,7 @@ test('landing explains the product and its demos respond', async ({ page }) => {
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Design lives in your repo.');
   // the hero steps jump; the review pane renders the sample screen in light and dark
   await page.getByRole('group', { name: 'Steps' }).getByRole('button', { name: /Review/ }).click();
-  await expect(page.getByText('Opened pull request #12')).toBeVisible();
+  await expect(page.getByText('Opened pull request #7')).toBeVisible();
   await expect(page.getByRole('img', { name: 'ledger, light and dark' }).first().locator('iframe')).toHaveCount(2);
   // the theme switch overrides the system theme and remembers it
   await page.getByRole('button', { name: 'Dark theme' }).click();
@@ -173,7 +173,7 @@ test('landing explains the product and its demos respond', async ({ page }) => {
   await page.getByRole('button', { name: 'var(--color-action-primary)' }).click();
   await expect(page.getByText('Updated src/components/Button.tsx with 1 change')).toBeVisible();
   await page.getByRole('tab', { name: 'Expo' }).click();
-  await expect(page.getByLabel(/src\/native\/screens\/Ledgers\.tsx/)).toBeVisible();
+  await expect(page.getByLabel(/src\/native\/screens\/Welcome\.tsx/)).toBeVisible();
   await page.getByRole('button', { name: 'New ledger' }).click();
   await expect(page.getByText('drift: 1 errors, 0 warnings')).toBeVisible();
   await page.getByRole('link', { name: 'Open the demo' }).first().click();

@@ -8,7 +8,7 @@ import { Group } from './Proposal';
 
 type Target = 'react' | 'expo' | 'html';
 type Finding = { screen: string; file: string; rule: string; msg: string; warn: boolean };
-type Out = { cmd: string; files: { path: string; code: string }[]; error?: string };
+type Out = { cmd: string; files: { path: string; code: string }[]; error?: string; dry?: boolean };
 
 const TARGETS: [Target, string][] = [['react', 'React'], ['expo', 'Expo'], ['html', 'HTML']];
 
@@ -36,12 +36,13 @@ export function Code({ loaded: l }: { loaded: Loaded }) {
 
   const run = async (id = cur, t = target) => {
     if (!id) return;
-    const cmd = `designhub gen ${id} --target ${t}`;
+    const ready = list.find((s) => s.id === id)?.status === 'approved';
+    const cmd = `designhub gen ${id} --target ${t}${ready ? '' : ' --dry --unapproved'}`;
     try {
       const fs = t === 'html'
         ? [{ path: `site/${id}.html`, code: (await core<{ html: string }>({ cmd: 'prototype', files, id, theme: 'light', tokens_css: css, frame: false, player: 'dh-player.js' })).html }]
         : await core<{ path: string; code: string }[]>({ cmd: 'gen', files, ids: [id], target: t });
-      setOut({ cmd, files: fs });
+      setOut({ cmd, files: fs, dry: !ready });
     } catch (e) { setOut({ cmd, files: [], error: (e as Error).message }); }
   };
   useEffect(() => { void run(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [cur, target, files]);
@@ -55,10 +56,10 @@ export function Code({ loaded: l }: { loaded: Loaded }) {
 
   return (
     <div className="grid gap-5">
-      <p className="text-body-sm text-ink-muted">Approved screens build straight from the files. Same input, same output.</p>
+      <p className="mt-4 text-body text-ink-muted">Approved screens build straight from the files. Same input, same output.</p>
       <div className="grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)]">
         <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-6">
-          <Group title="Screens" aside={`${approved} approved`}>
+          <Group title="Screens" aside={approved ? `${approved} approved` : `${list.length} in review`}>
             <ul className="-m-2 grid gap-0.5" aria-label="Screens to build">
               {list.map((s) => (
                 <li key={s.id}>
@@ -88,7 +89,7 @@ export function Code({ loaded: l }: { loaded: Loaded }) {
                   );
                 })}
               </ul>
-            ) : <p className="text-body-sm text-ink-muted">The code is not in this view. <code className="font-mono text-code text-ink">designhub drift</code> runs in CI and on your machine.</p>}
+            ) : <p className="text-body-sm text-ink-muted">Drift compares your app code with these screens. Run <code className="font-mono text-code text-ink">designhub drift</code> in the repo; CI runs it on every pull request.</p>}
           </Group>
         </div>
         <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-4">
@@ -96,7 +97,7 @@ export function Code({ loaded: l }: { loaded: Loaded }) {
             <div role="group" aria-label="Target" className="inline-flex gap-0.5 rounded-panel border border-line bg-sunken p-1">
               {TARGETS.map(([t, label]) => <button key={t} type="button" aria-pressed={target === t} onClick={() => setTarget(t)} className={seg(target === t)}>{label}</button>)}
             </div>
-            <Button variant="primary" size="lg" className="ml-auto" onClick={() => void run()} disabled={!cur}>Run</Button>
+            <Button variant="primary" className="ml-auto" onClick={() => void run()} disabled={!cur}>Run</Button>
           </div>
           <section data-theme="dark" aria-label="Generated code" className="min-w-0 overflow-hidden rounded-sheet border border-line bg-canvas text-ink shadow-lg shadow-edge">
             <header className="flex items-center gap-2 border-b border-line px-4 py-3">
@@ -106,8 +107,8 @@ export function Code({ loaded: l }: { loaded: Loaded }) {
             <pre className="max-h-[32rem] overflow-auto p-4 font-mono text-code leading-relaxed">
               <span className="text-ink">$ {out?.cmd ?? 'designhub gen'}</span>{'\n'}
               {out?.error ? <span className="text-status-deprecated">{out.error}</span> : main ? <span className="text-ink-muted">{main.code}</span> : null}
-              {out && !out.error && out.files.map((f) => <span key={f.path} className="block text-status-approved">✓ wrote {f.path}</span>)}
-              {screen && screen.status !== 'approved' && !out?.error && <span className="block text-ink-faint">Preview: {screen.id} is {screen.status.replace('_', ' ')}. The CLI builds it once it is approved.</span>}
+              {out && !out.error && out.files.map((f) => <span key={f.path} className={`block ${out.dry ? 'text-ink-faint' : 'text-status-approved'}`}>{out.dry ? `would write ${f.path}` : `✓ wrote ${f.path}`}</span>)}
+              {out?.dry && screen && !out.error && <span className="block text-ink-faint">Dry run: {screen.id} is still in review, so nothing is written until you approve it.</span>}
             </pre>
           </section>
           {drift && (

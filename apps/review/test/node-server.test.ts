@@ -68,7 +68,7 @@ describe('static files like Cloudflare Pages', () => {
       expect(r.status, p).toBe(404);
       expect(await r.text()).toContain('Page not found');
     }
-    for (const p of ['/', '/app?demo', '/setup', '/docs/self-hosting', '/app/tokens?demo', '/app/screens/landing.b', '/app/review/component/cta']) expect((await get(p)).status, p).toBe(200);
+    for (const p of ['/', '/app?demo', '/setup', '/docs/self-hosting', '/app/tokens?demo', '/app/repos?demo', '/app/code?demo', '/app/start', '/app/screens/landing.b', '/app/review/component/cta']) expect((await get(p)).status, p).toBe(200);
   });
   it('refuses writes to static paths', async () => {
     expect((await (await app())('/docs/', { method: 'POST' })).status).toBe(405);

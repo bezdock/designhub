@@ -18,6 +18,13 @@ export function fixtureFiles(): { files: Record<string, string>; paths: Set<stri
   return { files, paths };
 }
 
+/** A stable, git-looking short sha for a demo commit (FNV-1a, not a real git hash). */
+function shortSha(s: string) {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193);
+  return (h >>> 0).toString(16).padStart(8, '0').slice(0, 7);
+}
+
 const j = (v: unknown) => `${JSON.stringify(v, null, 2)}\n`;
 
 /** A pull request an agent might open: new badge, card fixed per review, a moss tweak, a new icon. */
@@ -77,7 +84,7 @@ export class DemoSource implements Source {
   async repos() { return [this.repo]; }
   async targets(): Promise<Target[]> {
     return [
-      { repo: this.repo, kind: 'pr', ref: 'agent/ledger-badges', number: 7, title: 'Add badge, fix card border per review', baseRef: 'main', writable: true, updatedAt: '2026-11-30T09:00:00Z' },
+      { repo: this.repo, kind: 'pr', ref: 'agent/ledger-badges', number: 7, title: 'Add badge, fix card border per review', baseRef: 'main', writable: true, updatedAt: new Date(Date.now() - 12 * 60000).toISOString() },
       { repo: this.repo, kind: 'branch', ref: 'main', title: 'main', writable: true },
     ];
   }
@@ -103,7 +110,7 @@ export class DemoSource implements Source {
       opened = { repo: target.repo, kind: 'pr', ref: branch, number: 100 + this.seq, title: 'Design review decisions', baseRef: target.ref, writable: true };
     }
     this.branches[branch] = applyChanges(this.branches[branch]!, changes);
-    const sha = (this.commits.length + 1).toString(16).padStart(7, '0');
+    const sha = shortSha(`${branch}\n${message}\n${this.commits.length}`);
     this.heads[branch] = sha;
     this.commits.push({ sha, branch, message, paths: Object.keys(changes).sort() });
     return { sha, ...(opened ? { target: opened } : {}) };

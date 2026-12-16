@@ -14,7 +14,7 @@ function steps(a: Agent) {
   return [
     a === 'claude'
       ? { title: 'Add the plugin', sub: 'The MCP server, the edit hooks and the skills, in Claude Code.', cmd: '/plugin marketplace add bezdock/designhub\n/plugin install designhub@designhub' }
-      : { title: 'Set up the repo', sub: `Writes the MCP server, rules${a === 'cursor' ? '' : ' and guard hooks'} for ${AGENTS.find((x) => x.id === a)!.label}. Commit what it writes.`, cmd: `npx @bezdock/designhub init --agent ${a}` },
+      : { title: 'Set up the repo', sub: a === 'cursor' ? 'Writes the MCP server config and the Cursor rules. Commit what it writes.' : `Writes the MCP server config, the rules and the guard hooks for ${AGENTS.find((x) => x.id === a)!.label}. Commit what it writes.`, cmd: `npx @bezdock/designhub init --agent ${a}` },
     a === 'claude'
       ? { title: 'Set up the repo for your team', sub: 'Adds the plugin to the repo settings and writes the CI check. Commit what it writes.', cmd: 'npx @bezdock/designhub init' }
       : { title: 'Add the CI check', sub: 'Validates design/ and the UI files on every pull request.', cmd: 'uses: bezdock/designhub/check@v1' },
@@ -33,7 +33,7 @@ export function Start({ head, page, children }: { head: (aside: ReactNode) => Re
     <>
     {head(<span className={`ml-auto inline-flex h-6 items-center rounded-full border border-line px-2.25 text-caption font-[550] ${n === 4 ? 'text-status-approved' : 'text-ink-muted'}`}>{n} of 4 done</span>)}
     <main className={page}>
-      <div className="mt-4.5 h-1 overflow-hidden rounded-full bg-sunken"><span className="block h-full bg-approve transition-[width] duration-(--motion-duration-slow)" style={{ width: `${n * 25}%` }} /></div>
+      <div role="progressbar" aria-label="Setup progress" aria-valuemin={0} aria-valuemax={4} aria-valuenow={n} className="mt-4.5 h-1 overflow-hidden rounded-full bg-ink/10"><span className="block h-full bg-approve transition-[width] duration-(--motion-duration-slow)" style={{ width: `${n * 25}%` }} /></div>
       <p className="mt-5.5 text-caption font-semibold text-ink-muted">Your agent</p>
       <div role="group" aria-label="Your agent" className="mt-2.5 flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none]">
         {AGENTS.map((x) => (

@@ -29,11 +29,11 @@ test('variants and comments show on the screen', async ({ page }) => {
   await versions.getByRole('button', { name: 'v2' }).click();
   await page.getByRole('button', { name: 'Use v2' }).click();
   await expect(page.getByRole('button', { name: 'Keeping v2' })).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Review' })).toContainText('1 approve');
+  await expect(page.getByRole('region', { name: 'Review' })).toContainText('1 approval');
   // picking the other version swaps the pick instead of keeping both
   await versions.getByRole('button', { name: 'v1' }).click();
   await page.getByRole('button', { name: 'Use v1' }).click();
-  await expect(page.getByRole('region', { name: 'Review' })).toContainText('1 approve');
+  await expect(page.getByRole('region', { name: 'Review' })).toContainText('1 approval');
   await page.getByRole('button', { name: 'Back to screens' }).click();
   await page.getByRole('button', { name: 'Open screen ledger', exact: true }).click();
   await expect(page.getByRole('region', { name: 'Comments' }).getByRole('listitem')).not.toHaveCount(0);

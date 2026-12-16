@@ -1506,6 +1506,27 @@ fn expo_component(g: &mut G, name: &str) -> String {
     o
 }
 
+const RN_IMPORTS: &str = "import { ActivityIndicator, Image, Platform, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View, type GestureResponderEvent, type StyleProp, type ViewStyle } from 'react-native';\n";
+
+/// Keeps only the react-native names the screen file uses, so the output passes a no-unused-imports lint.
+fn trim_rn_imports(o: String) -> String {
+    let Some(at) = o.find(RN_IMPORTS) else { return o };
+    let rest = &o[at + RN_IMPORTS.len()..];
+    let used = |name: &str| {
+        rest.match_indices(name).any(|(i, _)| {
+            let before = rest[..i].chars().last().map_or(true, |c| !(c.is_alphanumeric() || c == '_' || c == '.'));
+            let after = rest[i + name.len()..].chars().next().map_or(true, |c| !(c.is_alphanumeric() || c == '_'));
+            before && after
+        })
+    };
+    let names: Vec<&str> = RN_IMPORTS["import { ".len()..RN_IMPORTS.find(" }").unwrap_or(0)]
+        .split(", ")
+        .filter(|n| used(n.trim_start_matches("type ")))
+        .collect();
+    let line = if names.is_empty() { String::new() } else { format!("import {{ {} }} from 'react-native';\n", names.join(", ")) };
+    format!("{}{}{}", &o[..at], line, rest)
+}
+
 fn expo(d: &Design, s: &Screen, src_rev: &str) -> Vec<GenFile> {
     let path = default_path(s, "expo");
     let data = d.data(s, "default");
@@ -1523,7 +1544,7 @@ fn expo(d: &Design, s: &Screen, src_rev: &str) -> Vec<GenFile> {
     let states = s.all_states();
     let mut o = header(s, src_rev);
     o.push_str("import { useState } from 'react';\n");
-    o.push_str("import { ActivityIndicator, Image, Platform, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View, type GestureResponderEvent, type StyleProp, type ViewStyle } from 'react-native';\n");
+    o.push_str(RN_IMPORTS);
     let _ = writeln!(
         o,
         "import {{ Icon, {}useTokens, type Nav }} from {};\n",
@@ -1581,6 +1602,7 @@ fn expo(d: &Design, s: &Screen, src_rev: &str) -> Vec<GenFile> {
     let _ = writeln!(o, "  return (\n    <View testID={} style={{{{ flex: 1, backgroundColor: t.surface }}}}>", js(&s.id));
     o.push_str(&body);
     o.push_str("    </View>\n  );\n}\n");
+    let o = trim_rn_imports(o);
     vec![GenFile { path, code: o }]
 }
 

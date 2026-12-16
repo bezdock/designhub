@@ -10,10 +10,12 @@ const PARTS = [['screens', 'Screens'], ['components', 'Components'], ['icons', '
 interface Repo { name: string; targets: { key: string; loaded: Loaded }[] }
 
 /** One card per connected repo, from the design/ folders the app read: what waits for review, what is approved, open pull requests. */
-export function Repos({ entries, waiting, current, onPick, part, onPart, children }: {
+export function Repos({ entries, waiting, waitingIn, current, onPick, part, onPart, children }: {
   entries: { key: string; loaded: Loaded }[];
   /** items waiting in the inbox, per repo */
   waiting: Map<string, number>;
+  /** items waiting in the inbox, per branch or pull request */
+  waitingIn: Map<string, number>;
   current?: string;
   onPick: (key: string) => void;
   part: View;
@@ -41,7 +43,7 @@ export function Repos({ entries, waiting, current, onPick, part, onPart, childre
           return (
             <li key={r.name}>
               <button type="button" onClick={() => onPick(main.key)} aria-pressed={sel}
-                className={`block w-full p-4 text-left transition-shadow duration-(--motion-duration-fast) ${GLASS} ${sel ? 'ring-2 ring-accent/45' : 'hover:shadow-xl'}`}>
+                className={`block w-full p-4 text-left transition-shadow duration-(--motion-duration-fast) ${GLASS} ${sel ? 'ring-2 ring-ink/60' : 'hover:shadow-xl'}`}>
                 <span className="flex items-baseline justify-between gap-3">
                   <b className="truncate font-mono text-body-sm font-semibold text-ink">{r.name}</b>
                   <span className="shrink-0 text-caption text-ink-muted">{main.loaded.target.ref}</span>
@@ -52,7 +54,7 @@ export function Repos({ entries, waiting, current, onPick, part, onPart, childre
                   <span className="text-ink-muted"><b className="font-semibold text-ink">{approved}</b> approved</span>
                   <span className="text-ink-muted"><b className="font-semibold text-ink">{prs.length}</b> open {prs.length === 1 ? 'pull request' : 'pull requests'}</span>
                 </span>
-                <span className="mt-2 block truncate text-caption text-ink-muted">{main.loaded.items.filter((i) => i.kind === 'screen').length} screens · {d.tokenFiles.length} token files · {d.contracts.length} components · {d.icons.length} icons</span>
+                <span className="mt-2 block truncate text-caption text-ink-muted">{main.loaded.items.filter((i) => i.kind === 'screen' && !i.variantOf && !i.path.startsWith('design/patterns/')).length} screens · {d.tokenFiles.length} token files · {d.contracts.length} components · {d.icons.length} icons</span>
               </button>
             </li>
           );
@@ -75,7 +77,7 @@ export function Repos({ entries, waiting, current, onPick, part, onPart, childre
                       <span className="block truncate text-body text-ink">{label(e.loaded.target)}</span>
                       <span className="block truncate font-mono text-code text-ink-muted">{repoKey(e.loaded.target.repo)} · {e.loaded.target.ref}</span>
                     </span>
-                    <span className="shrink-0 text-caption text-ink-muted">{e.loaded.pending.length} in review</span>
+                    <span className="shrink-0 text-caption text-ink-muted">{waitingIn.get(e.key) ?? 0} waiting</span>
                   </button>
                 </li>
               ))}

@@ -2,7 +2,6 @@
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--color-canvas); color: var(--color-ink); font: var(--type-body); }
 main { max-width: 44rem; margin: 0 auto; padding: var(--space-12) var(--space-5) var(--space-12); }
-header a { color: var(--color-ink-muted); text-decoration: none; font: var(--type-body-sm); }
 h1 { font: var(--type-display); letter-spacing: var(--type-display-letter-spacing); margin: var(--space-6) 0 var(--space-1); }
 h2 { font: var(--type-title-sm); letter-spacing: var(--type-title-sm-letter-spacing); margin: var(--space-8) 0 var(--space-2); }
 p, li { color: var(--color-ink-muted); }

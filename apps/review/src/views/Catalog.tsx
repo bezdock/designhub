@@ -1,5 +1,6 @@
 import type { Loaded } from '../lib/model';
 import { StatusChip } from '../ui/StatusChip';
+import { Icon } from '../ui/Icon';
 import { ComponentPreview, ContractFacts, ContrastTable, IconPreview, Section, TokenTable } from './previews';
 import { FlowGraph } from './FlowGraph';
 import { TokensBoard } from './Tokens';
@@ -18,8 +19,8 @@ export function Catalog({ loaded: l, view, theme = 'light' }: { loaded: Loaded; 
       return d.tokenFiles.length ? (
         <>
           <TokensBoard loaded={l} theme={theme} />
-          <details className="group mt-10">
-            <summary className="-ml-2 inline-flex h-9 cursor-pointer list-none items-center gap-1.5 rounded-control px-2 text-body-sm font-medium text-ink-muted hover:bg-ink/6 hover:text-ink">Every token file</summary>
+          <details className="group mt-10 mb-4">
+            <summary className="-ml-2 inline-flex h-9 cursor-pointer list-none items-center gap-1.5 rounded-control px-2 text-body-sm font-medium text-ink-muted hover:bg-ink/6 hover:text-ink">Every token file<Icon name="down" size={14} className="transition-transform duration-(--motion-duration-fast) group-open:rotate-180" /></summary>
             <div className="mt-4">
               {d.tokenFiles.map((f) => (
                 <Section key={f.path} title={f.group} aside={aside(f.inherited, f.meta && <StatusChip status={f.meta.status} />)}>

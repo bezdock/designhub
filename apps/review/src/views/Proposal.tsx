@@ -2,6 +2,8 @@ import { pairContrast, pairParts, type ReviewItem, tokensCss } from '@designhub/
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { core, designFiles } from '../lib/core';
 import { type Design, type Loaded, themeSets } from '../lib/model';
+import { usePageDark } from '../lib/theme';
+import { NO_BARS, useNear } from '../lib/near';
 
 /** Every contrast pair the system declares, across its token files. */
 function pairsOf(design: Design) {
@@ -38,7 +40,7 @@ function Shot({ html, title }: { html?: string; title: string }) {
   return (
     <div ref={box} className="absolute inset-0 overflow-hidden">
       {html && scale > 0
-        ? <iframe title={title} srcDoc={html} sandbox="" tabIndex={-1} className="pointer-events-none absolute top-0 left-0 h-[844px] w-[390px] origin-top-left border-0" style={{ transform: `scale(${scale})` }} />
+        ? <iframe title={title} srcDoc={html + NO_BARS} sandbox="" tabIndex={-1} className="pointer-events-none absolute top-0 left-0 h-[844px] w-[390px] origin-top-left border-0" style={{ transform: `scale(${scale})` }} />
         : <div aria-hidden className="dh-shimmer size-full" />}
     </div>
   );
@@ -87,7 +89,7 @@ export function Phones({ files, css, id, design, themes = ['light', 'dark'], boa
       })}
     </div>
   );
-  if (!board) return phones;
+  if (!board) return themes.length > 1 ? <>{phones}<p className="mt-2 text-center text-caption text-ink-muted md:hidden">Swipe to compare light and dark.</p></> : phones;
   return (
     <div className="dh-canvas -mx-4 mt-4 border-y border-line px-4 py-6 md:-mx-9 md:px-9 lg:mx-0 lg:rounded-screen lg:border lg:px-12 lg:py-9">{phones}</div>
   );
@@ -218,16 +220,19 @@ export function MiniPhones({ loaded: l, id }: { loaded: Loaded; id: string }) {
   const files = useMemo(() => designFiles(l.head.files), [l.head.files]);
   const css = useMemo(() => { try { return tokensCss(l.design); } catch { return ''; } }, [l.design]);
   const [html, setHtml] = useState<Record<string, string>>({});
+  // rows far down a long inbox render when they scroll near, so a phone does not build every frame at once
+  const { ref, near } = useNear<HTMLSpanElement>('200px');
   useEffect(() => {
+    if (!near) return;
     let live = true;
     for (const theme of ['light', 'dark'] as const) {
       core<{ html: string }>({ cmd: 'render', files, id, platform: 'web', theme, tokens_css: css, frame: false })
         .then((r) => live && setHtml((h) => ({ ...h, [theme]: r.html })), () => undefined);
     }
     return () => { live = false; };
-  }, [files, css, id]);
+  }, [files, css, id, near]);
   return (
-    <span aria-hidden className="flex shrink-0 gap-0.5">
+    <span ref={ref} aria-hidden className="flex shrink-0 gap-0.5">
       {(['light', 'dark'] as const).map((t) => (
         <span key={t} data-theme="dark" className="relative block h-15 w-7.5 overflow-hidden rounded-control border-2 border-canvas bg-canvas">
           <Shot html={html[t]} title={`${id}, ${t}`} />
@@ -237,8 +242,9 @@ export function MiniPhones({ loaded: l, id }: { loaded: Loaded; id: string }) {
   );
 }
 
-/** A repo's first screens as small light phones, for its card. */
+/** A repo's first screens as small phones in the page's theme, for its card. */
 export function RepoShots({ loaded: l }: { loaded: Loaded }) {
+  const theme = usePageDark() ? 'dark' : 'light';
   const files = useMemo(() => designFiles(l.head.files), [l.head.files]);
   const css = useMemo(() => { try { return tokensCss(l.design); } catch { return ''; } }, [l.design]);
   // full screens only: sheets and dialogs make poor thumbnails
@@ -247,12 +253,12 @@ export function RepoShots({ loaded: l }: { loaded: Loaded }) {
   useEffect(() => {
     let live = true;
     for (const id of ids) {
-      core<{ html: string }>({ cmd: 'render', files, id, platform: 'web', theme: 'light', tokens_css: css, frame: false })
+      core<{ html: string }>({ cmd: 'render', files, id, platform: 'web', theme, tokens_css: css, frame: false })
         .then((r) => live && setHtml((h) => ({ ...h, [id]: r.html })), () => undefined);
     }
     return () => { live = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [files, css, ids.join()]);
+  }, [files, css, ids.join(), theme]);
   if (!ids.length) return null;
   return (
     <span aria-hidden className="flex justify-center gap-2 rounded-panel bg-sunken px-3 pt-3 pb-0 [mask-image:linear-gradient(black_80%,transparent)]">

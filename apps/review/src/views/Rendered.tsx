@@ -3,19 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { core, designFiles } from '../lib/core';
 import { fixtureFiles } from '../lib/demo';
 
-/** True once the element scrolls near the viewport, so the 500 KB core loads only for people who reach it. */
-export function useNear<T extends Element>(margin = '400px') {
-  const ref = useRef<T>(null);
-  const [near, setNear] = useState(false);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el || typeof IntersectionObserver === 'undefined') { setNear(true); return; }
-    const io = new IntersectionObserver(([e]) => { if (e?.isIntersecting) { setNear(true); io.disconnect(); } }, { rootMargin: margin });
-    io.observe(el);
-    return () => io.disconnect();
-  }, [margin]);
-  return { ref, near };
-}
+import { NO_BARS } from '../lib/near';
 
 export type Theme = 'light' | 'dark';
 const key = (id: string, theme: Theme) => `${id}:${theme}`;
@@ -52,7 +40,7 @@ function Frame({ html, title, className = '' }: { html?: string; title: string; 
   return (
     <div ref={box} className={`absolute inset-0 overflow-hidden ${className}`}>
       {html && scale > 0 ? (
-        <iframe title={title} srcDoc={html} sandbox="" tabIndex={-1} aria-hidden className="pointer-events-none absolute top-0 left-0 h-[824px] w-[390px] origin-top-left border-0" style={{ transform: `scale(${scale})` }} />
+        <iframe title={title} srcDoc={html + NO_BARS} sandbox="" tabIndex={-1} aria-hidden className="pointer-events-none absolute top-0 left-0 h-[824px] w-[390px] origin-top-left border-0" style={{ transform: `scale(${scale})` }} />
       ) : <div className="dh-shimmer size-full" />}
     </div>
   );

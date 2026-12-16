@@ -37,6 +37,16 @@ const IN_REPOS: View[] = ['repos', 'screens', 'components', 'icons', 'flows'];
 const navOf = (v: View): View => (IN_REPOS.includes(v) ? 'repos' : v);
 
 interface Entry { key: string; loaded: Loaded }
+/** Screens lead the inbox, as on the canvas: they are what a reviewer looks at first. */
+const screensFirst = (a: { kind: string }, b: { kind: string }) => Number(a.kind !== 'screen') - Number(b.kind !== 'screen');
+
+/** "2 approved, 1 change": only the kinds that are queued, short enough for one line. */
+function tally(q: { action: string }[]) {
+  const n = (f: (a: string) => boolean) => q.filter((x) => f(x.action)).length;
+  const parts: [number, string, string][] = [[n((a) => a === 'approve'), 'approval', 'approvals'], [n((a) => a === 'reject'), 'change', 'changes'], [n((a) => a === 'comment' || a === 'resolve'), 'comment', 'comments']];
+  return parts.filter(([c]) => c).map(([c, one, many]) => `${c} ${c === 1 ? one : many}`).join(', ');
+}
+
 /** A decision waiting for "Submit review". Keyed by `${entry key}|${item id}`. */
 type Queue = Record<string, DecisionInput & { key: string }>;
 const qid = (key: string, id: string) => `${key}|${id}`;
@@ -148,7 +158,7 @@ export function App() {
     // items still in review on the default branch that an open PR also carries are reviewed on the PR
     const inPr = new Set(entries.filter((e) => e.loaded.target.kind === 'pr').flatMap((e) => e.loaded.pending.map((i) => `${repoKey(e.loaded.target.repo)}|${i.id}`)));
     return entries
-      .map((e) => ({ ...e, items: e.loaded.target.kind === 'pr' ? e.loaded.pending : e.loaded.pending.filter((i) => !inPr.has(`${repoKey(e.loaded.target.repo)}|${i.id}`)) }))
+      .map((e) => ({ ...e, items: (e.loaded.target.kind === 'pr' ? e.loaded.pending : e.loaded.pending.filter((i) => !inPr.has(`${repoKey(e.loaded.target.repo)}|${i.id}`))).toSorted(screensFirst) }))
       .filter((e) => e.items.length);
   }, [entries]);
   const repoNames = useMemo(() => [...new Set(inbox.map((e) => repoKey(e.loaded.target.repo)))], [inbox]);
@@ -333,7 +343,7 @@ export function App() {
     <div className="min-h-dvh min-w-0 md:grid md:h-dvh md:grid-cols-[14.5rem_minmax(0,1fr)]">
       <nav aria-label="Views" className="hidden min-h-0 flex-col gap-0.5 border-r border-line bg-canvas/50 px-3.5 py-4.5 md:flex">
         <span className="flex items-center gap-2.25 px-2.5 py-1.5 text-title-sm text-ink"><Mark size={22} />DesignHub</span>
-        <span className="px-2.5 pb-4.5 font-mono text-kbd text-ink-muted">{repoCount} {repoCount === 1 ? 'repo' : 'repos'} connected</span>
+        <span className="px-2.5 pb-4.5 font-mono text-kbd text-ink-muted">{state === 'loading' && !repoCount ? '\u00a0' : repoCount ? `${repoCount} ${repoCount === 1 ? 'repo' : 'repos'} connected` : 'No repos connected'}</span>
         {NAV.map((v) => (
           <button key={v.id} type="button" onClick={() => go(v.id)} aria-current={nav === v.id ? 'page' : undefined} title={`${v.label} (${v.key})`}
             className={`flex h-10 items-center gap-2.5 rounded-panel px-2.5 text-body transition-colors duration-(--motion-duration-fast) ${nav === v.id ? 'bg-ink font-semibold text-canvas' : 'text-ink-muted hover:bg-ink/6 hover:text-ink'}`}>
@@ -445,7 +455,7 @@ export function App() {
             <h1 className={title}>{LABEL[nav]}</h1>
             {nav === 'repos' && <Button className="ml-auto" onClick={() => go('start')}>Add repo</Button>}
             {nav === 'tokens' && (
-              <div role="group" aria-label="Theme" className="ml-auto inline-flex gap-1 rounded-row border border-line bg-sunken p-1">
+              <div role="group" aria-label="Show tokens in" className="ml-auto inline-flex gap-1 rounded-row border border-line bg-sunken p-1">
                 {(['light', 'dark'] as const).map((x) => <button key={x} type="button" aria-pressed={tokTheme === x} onClick={() => setTokTheme(x)} className={`h-9 rounded-control px-3 text-body-sm font-semibold capitalize ${tokTheme === x ? 'bg-raised text-ink shadow-sm shadow-edge' : 'text-ink-muted hover:text-ink'}`}>{x}</button>)}
               </div>
             )}
@@ -461,7 +471,7 @@ export function App() {
                 </div>
               )}
               {nav === 'repos' ? (
-                <Repos entries={entries} waiting={waiting} current={catalog.key} onPick={setCatalogKey} part={view} onPart={go}>
+                <Repos entries={entries} waiting={waiting} waitingIn={new Map(inbox.map((e) => [e.key, e.items.length]))} current={catalog.key} onPick={setCatalogKey} part={view} onPart={go}>
                   {view === 'repos' || view === 'screens'
                     ? screensView
                     : <Catalog loaded={catalog.loaded} view={view as CatalogView} />}
@@ -477,13 +487,10 @@ export function App() {
       </nav>
 
       {queued.length > 0 && (view === 'inbox' || view === 'screens') && (
-        <div role="region" aria-label="Review" className="fixed inset-x-3 bottom-[calc(max(0.75rem,env(safe-area-inset-bottom))+4.75rem)] z-30 mx-auto flex max-w-md items-center gap-2 rounded-sheet border border-line bg-raised p-2 pl-4 shadow-lg shadow-edge md:inset-x-auto md:bottom-6 md:left-62 md:w-80">
-          <span className="min-w-0 flex-1 text-body-sm text-ink">
-            {queued.filter((x) => x.action === 'approve').length} approve · {queued.filter((x) => x.action === 'reject').length} reject
-            {queued.some((x) => x.action === 'comment' || x.action === 'resolve') && ` · ${queued.filter((x) => x.action === 'comment' || x.action === 'resolve').length} comment`}
-          </span>
+        <div role="region" aria-label="Review" className="fixed inset-x-3 bottom-[calc(max(0.75rem,env(safe-area-inset-bottom))+4.75rem)] z-30 mx-auto flex max-w-md items-center gap-2 rounded-sheet border border-line bg-raised p-2 pl-4 shadow-lg shadow-edge md:right-6 md:bottom-6 md:left-62">
+          <span className="min-w-0 flex-1 truncate text-body-sm text-ink">{tally(queued)}</span>
           <Button variant="ghost" onClick={() => setQueue({})} disabled={busy}>Clear</Button>
-          <Button variant="approve" kbd="s" onClick={() => void submit()} loading={busy} disabled={busy}>Submit review</Button>
+          <Button variant="primary" kbd="s" onClick={() => void submit()} loading={busy} disabled={busy}>Submit review</Button>
         </div>
       )}
 

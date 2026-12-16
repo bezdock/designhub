@@ -1,0 +1,27 @@
+/* The site header on the docs, tools and legal pages, matching the landing's. Uses the design tokens from /tokens.css. */
+.top { position: sticky; top: 0; z-index: 10; background: color-mix(in oklab, var(--color-canvas) 85%, transparent); backdrop-filter: blur(12px); border-bottom: 1px solid var(--color-line); font: var(--type-body-sm); }
+.top-in { display: flex; align-items: center; gap: var(--space-3); max-width: 72rem; height: 3.5rem; margin: 0 auto; padding: 0 var(--space-6); }
+.top nav { display: flex; align-items: center; gap: var(--space-1); margin-left: var(--space-4); margin-right: auto; }
+.top a { display: inline-flex; align-items: center; height: 2.25rem; padding: 0 var(--space-3); border-radius: var(--radius-control); color: var(--color-ink-muted); text-decoration: none; }
+.top a:hover, .top a[aria-current] { color: var(--color-ink); }
+.top .brand { gap: var(--space-3); padding: 0; color: var(--color-ink); font: var(--type-title-sm); }
+.top .brand svg { flex: none; fill: var(--color-ink); }
+.top .signin { border: 1px solid var(--color-line); background: var(--color-raised); color: var(--color-ink); font-weight: 500; }
+.top .theme { display: flex; gap: calc(var(--space-1) / 2); padding: calc(var(--space-1) / 2); border: 1px solid var(--color-line); border-radius: var(--space-8); background: var(--color-panel); }
+.top .theme button { display: inline-flex; align-items: center; justify-content: center; width: calc(var(--space-6) + var(--space-1)); height: calc(var(--space-6) + var(--space-1)); padding: 0; border: 0; border-radius: var(--space-8); background: none; color: var(--color-ink-muted); cursor: pointer; }
+.top .theme button:hover { color: var(--color-ink); }
+.top .theme button[aria-pressed="true"] { background: var(--color-ink); color: var(--color-canvas); }
+.top .theme svg { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.top .signin:hover { background: var(--color-sunken); }
+
+@media (max-width: 52rem) {
+  .top-in { padding: 0 var(--space-4); }
+  .top .wide { display: none; }
+}
+@media (max-width: 40rem) {
+  .top nav { display: none; }
+  .top .theme { margin-left: auto; }
+  .top a { padding: 0 var(--space-2); }
+  .top-in { gap: var(--space-2); }
+  .top .brand { gap: var(--space-2); }
+}

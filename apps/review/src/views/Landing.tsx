@@ -3,7 +3,8 @@ import { BezdockLockup, Mark } from '../ui/Icon';
 import { ThemeSwitch } from '../ui/ThemeSwitch';
 import { Out, Say, Screen, Tool, User } from './Cli';
 import gen from './generate.json';
-import { Split, useNear, useRenders } from './Rendered';
+import { useNear } from '../lib/near';
+import { Split, useRenders } from './Rendered';
 import story from './story.json';
 import { LINE, PAGE } from './story-consts';
 
@@ -49,7 +50,7 @@ const NEW_OUT = 'design/screens/ledger.screen rev 9dea14a4c280';
 const GEN_OUT = ['src/screens/Ledger.tsx 73 lines', 'src/screens/dh.tsx 48 lines', 'src/screens/dh.css 10 lines'];
 const HERO = 'ledger';
 const REVIEW_MSG = 'design: review, approve 1';
-const STEPS = [['Ask', 0], ['Files', 48], ['Review', 80], ['Approve', 112], ['Build', 132]] as const;
+const STEPS = [['Ask', 0], ['Files', 48], ['Review', 80], ['Approve', 112], ['Commit', 132]] as const;
 const END = 175;
 const TICK = 70;
 
@@ -74,8 +75,8 @@ function Transcript({ step, t }: { step: number; t: number }) {
         {step >= 1 && <User>{ASK}</User>}
         {step >= 1 && <Say>I'll write it as a screen file, using your tokens and components.</Say>}
         {step >= 1 && <Tool name="designhub - design_screen (MCP)" args={'args: ["new", "screen", "ledger"]'}><Out>{NEW_OUT}</Out></Tool>}
-        {step >= 2 && <Tool name="Bash" args="gh pr create --fill"><Out>Opened pull request #12</Out></Tool>}
-        {step >= 2 && <Say>It's on PR #12, waiting for your review in DesignHub.</Say>}
+        {step >= 2 && <Tool name="Bash" args="gh pr create --fill"><Out>Opened pull request #7</Out></Tool>}
+        {step >= 2 && <Say>It's on PR #7, waiting for your review in DesignHub.</Say>}
         {step >= 4 && <Tool name="Bash" args="git pull && designhub gen ledger --target react"><Out>{GEN_OUT.map((l) => <div key={l}>{l}</div>)}</Out></Tool>}
       </Screen>
       <div className="mt-auto flex rounded-panel border border-line-strong px-3 py-2 font-mono text-code">
@@ -97,8 +98,8 @@ function Desktop({ step, t }: { step: number; t: number }) {
         {step >= 1 && <div className="dh-enter self-end rounded-panel bg-sunken px-3 py-2">{ASK}</div>}
         {step >= 1 && <p className="dh-enter">I'll write it as a screen file, using your tokens and components.</p>}
         {step >= 1 && row('designhub · design_screen', '+25 lines')}
-        {step >= 2 && row('gh pr create --fill', '#12')}
-        {step >= 2 && <p className="dh-enter">It's on PR #12, waiting for your review in DesignHub.</p>}
+        {step >= 2 && row('gh pr create --fill', '#7')}
+        {step >= 2 && <p className="dh-enter">It's on PR #7, waiting for your review in DesignHub.</p>}
         {step >= 4 && row('designhub gen ledger --target react', '3 files')}
       </div>
       <div className="m-3 flex items-center gap-2 rounded-panel border border-line px-3 py-2 text-body-sm text-ink-muted">
@@ -123,7 +124,7 @@ function Hero() {
   const [view, setView] = useState<'term' | 'desk'>('term');
   const { ref, near } = useNear<HTMLDivElement>('0px');
   const render = useRenders([HERO], near);
-  const live = (on: boolean) => `transition-[opacity,scale] duration-(--motion-duration-slow) ${on ? '' : 'lg:opacity-45 lg:scale-[.985]'}`;
+  const live = (on: boolean) => `transition-[opacity,scale] duration-(--motion-duration-slow) ${on ? '' : 'lg:opacity-70'}`;
   const seg = (on: boolean) => `h-6 rounded-sm px-2.5 text-caption ${on ? 'bg-raised text-ink' : 'text-ink-faint'}`;
   const lc = story.themes.map((x) => x.pairs[0]!.lc).join(' / ');
   return (
@@ -149,7 +150,7 @@ function Hero() {
         <div className={`${GLASS} p-4 font-mono text-code ${live(step >= 1 && step <= 2)}`}>
           <div className="font-medium text-ink">design/</div>
           {TREE.map(([n, d, depth]) => (
-            <div key={n} className={`flex gap-3 leading-loose transition-opacity duration-(--motion-duration-slow) ${d && step < 1 ? 'opacity-0' : ''}`} style={{ paddingLeft: `calc(var(--spacing-4) * ${depth})` }}>
+            <div key={n} className={`flex gap-3 leading-loose transition-opacity duration-(--motion-duration-slow) ${d && step < 1 ? 'opacity-30' : ''}`} style={{ paddingLeft: `calc(var(--spacing-4) * ${depth})` }}>
               <span className={d ? 'text-accent' : 'text-ink'}>{n}</span>
               <span className="ml-auto text-accent">{step >= 1 ? d : ''}</span>
             </div>
@@ -160,14 +161,14 @@ function Hero() {
           <div className="flex items-center gap-2">
             <b className="text-body-sm font-semibold text-ink">{HERO}</b>
             <span className="rounded-full border border-line px-2 text-caption text-ink-muted">screen</span>
-            <span className={`ml-auto text-caption ${step >= 3 ? 'text-status-approved' : 'text-ink-muted'}`}>{step >= 3 ? 'Approved' : step >= 2 ? 'In review' : 'Nothing yet'}</span>
+            <span className={`ml-auto text-caption ${step >= 3 ? 'text-status-approved' : 'text-ink-muted'}`}>{step >= 3 ? 'Approved' : step >= 2 ? 'In review' : 'Not proposed'}</span>
           </div>
-          <Split className={`mx-auto my-4 w-[min(12.5rem,70%)] transition-opacity duration-(--motion-duration-slow) ${step >= 2 ? '' : 'opacity-15'}`} light={render(HERO, 'light')} dark={render(HERO, 'dark')} title={HERO} />
+          <Split className={`mx-auto my-4 w-[min(12.5rem,70%)] transition-opacity duration-(--motion-duration-slow) ${step >= 2 ? '' : 'opacity-35'}`} light={render(HERO, 'light')} dark={render(HERO, 'dark')} title={HERO} />
           <div className="flex items-center justify-between gap-2 font-mono text-code text-ink-muted"><span>Lc {lc} · {PASS} of {PAIRS} pass</span><span className="inline-flex items-center gap-1.5"><Kb hot={step === 3}>a</Kb> approve</span></div>
         </div>
       </div>
-      <p className={`mt-3.5 rounded-panel border px-4 py-3 font-mono text-code transition-[opacity,border-color] duration-(--motion-duration-slow) ${step >= 4 ? 'border-accent/45' : 'border-dashed border-line opacity-35'}`}>
-        <span className="text-accent">{sha(REVIEW_MSG)}</span> {REVIEW_MSG} <span className="text-ink-muted">· ledgerline#12 · then designhub gen builds it</span>
+      <p className={`mt-3.5 rounded-panel border px-4 py-3 font-mono text-code transition-[opacity,border-color] duration-(--motion-duration-slow) ${step >= 4 ? 'border-accent/45' : 'border-dashed border-line opacity-60'}`}>
+        <span className="text-accent">{sha(REVIEW_MSG)}</span> {REVIEW_MSG} <span className="text-ink-muted">· ledgerline#7 · then designhub gen builds it</span>
       </p>
     </div>
   );
@@ -182,7 +183,7 @@ const QUEUE = [
   { id: 'ledgers', note: 'Your ledgers, with empty and loading states' },
 ] as const;
 type Decision = 'approve' | 'reject';
-const SEED = ['design: review, approve 4', 'design: review, approve 2, reject 1'];
+const SEED = ['design: review, approve 4', 'design: review, approve 2, reject 1', 'design: propose ledgers screen', 'design: review, approve 3', 'design: init'];
 
 function ReviewDemo() {
   const { ref, near } = useNear<HTMLElement>();
@@ -190,6 +191,7 @@ function ReviewDemo() {
   const [cur, setCur] = useState(0);
   const [queued, setQueued] = useState<Record<string, Decision>>({});
   const [log, setLog] = useState(SEED);
+  const [fresh, setFresh] = useState(false);
   const decide = useCallback((d: Decision) => {
     setQueued((q) => {
       const next = { ...q, [QUEUE[cur]!.id]: d };
@@ -203,6 +205,7 @@ function ReviewDemo() {
     if (!n.length) return;
     const a = n.filter((x) => x === 'approve').length, r = n.length - a;
     setLog((l) => [`design: review, ${[a ? `approve ${a}` : '', r ? `reject ${r}` : ''].filter(Boolean).join(', ')}`, ...l].slice(0, 5));
+    setFresh(true);
     setQueued({});
     setCur(0);
   }, [queued]);
@@ -220,9 +223,10 @@ function ReviewDemo() {
   const count = Object.keys(queued).length;
   return (
     <section ref={ref} id="review" className="scroll-mt-20 pt-16 md:pt-28">
-      <h2 className={H2}>Try it. This page takes the keys.</h2>
-      <p className="mt-4 max-w-2xl text-body text-ink-muted">
-        Press <Kb>j</Kb> <Kb>k</Kb> to move, <Kb>a</Kb> to approve, <Kb>r</Kb> to reject and <Kb>s</Kb> to submit. Decisions queue up; submitting writes one commit on the agent's pull request.
+      <h2 className={H2}>Try it.<span className="max-md:hidden"> This page takes the keys.</span></h2>
+      <p className="mt-4 max-w-2xl text-body text-ink-muted md:hidden">Pick a screen, then approve it or ask for changes. Decisions queue up; submitting writes one commit on the agent's pull request.</p>
+      <p className="mt-4 max-w-2xl text-body text-ink-muted max-md:hidden">
+        Press <Kb>j</Kb> <Kb>k</Kb> to move, <Kb>a</Kb> to approve, <Kb>r</Kb> to ask for changes and <Kb>s</Kb> to submit. Decisions queue up; submitting writes one commit on the agent's pull request.
       </p>
       <div className="mt-5.5 grid grid-cols-1 items-start gap-3 lg:grid-cols-[17.5rem_minmax(0,1fr)_20rem]">
         <ul aria-label="Screens in review" className={`p-1.5 ${GLASS}`}>
@@ -233,7 +237,7 @@ function ReviewDemo() {
                 <button type="button" onClick={() => setCur(i)} aria-current={i === cur || undefined}
                   className={`flex w-full items-center gap-3 rounded-panel px-3 py-2.5 text-left transition-colors duration-(--motion-duration-fast) ${i === cur ? 'bg-selection' : 'hover:bg-sunken'}`}>
                   <span className="min-w-0 flex-1"><b className="block truncate font-mono text-body-sm font-medium text-ink">{q.id}</b><span className="block truncate text-caption text-ink-muted">{q.note}</span></span>
-                  <span className={`inline-flex h-6 shrink-0 items-center rounded-full border border-line px-2 text-caption ${d === 'approve' ? 'text-status-approved' : d === 'reject' ? 'text-reject' : 'text-ink-muted'}`}>{d === 'approve' ? 'Approve' : d === 'reject' ? 'Reject' : 'In review'}</span>
+                  <span className={`inline-flex h-6 shrink-0 items-center rounded-full border border-line px-2 text-caption ${d === 'approve' ? 'text-status-approved' : d === 'reject' ? 'text-reject' : 'text-ink-muted'}`}>{d === 'approve' ? 'Approve' : d === 'reject' ? 'Changes asked' : 'In review'}</span>
                 </button>
               </li>
             );
@@ -244,15 +248,15 @@ function ReviewDemo() {
           <div className="mx-auto mt-3 flex w-[min(12.5rem,70%)] justify-between font-mono text-code text-ink-muted"><span>light</span><span>{item.id}</span><span>dark</span></div>
           <div className="mt-4 grid grid-cols-2 gap-2">
             <button type="button" onClick={() => decide('approve')} className="inline-flex h-11 items-center justify-center gap-2 rounded-panel bg-ink text-body font-semibold text-canvas shadow-lg shadow-edge hover:opacity-90">Approve <kbd className="inline-flex h-5 min-w-5 items-center justify-center rounded-sm border border-current/40 px-1 font-mono text-code opacity-70">a</kbd></button>
-            <button type="button" onClick={() => decide('reject')} className="inline-flex h-11 items-center justify-center gap-2 rounded-panel border border-line bg-raised text-body font-semibold text-ink hover:bg-sunken">Reject <Kb>r</Kb></button>
+            <button type="button" onClick={() => decide('reject')} className="inline-flex h-11 items-center justify-center gap-2 rounded-panel border border-line bg-raised text-body font-semibold text-ink hover:bg-sunken">Ask for changes <Kb>r</Kb></button>
           </div>
-          <button type="button" onClick={submit} disabled={!count} className="mt-2 inline-flex h-11 w-full items-center justify-center gap-2 rounded-panel border border-line text-body-sm font-medium text-ink hover:bg-sunken disabled:opacity-40">
+          <button type="button" onClick={submit} disabled={!count} className="mt-2 inline-flex h-11 w-full items-center justify-center gap-2 rounded-panel border border-line text-body-sm font-medium text-ink hover:bg-sunken disabled:text-ink-muted disabled:hover:bg-transparent">
             Submit review{count ? `, ${count} queued` : ''} <Kb>s</Kb>
           </button>
         </div>
         <Term title="git log --oneline">
           <div className="grid min-h-38 content-start gap-1 p-4 font-mono text-code">
-            {log.map((l, i) => <div key={`${log.length - i}`} className={i === 0 && log.length > SEED.length ? 'dh-enter' : ''}><span className="text-accent">{sha(l + (log.length - i))}</span> {l}</div>)}
+            {log.map((l, i) => <div key={`${i}${l}`} className={i === 0 && fresh ? 'dh-enter' : ''}><span className="text-accent">{sha(l + (log.length - i))}</span> {l}</div>)}
           </div>
         </Term>
       </div>
@@ -271,15 +275,15 @@ function Guard() {
     <section className="pt-16 md:pt-28">
       <h2 className={H2}>Raw values never land.</h2>
       <p className="mt-4 max-w-2xl text-body text-ink-muted">Hooks check every edit the agent makes. Pick what it tries to write.</p>
-      <div className="mt-5.5 grid grid-cols-1 items-start gap-3 lg:grid-cols-[17.5rem_minmax(0,1fr)]">
-        <div role="group" aria-label="Value" className="flex flex-wrap gap-2 lg:flex-col lg:items-start">
+      <div className="mt-5.5 grid max-w-4xl grid-cols-1 gap-3">
+        <div role="group" aria-label="Value" className="flex flex-wrap gap-2">
           {story.guard.map((x, i) => (
             <button key={x.value} type="button" aria-pressed={i === pick} onClick={() => setPick(i)}
               className={`h-9 rounded-full border px-3 font-mono text-code transition-colors duration-(--motion-duration-fast) ${i === pick ? 'border-ink bg-ink text-canvas' : 'border-line text-ink hover:bg-sunken'}`}>{x.value}</button>
           ))}
         </div>
         <Term title="claude · ~/ledgerline">
-          <div className="min-h-72 p-4">
+          <div className="min-h-56 p-4">
             <Screen>
               <Tool name="Update" args={PAGE} tone={ok ? 'ok' : 'err'}>
                 <Out><div className="text-ink">{LINE.replace('$', g.value)}</div></Out>
@@ -299,9 +303,9 @@ function Guard() {
 /* ---------- code and drift ---------- */
 
 const TARGETS = [
-  { id: 'react', label: 'React', file: gen.react, cmd: 'designhub gen landing --target react' },
-  { id: 'expo', label: 'Expo', file: gen.expo, cmd: 'designhub gen ledgers --target expo' },
-  { id: 'html', label: 'HTML', file: gen.html, cmd: 'designhub gen landing --target html' },
+  { id: 'react', label: 'React', file: gen.react, cmd: 'designhub gen welcome --target react' },
+  { id: 'expo', label: 'Expo', file: gen.expo, cmd: 'designhub gen welcome --target expo' },
+  { id: 'html', label: 'HTML', file: gen.html, cmd: 'designhub gen welcome --target html' },
 ] as const;
 /** designhub-native drift on the sample, with Welcome.tsx as generated and with its button label edited. */
 const DRIFT = [
@@ -323,17 +327,17 @@ function Code() {
     <section id="code" className="scroll-mt-20 pt-16 md:pt-28">
       <h2 className={H2}>Approved means buildable.</h2>
       <p className="mt-2.5 max-w-2xl text-body-lg text-ink-muted">designhub gen writes components from the files with no model in the loop. designhub drift tells you when code and design part ways.</p>
-      <div className="mt-5.5 grid grid-cols-1 items-start gap-3 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+      <div className="mt-5.5 grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
         <Term tabs={
           <span role="tablist" aria-label="Code target" className="flex gap-1">
             {TARGETS.map((x, i) => <button key={x.id} type="button" role="tab" aria-selected={i === target} onClick={() => setTarget(i)} className={`h-6.5 rounded-control px-2.5 text-caption ${i === target ? 'bg-ink/10 text-ink' : 'text-ink-faint hover:text-ink'}`}>{x.label}</button>)}
           </span>
         }>
-          <pre className="max-h-80 min-h-57.5 overflow-auto px-4 py-3.5 font-mono text-code leading-[1.7]" tabIndex={0} aria-label={`${t.file.path}, from: ${t.cmd}`}>
+          <pre className="max-h-80 min-h-57.5 overflow-auto px-4 py-3.5 [scrollbar-color:var(--color-line-strong)_transparent] [scrollbar-width:thin] font-mono text-code leading-[1.7]" tabIndex={0} aria-label={`${t.file.path}, from: ${t.cmd}`}>
             {codeOf(t.file.head).map((l, i) => <div key={i} className={`whitespace-pre ${tone(l)}`}>{l || ' '}</div>)}
           </pre>
         </Term>
-        <div className={`p-4.5 ${GLASS}`}>
+        <div className={`flex flex-col p-4.5 ${GLASS}`}>
           <div className="truncate font-mono text-code text-ink-muted">$ designhub drift · src/screens/Welcome.tsx</div>
           <div className="mt-4 flex items-center gap-3.5">
             <span className="flex-1 text-body text-ink">Button label in code</span>
@@ -341,7 +345,7 @@ function Code() {
               {DRIFT.map((x, i) => <button key={x.label} type="button" aria-pressed={i === edit} onClick={() => setEdit(i)} className={`h-9 rounded-control px-3 text-body-sm ${i === edit ? 'bg-raised text-ink shadow-sm shadow-edge' : 'text-ink-muted'}`}>{x.label}</button>)}
             </div>
           </div>
-          <div aria-hidden className="mt-5.5 mb-4 flex h-11.5 items-center justify-center rounded-control text-body-lg font-semibold text-on-approve transition-colors duration-(--motion-duration-base)" style={{ background: story.themes[0]!.primary }}>{d.label}</div>
+          <div aria-hidden className="mt-5.5 mb-4 flex h-11.5 lg:my-auto items-center justify-center rounded-control text-body-lg font-semibold text-on-approve transition-colors duration-(--motion-duration-base)" style={{ background: story.themes[0]!.primary }}>{d.label}</div>
           <div className="grid gap-1 font-mono text-body-sm [overflow-wrap:anywhere]">
             {d.out.map((l) => <div key={l} className={edit ? 'text-status-review' : 'text-status-approved'}>{edit ? '✗ ' : '✓ '}{l}</div>)}
           </div>
@@ -353,11 +357,14 @@ function Code() {
 
 /* ---------- page ---------- */
 
+/** A command or path that may wrap only after a slash, dot, at or space, never inside a word. */
+const soft = (s: string) => s.split(/(?<=[/.@ ])/).flatMap((part, i) => [<span key={i} className="whitespace-nowrap">{part}</span>, <wbr key={`w${i}`} />]);
+
 const INSTALL = ['/plugin marketplace add bezdock/designhub', '/plugin install designhub@designhub', 'npx @bezdock/designhub init'];
 const HOW = [
   { t: 'Ask your agent', d: 'Describe a screen in the tool you already code in.', code: '> design onboarding, 3 steps' },
   { t: 'It writes files', d: 'Screens, flows and tokens land in design/ as plain text, on a branch.', code: 'design/screens/onboarding.screen' },
-  { t: 'You review', d: 'Light and dark side by side, contrast measured, on desktop or phone.', code: 'a approve · r reject · s submit' },
+  { t: 'You review', d: 'Light and dark side by side, contrast measured, on desktop or phone.', code: 'a approve · r changes · s submit' },
   { t: 'Build it', d: 'Approved screens generate React, Expo or HTML. No model involved.', code: '$ designhub gen onboarding' },
 ];
 
@@ -405,7 +412,7 @@ export function Landing({ signedIn = false }: { signedIn?: boolean }) {
                 <span className="font-mono text-code text-ink-muted">0{i + 1}</span>
                 <b className="mt-2.5 text-title-sm text-ink">{s.t}</b>
                 <p className="text-body-sm text-ink-muted">{s.d}</p>
-                <code data-theme="dark" className="mt-2 rounded-panel bg-canvas px-3 py-2.5 font-mono text-code text-ink [overflow-wrap:anywhere]">{s.code}</code>
+                <code data-theme="dark" className="mt-2 rounded-panel bg-canvas px-3 py-2.5 font-mono text-code text-ink">{soft(s.code)}</code>
               </li>
             ))}
           </ol>
@@ -417,11 +424,11 @@ export function Landing({ signedIn = false }: { signedIn?: boolean }) {
 
         <section id="start" data-theme="dark" className="mt-16 rounded-sheet border border-line bg-raised px-5 py-8 text-ink shadow-lg shadow-edge md:mt-28 md:p-14">
           <h2 className={h2}>Yours, in git.</h2>
-          <p className="mt-4 max-w-[35rem] text-body text-ink-muted md:text-title-sm md:font-normal">Your design is plain files next to your code. Git history is the audit log. Install the Claude Code plugin, or set up the repo for your whole team with <code className="font-mono text-code text-ink">init</code>.</p>
-          <ul className="mt-5.5 grid gap-2 lg:grid-cols-3">
+          <p className="mt-4 max-w-[35rem] text-body text-ink-muted md:text-title-sm md:font-normal">Your design is plain files next to your code. Git history is the audit log. Install the Claude Code plugin, or set up the repo for your whole team with <code className="font-mono text-code whitespace-nowrap text-ink">init</code>.</p>
+          <ul className="mt-5.5 grid max-w-2xl gap-2">
             {INSTALL.map((c) => (
               <li key={c} className="flex min-w-0 items-center gap-2.5 rounded-sheet border border-line bg-panel py-2.5 pr-2.5 pl-3.5">
-                <code className="min-w-0 flex-1 font-mono text-code break-all">{c}</code>
+                <code className="min-w-0 flex-1 font-mono text-code">{soft(c)}</code>
                 <button type="button" aria-label={`Copy ${c}`} onClick={() => copy(c)} className="h-7 shrink-0 rounded-control bg-raised px-2.5 text-caption text-ink-muted hover:text-ink">{done === c ? 'Copied' : 'Copy'}</button>
               </li>
             ))}

@@ -1,9 +1,20 @@
-import { flattenFile, tokensCss } from '@designhub/format/core';
+import { flattenFile, formatValue, tokensCss } from '@designhub/format/core';
 import { useEffect, useMemo, useState } from 'react';
 import { core, designFiles, type ScreenInfo } from '../lib/core';
 import { type Loaded, resolveCss, themeSets } from '../lib/model';
 import { StatusChip } from '../ui/StatusChip';
 import { Group, passCounts, Phones } from './Proposal';
+
+/** Type as "Family 16 / 400" like the canvas, sizes as bare numbers, not CSS shorthand. */
+function plain(r: ReturnType<typeof resolveCss>): string {
+  if (!r) return '';
+  if (r.type === 'typography') {
+    const t = r.value as Record<string, unknown>;
+    const fam = String(Array.isArray(t.fontFamily) ? t.fontFamily[0] : t.fontFamily).split(',')[0]!.replace(/["']/g, '').trim();
+    return `${fam} ${plain({ ...r, type: 'dimension', value: t.fontSize, text: formatValue('dimension', t.fontSize) })} / ${String(t.fontWeight)}`;
+  }
+  return r.type === 'dimension' ? r.text.replace(/px$/, '') : r.text;
+}
 
 /** The system at a glance, as on the canvas: semantic colours in both themes, type and sizes, and a screen wearing them. */
 export function TokensBoard({ loaded: l, theme }: { loaded: Loaded; theme: 'light' | 'dark' }) {
@@ -28,7 +39,7 @@ export function TokensBoard({ loaded: l, theme }: { loaded: Loaded; theme: 'ligh
   const role = (n: string) => (/^color\.(text|surface|border|action|focus|danger)\b/.test(n) ? 0 : 1);
   const colors = uniq.filter((t) => t.tier === 'semantic' && resolveCss(first, t.name)?.type === 'color').sort((a, b) => role(a.name) - role(b.name));
   const other = uniq.filter((t) => t.tier === 'semantic' && ['typography', 'dimension'].includes(resolveCss(first, t.name)?.type ?? '')).slice(0, 12);
-  const waiting = tokens.filter((t) => t.status === 'in_review').length;
+  const waiting = colors.filter((t) => t.status === 'in_review').length;
   const where = (t: (typeof tokens)[number]) => (t.inherited && d.brandLock ? `from ${d.brandLock.repo}` : t.status === 'approved' ? null : <StatusChip status={t.status} />);
   const sel = picked ?? colors[0]?.name;
   // where the picked token is used: screens and component contracts that name it
@@ -67,7 +78,7 @@ export function TokensBoard({ loaded: l, theme }: { loaded: Loaded; theme: 'ligh
                 {other.map((t) => (
                   <li key={t.name} className={`${row} justify-between`}>
                     <span className="min-w-0 truncate font-mono text-body-sm text-ink">{t.name}</span>
-                    <span className="min-w-0 max-w-[55%] truncate text-body-sm text-ink-muted">{resolveCss(first, t.name)?.text}</span>
+                    <span className="min-w-0 max-w-[60%] text-right text-body-sm text-ink-muted">{plain(resolveCss(first, t.name))}</span>
                   </li>
                 ))}
               </ul>
