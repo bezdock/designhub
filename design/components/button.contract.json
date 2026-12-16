@@ -1,6 +1,6 @@
 {
   "name": "button",
-  "description": "Review actions. Approve and reject are the only filled buttons.",
+  "description": "Review actions. Approve is ink, the one filled button in a decision; reject and quiet are outlined.",
   "anatomy": [
     "root",
     "label",
@@ -8,6 +8,7 @@
   ],
   "props": {
     "variant": [
+      "primary",
       "approve",
       "reject",
       "quiet"
@@ -22,6 +23,8 @@
   ],
   "async": true,
   "tokens": {
+    "primary.root.bg": "{color.ink}",
+    "primary.label.fg": "{color.canvas}",
     "approve.root.bg": "{color.approve}",
     "approve.label.fg": "{color.on-approve}",
     "reject.root.bg": "{color.reject}",
@@ -46,8 +49,8 @@
   "impl": "apps/review/src/ui/Button.tsx",
   "$extensions": {
     "designhub": {
-      "status": "approved",
-      "by": "akhiakl"
+      "status": "in_review",
+      "by": "agent"
     }
   }
 }

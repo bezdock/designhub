@@ -12,25 +12,41 @@ import { Button } from './ui/Button';
 import { ItemRow } from './ui/ItemRow';
 import { Icon, type IconName, Mark } from './ui/Icon';
 import { Kbd } from './ui/Kbd';
-import { Catalog } from './views/Catalog';
+import { Catalog, type CatalogView } from './views/Catalog';
 import { Screens } from './views/Screens';
+import { MiniPhones } from './views/Proposal';
+import { Code } from './views/Code';
 import { Detail } from './views/Detail';
 import { Thumb } from './views/previews';
 import { SignIn } from './views/SignIn';
+import { Repos } from './views/Repos';
+import { Start } from './views/Start';
+import { ThemeSwitch } from './ui/ThemeSwitch';
 import { type LoadStep, LoadingInbox } from './views/Shell';
 
-const VIEWS: { id: View; label: string; key: string; icon: IconName }[] = [
+const NAV: { id: View; label: string; key: string; icon: IconName }[] = [
   { id: 'inbox', label: 'Inbox', key: '1', icon: 'inbox' },
-  { id: 'screens', label: 'Screens', key: '6', icon: 'screens' },
-  { id: 'tokens', label: 'Tokens', key: '2', icon: 'tokens' },
-  { id: 'icons', label: 'Icons', key: '3', icon: 'icons' },
-  { id: 'components', label: 'Components', key: '4', icon: 'components' },
-  { id: 'flows', label: 'Flows', key: '5', icon: 'flows' },
+  { id: 'repos', label: 'Repos', key: '2', icon: 'repos' },
+  { id: 'tokens', label: 'Tokens', key: '3', icon: 'tokens' },
+  { id: 'code', label: 'Code', key: '4', icon: 'code' },
+  { id: 'start', label: 'Setup', key: '5', icon: 'start' },
 ];
-/** Phones show four views in the tab bar; the rest sit behind More, so the bar stays one row at 320px. */
-const PHONE_TABS: View[] = ['inbox', 'screens', 'tokens', 'components'];
+const LABEL: Record<View, string> = { inbox: 'Inbox', repos: 'Repos', screens: 'Screens', tokens: 'Tokens', icons: 'Icons', components: 'Components', flows: 'Flows', code: 'Code', start: 'Setup' };
+/** Screens, components, icons and flows are parts of a repo: they open under Repos. */
+const IN_REPOS: View[] = ['repos', 'screens', 'components', 'icons', 'flows'];
+const navOf = (v: View): View => (IN_REPOS.includes(v) ? 'repos' : v);
 
 interface Entry { key: string; loaded: Loaded }
+/** Screens lead the inbox, as on the canvas: they are what a reviewer looks at first. */
+const screensFirst = (a: { kind: string }, b: { kind: string }) => Number(a.kind !== 'screen') - Number(b.kind !== 'screen');
+
+/** "2 approved, 1 change": only the kinds that are queued, short enough for one line. */
+function tally(q: { action: string }[]) {
+  const n = (f: (a: string) => boolean) => q.filter((x) => f(x.action)).length;
+  const parts: [number, string, string][] = [[n((a) => a === 'approve'), 'approval', 'approvals'], [n((a) => a === 'reject'), 'change', 'changes'], [n((a) => a === 'comment' || a === 'resolve'), 'comment', 'comments']];
+  return parts.filter(([c]) => c).map(([c, one, many]) => `${c} ${c === 1 ? one : many}`).join(', ');
+}
+
 /** A decision waiting for "Submit review". Keyed by `${entry key}|${item id}`. */
 type Queue = Record<string, DecisionInput & { key: string }>;
 const qid = (key: string, id: string) => `${key}|${id}`;
@@ -71,10 +87,10 @@ export function App() {
   const [initial] = useState(() => readRoute());
   const [view, setView] = useState<View>(initial.view);
   const [screen, setScreen] = useState(initial.screen);
-  const [more, setMore] = useState(false);
-  const [hintSeen, setHintSeen] = useState(() => { try { return localStorage.getItem('dh-demo-hint') === '1'; } catch { return false; } });
+  const [filter, setFilter] = useState('all');
   const [sel, setSel] = useState<{ key: string; id: string }>();
   const [catalogKey, setCatalogKey] = useState<string>();
+  const [tokTheme, setTokTheme] = useState<'light' | 'dark'>('light');
   const [rejecting, setRejecting] = useState(false);
   const [open, setOpen] = useState(false);
   const [signingIn] = useState(() => new URLSearchParams(location.search).has('signin'));
@@ -142,10 +158,15 @@ export function App() {
     // items still in review on the default branch that an open PR also carries are reviewed on the PR
     const inPr = new Set(entries.filter((e) => e.loaded.target.kind === 'pr').flatMap((e) => e.loaded.pending.map((i) => `${repoKey(e.loaded.target.repo)}|${i.id}`)));
     return entries
-      .map((e) => ({ ...e, items: e.loaded.target.kind === 'pr' ? e.loaded.pending : e.loaded.pending.filter((i) => !inPr.has(`${repoKey(e.loaded.target.repo)}|${i.id}`)) }))
+      .map((e) => ({ ...e, items: (e.loaded.target.kind === 'pr' ? e.loaded.pending : e.loaded.pending.filter((i) => !inPr.has(`${repoKey(e.loaded.target.repo)}|${i.id}`))).toSorted(screensFirst) }))
       .filter((e) => e.items.length);
   }, [entries]);
-  const flat = useMemo(() => inbox.flatMap((e) => e.items.map((item) => ({ key: e.key, item }))), [inbox]);
+  const repoNames = useMemo(() => [...new Set(inbox.map((e) => repoKey(e.loaded.target.repo)))], [inbox]);
+  const shown = useMemo(() => inbox
+    .filter((e) => !filter.startsWith('repo:') || repoKey(e.loaded.target.repo) === filter.slice(5))
+    , [inbox, filter]);
+  const flat = useMemo(() => shown.flatMap((e) => e.items.map((item) => ({ key: e.key, item }))), [shown]);
+  const total = useMemo(() => inbox.reduce((n, e) => n + e.items.length, 0), [inbox]);
   const [lastIndex, setLastIndex] = useState(0);
   useEffect(() => {
     if (!flat.length) { setSel(undefined); setOpen(false); return; }
@@ -178,12 +199,12 @@ export function App() {
     addEventListener('popstate', onPop);
     return () => removeEventListener('popstate', onPop);
   }, [flat]);
-  const label = VIEWS.find((v) => v.id === view)!.label;
+  const label = LABEL[view];
   useEffect(() => {
     const name = view === 'inbox' && open && item ? item.name : view === 'screens' ? screen : undefined;
     document.title = `${name ? `${name} · ` : ''}${label} · DesignHub`;
   }, [view, open, item, screen, label]);
-  const go = useCallback((v: View) => { setView(v); setOpen(false); setMore(false); if (v === 'screens') setScreen(undefined); }, []);
+  const go = useCallback((v: View) => { setView(v); setOpen(false); if (v === 'screens') setScreen(undefined); }, []);
 
   const move = useCallback((d: number) => {
     if (!flat.length) return;
@@ -260,16 +281,16 @@ export function App() {
     move(1);
   }, [current, item, note, queueUp, move]);
   const approveAll = useCallback(() => {
-    const e = inbox.find((x) => x.key === current?.key) ?? inbox[0];
+    const e = shown.find((x) => x.key === current?.key) ?? shown[0];
     // a screen variant is picked one at a time; approving the screen itself drops its variants
     if (e) queueUp(e, e.items.filter((i) => !i.variantOf), { action: 'approve' });
-  }, [inbox, current, queueUp]);
+  }, [shown, current, queueUp]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
       if (t.closest('input, textarea, select') || e.metaKey || e.ctrlKey || e.altKey) return;
-      const v = VIEWS.find((x) => x.key === e.key);
+      const v = NAV.find((x) => x.key === e.key);
       if (v) { go(v.id); return; }
       if (view !== 'inbox') return;
       if (e.key === 'j' || e.key === 'ArrowDown') { e.preventDefault(); move(1); }
@@ -292,41 +313,49 @@ export function App() {
     return <SignIn {...(authError ? { error: authError } : {})} />;
   }
 
+  const repoCount = new Set(entries.map((e) => repoKey(e.loaded.target.repo))).size;
   const position = flat.findIndex((f) => f.key === sel?.key && f.item.id === sel?.id);
-  const detailOpen = view === 'inbox' && open && !!item;
+  const nav = navOf(view);
+  const waiting = new Map<string, number>();
+  for (const e of inbox) waiting.set(repoKey(e.loaded.target.repo), (waiting.get(repoKey(e.loaded.target.repo)) ?? 0) + e.items.length);
+  const screensView = catalog && <Screens loaded={catalog.loaded} open={screen} onOpen={(id) => { setView('screens'); setScreen(id); }} onPick={(name) => pick(catalog, name)} picked={catalog.loaded.pending.filter((i) => queue[qid(catalog.key, i.id)]?.action === 'approve').map((i) => i.name)} queued={queued.filter((x) => x.key === catalog.key)} onNote={(d) => queueNote(catalog, d)} onUnqueue={(id) => unqueue(catalog.key, id)} />;
+  const bar = 'sticky top-0 z-20 flex min-h-14 shrink-0 items-center gap-2.5 border-b border-line bg-canvas/90 px-4 backdrop-blur-md md:min-h-16 md:px-9';
+  const repoChips = [...entries.reduce((m, e) => { const r = repoKey(e.loaded.target.repo); if (!m.has(r) || e.loaded.target.kind !== 'pr') m.set(r, e.key); return m; }, new Map<string, string>())];
+  const flush = 'min-w-0 flex-1 px-4 pb-36 md:px-9 md:pb-14';
+  const page = `${flush} pt-5 md:pt-6`;
+  const title = 'text-title text-ink';
+  const chips: [string, string, number][] = [
+    ['all', 'All', total],
+        ...repoNames.map((r): [string, string, number] => [`repo:${r}`, r, waiting.get(r) ?? 0]),
+  ];
+  const account = login && (
+    <div className="flex items-center gap-2.5 p-2.5 text-body-sm">
+      <span aria-hidden className="inline-flex size-7.5 shrink-0 items-center justify-center rounded-full bg-ink text-body-sm font-bold text-canvas uppercase">{login.slice(0, 1)}</span>
+      <span className="min-w-0 flex-1 truncate text-ink" title={`Signed in as @${login}`}>{login}<span className="block text-caption text-ink-muted">{source.mode === 'demo' ? 'Demo' : 'GitHub'}</span></span>
+      {source.mode === 'github' && (
+        <button type="button" aria-label="Sign out" title="Sign out" onClick={() => { void signOut().then(() => location.assign('/')); }}
+          className="inline-flex size-9 shrink-0 items-center justify-center rounded-control text-ink-muted hover:bg-sunken hover:text-ink"><Icon name="out" /></button>
+      )}
+    </div>
+  );
 
   return (
-    <div className="flex min-h-dvh min-w-0 flex-col md:h-dvh">
-      <header className={`sticky top-0 z-20 flex h-14 shrink-0 items-center gap-2 border-b border-line bg-canvas/80 px-4 backdrop-blur-md md:px-5 ${detailOpen ? 'max-md:hidden' : ''}`}>
-        <span className="flex items-center gap-2 pr-2"><Mark /><span className="text-title-sm text-ink">DesignHub</span></span>
-        <nav aria-label="Views" className="ml-4 hidden gap-0.5 rounded-panel border border-line bg-sunken p-0.5 md:flex">
-          {VIEWS.map((v) => (
-            <button key={v.id} type="button" onClick={() => go(v.id)} aria-current={view === v.id ? 'page' : undefined} title={`${v.label} (${v.key})`}
-              className={`inline-flex h-8 items-center gap-2 rounded-control px-3 text-body-sm font-medium transition-colors duration-(--motion-duration-fast) ${view === v.id ? 'bg-raised text-ink shadow-sm shadow-edge' : 'text-ink-muted hover:text-ink'}`}>
-              <Icon name={v.icon} size={16} className={view === v.id ? 'text-accent' : ''} />{v.label}
-              {v.id === 'inbox' && flat.length > 0 && <Count n={flat.length} />}
-            </button>
-          ))}
-        </nav>
-        <div className="ml-auto flex items-center gap-1 text-body-sm text-ink-muted">
-          {login && (
-            <span className="ml-1 flex items-center gap-2" title={`Signed in as @${login}`}>
-              <span aria-hidden className="inline-flex size-8 items-center justify-center rounded-full border border-line bg-raised text-caption text-ink uppercase shadow-edge">{login.slice(0, 1)}</span>
-              <span className="hidden text-ink lg:inline">@{login}</span>
-            </span>
-          )}
-          {source.mode === 'github' && (
-            <button type="button" aria-label="Sign out" title="Sign out" onClick={() => { void signOut().then(() => location.assign('/')); }}
-              className="inline-flex size-10 items-center justify-center rounded-control hover:bg-sunken hover:text-ink"><Icon name="out" /></button>
-          )}
+    <div className="min-h-dvh min-w-0 md:grid md:h-dvh md:grid-cols-[14.5rem_minmax(0,1fr)]">
+      <nav aria-label="Views" className="hidden min-h-0 flex-col gap-0.5 border-r border-line bg-canvas/50 px-3.5 py-4.5 md:flex">
+        <span className="flex items-center gap-2.25 px-2.5 py-1.5 text-title-sm text-ink"><Mark size={22} />DesignHub</span>
+        <span className="px-2.5 pb-4.5 font-mono text-kbd text-ink-muted">{state === 'loading' && !repoCount ? '\u00a0' : repoCount ? `${repoCount} ${repoCount === 1 ? 'repo' : 'repos'} connected` : 'No repos connected'}</span>
+        {NAV.map((v) => (
+          <button key={v.id} type="button" onClick={() => go(v.id)} aria-current={nav === v.id ? 'page' : undefined} title={`${v.label} (${v.key})`}
+            className={`flex h-10 items-center gap-2.5 rounded-panel px-2.5 text-body transition-colors duration-(--motion-duration-fast) ${nav === v.id ? 'bg-ink font-semibold text-canvas' : 'text-ink-muted hover:bg-ink/6 hover:text-ink'}`}>
+            <Icon name={v.icon} size={18} />{v.label}
+          </button>
+        ))}
+        <div className="mt-auto grid gap-1 pt-4">
+          <ThemeSwitch className="w-fit" />
+          {account}
         </div>
-      </header>
-      {source.mode === 'demo' && (
-        <p className={`flex shrink-0 items-center gap-2 border-b border-line px-4 py-2 text-caption text-ink-muted md:px-5 ${detailOpen ? 'max-md:hidden' : ''}`}>
-          <span className="rounded-full bg-ink px-2 py-px text-caption text-canvas">Demo</span>
-          Sample repo. Decisions are simulated; nothing is written to GitHub.
-        </p>
-      )}
+      </nav>
+      <div className="flex min-h-dvh min-w-0 flex-col md:min-h-0 md:overflow-y-auto">
 
       {state === 'loading' && <LoadingInbox {...(source.mode === 'github' ? { steps } : {})} />}
       {state === 'error' && (
@@ -338,12 +367,27 @@ export function App() {
       )}
 
       {state === 'ready' && view === 'inbox' && (
-        <div className="flex flex-1 flex-col md:grid md:min-h-0 md:grid-cols-[22rem_1fr]">
-          <aside className={`flex-1 bg-panel pb-28 md:overflow-y-auto md:border-r md:border-line md:pb-6 ${detailOpen ? 'max-md:hidden' : ''}`} aria-label="Pending review">
-            <div className="flex items-end justify-between px-4 pt-6 pb-1">
-              <h1 className="text-display text-ink">To review</h1>
-              <span className="pb-1 font-mono text-code text-ink-muted">{flat.length} {flat.length === 1 ? 'item' : 'items'}</span>
-            </div>
+        <>
+          <header className={bar}>
+            <h1 className={title}>Inbox</h1>
+            {total > 0 && <span className="ml-2 inline-flex h-6 items-center gap-1.5 rounded-full border border-line px-2.25 text-caption font-medium text-ink"><span aria-hidden className="size-1.75 rounded-full bg-accent" />{total} waiting</span>}
+            {total > 0 && (
+              <p className="ml-auto hidden items-center gap-3.5 text-caption text-ink-muted pointer-fine:md:flex">
+                <span><Kbd>j</Kbd> <Kbd>k</Kbd> move</span><span><Kbd>a</Kbd> approve</span><span><Kbd>r</Kbd> changes</span>
+              </p>
+            )}
+          </header>
+          <div className={flush}>
+            {inbox.length > 0 && (
+              <div role="group" aria-label="Filter" className="-mx-4 mt-3.5 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] md:mx-0 md:mt-4.5 md:px-0 md:pb-0">
+                {chips.map(([id, l, n]) => (
+                  <button key={id} type="button" aria-pressed={filter === id} onClick={() => setFilter(id)} title={`${n} waiting`}
+                    className={`inline-flex h-9 shrink-0 items-center rounded-full border px-3 text-body-sm font-semibold transition-colors duration-(--motion-duration-fast) ${filter === id ? 'border-ink bg-ink text-canvas' : 'border-line text-ink hover:bg-ink/6'}`}>
+                    {l}
+                  </button>
+                ))}
+              </div>
+            )}
             {!entries.length && source.mode === 'github' && (
               <div className="px-4 py-12 text-center">
                 <p className="text-body font-medium text-ink">No repos with a design/ folder yet</p>
@@ -360,140 +404,119 @@ export function App() {
                 <p className="mt-1 text-body-sm text-ink-muted">When agents propose design changes, they show up here.</p>
               </div>
             )}
-            {inbox.map((e) => (
-              <section key={e.key} className="mt-5">
-                <div className="flex items-center justify-between gap-3 px-4 pb-2">
-                  <div className="min-w-0">
-                    <h2 className="truncate text-body-sm font-medium text-ink">{targetLabel(e.loaded.target)}</h2>
-                    <p className="truncate font-mono text-code text-ink-muted">{repoKey(e.loaded.target.repo)}</p>
+            {shown.length > 0 && (
+              <div className="grid md:grid-cols-[minmax(0,22.5rem)_minmax(0,1fr)] md:items-start md:gap-9">
+                <aside aria-label="Pending review" className="order-2 mt-3.5 min-w-0 md:sticky md:top-21 md:order-1 md:mt-5.5 md:max-h-[calc(100dvh-6rem)] md:overflow-y-auto md:rounded-sheet md:[scrollbar-width:none]">
+                  <div className="rounded-sheet border border-line bg-panel/75 p-1.5 shadow-lg shadow-edge backdrop-blur-xl">
+                    {shown.map((e, n) => (
+                      <div key={e.key} className={n ? 'border-t border-line' : ''}>
+                        <ul role="listbox" aria-label={targetLabel(e.loaded.target)} className="grid">
+                          {e.items.map((it) => (
+                            <ItemRow key={it.id} item={it} selected={sel?.key === e.key && sel.id === it.id} change={changeOf(e.loaded, it)} queued={itemAction(queue[qid(e.key, it.id)]?.action)}
+                              errors={blocking(itemViolations(e.loaded, it)).length} where={`${repoKey(e.loaded.target.repo)}${e.loaded.target.kind === 'pr' ? `#${e.loaded.target.number}` : ''}`} thumb={it.kind === 'screen' && !it.path.startsWith('design/patterns/') ? <MiniPhones loaded={e.loaded} id={it.name} /> : <Thumb design={e.loaded.design} item={it} size="lg" />} onSelect={() => { setSel({ key: e.key, id: it.id }); setRejecting(false); setOpen(true); }} />
+                          ))}
+                        </ul>
+                        {!e.loaded.target.writable && <p className="px-2.5 py-2 text-caption text-ink-muted">From a fork: review on GitHub instead.</p>}
+                      </div>
+                    ))}
                   </div>
-                  {e.items.length > 1 && e.loaded.target.writable && (
-                    <Button variant="ghost" kbd="A" title="Approve every item here that has no blocking problems" onClick={() => queueUp(e, e.items.filter((i) => !i.variantOf), { action: 'approve' })} disabled={busy} className="shrink-0">
-                      <Icon name="check" size={16} />Approve all
-                    </Button>
-                  )}
-                </div>
-                <ul role="listbox" aria-label={targetLabel(e.loaded.target)} className="grid gap-0.5">
-                  {e.items.map((it) => (
-                    <ItemRow key={it.id} item={it} selected={sel?.key === e.key && sel.id === it.id} change={changeOf(e.loaded, it)} queued={itemAction(queue[qid(e.key, it.id)]?.action)}
-                      errors={blocking(itemViolations(e.loaded, it)).length} thumb={<Thumb design={e.loaded.design} item={it} />} onSelect={() => { setSel({ key: e.key, id: it.id }); setRejecting(false); setOpen(true); }} />
-                  ))}
-                </ul>
-                {!e.loaded.target.writable && <p className="px-4 py-2 text-caption text-ink-muted">From a fork: review on GitHub instead.</p>}
-              </section>
-            ))}
-            {inbox.length > 0 && (
-              <p className="hidden px-4 pt-6 text-caption text-ink-muted pointer-fine:md:block">
-                <Kbd>j</Kbd> <Kbd>k</Kbd> move · <Kbd>a</Kbd> approve · <Kbd>r</Kbd> reject · <Kbd>u</Kbd> undo · <Kbd>s</Kbd> submit
-              </p>
+                </aside>
+                <main className="order-1 min-w-0 md:order-2">
+                  {current && item ? (
+                    <Detail loaded={current.loaded} item={item} busy={busy} rejecting={rejecting} note={note} setNote={setNote} queued={itemAction(queue[qid(current.key, item.id)]?.action)} onUndo={() => unqueue(current.key, item.id)}
+                      position={position} total={flat.length}
+                      onApprove={approve} onStartReject={() => setRejecting(true)} onReject={reject} onCancel={() => setRejecting(false)} />
+                  ) : null}
+                </main>
+              </div>
             )}
-          </aside>
-          <main className={`min-w-0 md:overflow-y-auto ${detailOpen ? '' : 'max-md:hidden'}`}>
-            {current && item ? (
-              <Detail loaded={current.loaded} item={item} busy={busy} rejecting={rejecting} note={note} setNote={setNote} queued={itemAction(queue[qid(current.key, item.id)]?.action)} onUndo={() => unqueue(current.key, item.id)}
-                position={position} total={flat.length} onBack={() => { setOpen(false); setRejecting(false); }} onMove={move}
-                {...(source.mode === 'demo' && !hintSeen ? { hint: <DemoHint onClose={() => { setHintSeen(true); try { localStorage.setItem('dh-demo-hint', '1'); } catch { /* private mode */ } }} /> } : {})}
-                onApprove={approve} onStartReject={() => setRejecting(true)} onReject={reject} onCancel={() => setRejecting(false)} />
-            ) : null}
-          </main>
-        </div>
+          </div>
+        </>
       )}
 
-      {state === 'ready' && view !== 'inbox' && catalog && (
-        <main className="min-w-0 flex-1 px-4 pt-5 pb-24 md:overflow-y-auto md:px-8 md:pt-8 md:pb-10">
-          <div className="mx-auto max-w-6xl">
-            <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-              <h1 className="text-display text-ink">{label}</h1>
-              {entries.length > 1 && (
-                <label className="grid gap-1 text-caption text-ink-muted sm:w-80">
-                  Showing
-                  <select value={catalog.key} onChange={(e) => setCatalogKey(e.target.value)}
-                    className="h-10 w-full rounded-control border border-line bg-raised px-2 text-body-sm text-ink shadow-sm shadow-edge">
-                    {entries.map((e) => <option key={e.key} value={e.key}>{targetLabel(e.loaded.target)}</option>)}
-                  </select>
-                </label>
-              )}
-            </div>
-            {view === 'screens' ? <Screens loaded={catalog.loaded} open={screen} onOpen={setScreen} onPick={(name) => pick(catalog, name)} picked={catalog.loaded.pending.filter((i) => queue[qid(catalog.key, i.id)]?.action === 'approve').map((i) => i.name)} queued={queued.filter((x) => x.key === catalog.key)} onNote={(d) => queueNote(catalog, d)} onUnqueue={(id) => unqueue(catalog.key, id)} /> : <Catalog loaded={catalog.loaded} view={view} />}
+      {view === 'start' && (
+        <Start page={flush} head={(aside) => <header className={bar}><h1 className={title}>Setup</h1>{aside}</header>}>
+          <div className="mt-8 grid gap-4 border-t border-line pt-5 md:hidden">
+            <ThemeSwitch className="w-fit" />
+            {account}
           </div>
+        </Start>
+      )}
+
+      {state === 'ready' && view === 'screens' && screen && catalog && (
+        <main className={page}>
+          {screensView}
         </main>
       )}
 
-      {!detailOpen && (
-        <nav aria-label="Views" className="fixed inset-x-2 bottom-[max(0.5rem,env(safe-area-inset-bottom))] z-20 rounded-sheet border border-line bg-raised/90 p-1 shadow-lg shadow-edge backdrop-blur-md md:hidden">
-          {more && (
-            <div className="grid grid-cols-2 gap-1 border-b border-line pb-1 mb-1">
-              {VIEWS.filter((v) => !PHONE_TABS.includes(v.id)).map((v) => (
-                <button key={v.id} type="button" onClick={() => { go(v.id); window.scrollTo({ top: 0 }); }} aria-current={view === v.id ? 'page' : undefined}
-                  className={`flex h-12 items-center justify-center gap-2 rounded-panel text-body-sm ${view === v.id ? 'bg-selection text-ink' : 'text-ink-muted'}`}>
-                  <Icon name={v.icon} className={view === v.id ? 'text-accent' : ''} />{v.label}
-                </button>
-              ))}
+      {state === 'ready' && view !== 'inbox' && view !== 'start' && !(view === 'screens' && screen) && catalog && (
+        <>
+          <header className={bar}>
+            <h1 className={title}>{LABEL[nav]}</h1>
+            {nav === 'repos' && <Button className="ml-auto" onClick={() => go('start')}>Add repo</Button>}
+            {nav === 'tokens' && (
+              <div role="group" aria-label="Show tokens in" className="ml-auto inline-flex gap-1 rounded-row border border-line bg-sunken p-1">
+                {(['light', 'dark'] as const).map((x) => <button key={x} type="button" aria-pressed={tokTheme === x} onClick={() => setTokTheme(x)} className={`h-9 rounded-control px-3 text-body-sm font-semibold capitalize ${tokTheme === x ? 'bg-raised text-ink shadow-sm shadow-edge' : 'text-ink-muted hover:text-ink'}`}>{x}</button>)}
+              </div>
+            )}
+          </header>
+          <main className={nav === 'repos' ? page : flush}>
+            <div className="mx-auto max-w-6xl">
+              {nav === 'tokens' && (
+                <div role="group" aria-label="Repo" className="-mx-4 mt-3.5 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] md:mx-0 md:px-0">
+                  {repoChips.map(([r, key]) => (
+                    <button key={r} type="button" aria-pressed={repoKey(catalog.loaded.target.repo) === r} onClick={() => setCatalogKey(key)}
+                      className={`inline-flex h-8.5 shrink-0 items-center rounded-full border px-3.5 text-body-sm ${repoKey(catalog.loaded.target.repo) === r ? 'border-ink bg-ink text-canvas' : 'border-line text-ink hover:bg-ink/6'}`}>{r}</button>
+                  ))}
+                </div>
+              )}
+              {nav === 'repos' ? (
+                <Repos entries={entries} waiting={waiting} waitingIn={new Map(inbox.map((e) => [e.key, e.items.length]))} current={catalog.key} onPick={setCatalogKey} part={view} onPart={go}>
+                  {view === 'repos' || view === 'screens'
+                    ? screensView
+                    : <Catalog loaded={catalog.loaded} view={view as CatalogView} />}
+                </Repos>
+              ) : nav === 'code' ? <Code loaded={catalog.loaded} /> : <Catalog loaded={catalog.loaded} view="tokens" theme={tokTheme} />}
             </div>
-          )}
-          <div className="grid grid-cols-5">
-            {VIEWS.filter((v) => PHONE_TABS.includes(v.id)).map((v) => (
-              <button key={v.id} type="button" onClick={() => { go(v.id); window.scrollTo({ top: 0 }); }} aria-current={view === v.id ? 'page' : undefined}
-                className={`relative flex h-14 min-w-0 flex-col items-center justify-center gap-0.5 rounded-panel text-caption transition-colors duration-(--motion-duration-fast) ${view === v.id ? 'bg-selection text-ink' : 'text-ink-muted'}`}>
-                <Icon name={v.icon} className={view === v.id ? 'text-accent' : ''} />
-                <span className="max-w-full truncate">{v.label}</span>
-                {v.id === 'inbox' && flat.length > 0 && <span className="absolute top-1 left-1/2 ml-1.5"><Count n={flat.length} /></span>}
-              </button>
-            ))}
-            {(() => {
-              const inMore = !PHONE_TABS.includes(view);
-              const shown = inMore ? VIEWS.find((v) => v.id === view)! : undefined;
-              return (
-                <button type="button" onClick={() => setMore(!more)} aria-expanded={more} aria-current={inMore ? 'page' : undefined}
-                  className={`flex h-14 min-w-0 flex-col items-center justify-center gap-0.5 rounded-panel text-caption ${inMore ? 'bg-selection text-ink' : 'text-ink-muted'}`}>
-                  <Icon name={shown?.icon ?? 'more'} className={inMore ? 'text-accent' : ''} />
-                  <span className="max-w-full truncate">{shown?.label ?? 'More'}</span>
-                </button>
-              );
-            })()}
-          </div>
-        </nav>
+          </main>
+        </>
       )}
 
+      <nav aria-label="Views" className="fixed inset-x-0 bottom-0 z-20 grid h-19 grid-cols-5 items-center border-t border-line bg-canvas/95 px-1.5 pt-1.5 pb-[max(1rem,env(safe-area-inset-bottom))] backdrop-blur-md md:hidden">
+        {NAV.map((v) => <Tab key={v.id} icon={v.icon} label={v.label} on={nav === v.id} onClick={() => { go(v.id); window.scrollTo({ top: 0 }); }} />)}
+      </nav>
+
       {queued.length > 0 && (view === 'inbox' || view === 'screens') && (
-        <div role="region" aria-label="Review" className={`fixed inset-x-3 z-30 mx-auto flex max-w-md items-center gap-2 rounded-sheet border border-line bg-raised p-2 pl-4 shadow-lg shadow-edge md:inset-x-auto md:bottom-6 md:left-6 md:w-80 ${detailOpen ? 'bottom-24' : 'bottom-[calc(max(0.75rem,env(safe-area-inset-bottom))+4.75rem)]'}`}>
-          <span className="min-w-0 flex-1 text-body-sm text-ink">
-            {queued.filter((x) => x.action === 'approve').length} approve · {queued.filter((x) => x.action === 'reject').length} reject
-            {queued.some((x) => x.action === 'comment' || x.action === 'resolve') && ` · ${queued.filter((x) => x.action === 'comment' || x.action === 'resolve').length} comment`}
-          </span>
+        <div role="region" aria-label="Review" className="fixed inset-x-3 bottom-[calc(max(0.75rem,env(safe-area-inset-bottom))+4.75rem)] z-30 mx-auto flex max-w-md items-center gap-2 rounded-sheet border border-line bg-raised p-2 pl-4 shadow-lg shadow-edge md:right-6 md:bottom-6 md:left-62">
+          <span className="min-w-0 flex-1 truncate text-body-sm text-ink">{tally(queued)}</span>
           <Button variant="ghost" onClick={() => setQueue({})} disabled={busy}>Clear</Button>
-          <Button variant="approve" kbd="s" onClick={() => void submit()} loading={busy} disabled={busy}>Submit review</Button>
+          <Button variant="primary" kbd="s" onClick={() => void submit()} loading={busy} disabled={busy}>Submit review</Button>
         </div>
       )}
 
-      <ol aria-live="polite" data-testid="log" className={`pointer-events-none fixed inset-x-4 z-40 grid justify-items-center gap-2 md:inset-x-auto md:right-6 md:bottom-6 md:justify-items-end ${detailOpen ? 'bottom-28' : 'bottom-24'}`}>
+      <ol aria-live="polite" data-testid="log" className="pointer-events-none fixed inset-x-4 bottom-24 z-40 grid justify-items-center gap-2 md:inset-x-auto md:right-6 md:bottom-6 md:justify-items-end">
         {log.map((l) => (
           <li key={l.id} className={`pointer-events-auto flex w-full max-w-sm items-start gap-2 rounded-panel border bg-raised px-4 py-3 text-body-sm shadow-lg shadow-edge ${l.error ? 'border-reject text-status-deprecated' : 'border-line text-ink'}`}>
             <Icon name={l.error ? 'x' : 'check'} size={16} className={`mt-0.5 ${l.error ? '' : 'text-status-approved'}`} />{l.text}
           </li>
         ))}
       </ol>
+      </div>
     </div>
   );
 }
 
-/** The demo's first screen opens on an item with no context; this says what it is and what to do. */
-function DemoHint({ onClose }: { onClose: () => void }) {
+/** A phone tab: the icon sits in a pill that fills when the tab is current. */
+function Tab({ icon, label, on, onClick, expanded }: { icon: IconName; label: string; on: boolean; onClick: () => void; expanded?: boolean }) {
   return (
-    <div role="note" className="flex items-start gap-3 rounded-panel border border-line bg-panel p-4 shadow-edge">
-      <span className="mt-1.5 size-2 shrink-0 rounded-full bg-accent" aria-hidden />
-      <p className="min-w-0 flex-1 text-body-sm text-ink">
-        An agent proposed this change on a pull request. Check the preview and the contrast, then approve it or reject it with a note.
-        <span className="text-ink-muted"><span className="pointer-coarse:hidden"> Keys: <Kbd>a</Kbd> approve, <Kbd>r</Kbd> reject, <Kbd>j</Kbd> next.</span><span className="pointer-fine:hidden"> Swipe the card right to approve, left to reject.</span> Decisions are queued and sent together with Submit review.</span>
-      </p>
-      <button type="button" onClick={onClose} aria-label="Hide this tip" className="inline-flex size-8 shrink-0 items-center justify-center rounded-control text-ink-muted hover:bg-sunken hover:text-ink"><Icon name="x" size={16} /></button>
-    </div>
+    <button type="button" onClick={onClick} aria-current={on ? 'page' : undefined} {...(expanded !== undefined ? { 'aria-expanded': expanded } : {})}
+      className={`relative flex min-h-13 min-w-0 flex-col items-center justify-center gap-0.75 text-micro leading-none ${on ? 'font-bold text-ink' : 'text-ink-muted'}`}>
+      <span className={`inline-flex h-7 w-11 items-center justify-center rounded-panel transition-colors duration-(--motion-duration-fast) ${on ? 'bg-ink text-canvas shadow-sm shadow-edge' : ''}`}><Icon name={icon} size={20} /></span>
+      <span className="max-w-full truncate">{label}</span>
+    </button>
   );
 }
 
-function Count({ n }: { n: number }) {
-  return <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-ink px-1.5 font-mono text-caption text-canvas">{n}</span>;
-}
 
 function targetLabel(t: Target) {
   return t.kind === 'pr' ? `#${t.number} ${t.title ?? t.ref}` : `${t.ref} (default branch)`;

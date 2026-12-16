@@ -29,15 +29,15 @@ test('every view and item has its own address, so Back and shared links work', a
   await page.getByRole('option', { name: /badge/ }).click();
   await expect(page).toHaveURL(/\/app\/review\/component\/badge\?demo$/);
   await expect(page).toHaveTitle('badge · Inbox · DesignHub');
-  await page.keyboard.press('2');
+  await page.keyboard.press('3');
   await expect(page).toHaveURL(/\/app\/tokens\?demo$/);
   await page.goBack();
   await expect(page.getByRole('heading', { level: 2, name: 'badge', exact: true })).toBeVisible();
   await page.goto('/app/review/component/card?demo');
   await expect(page.getByRole('heading', { level: 2, name: 'card', exact: true })).toBeVisible();
   await page.goto('/app/screens/landing?demo');
-  await expect(page.getByRole('heading', { level: 2, name: 'landing' })).toBeVisible();
-  await expect(page.getByText('Goal: Log a shared expense in under 10 seconds.')).toBeVisible();
+  await expect(page.getByRole('heading', { level: 2, name: /^Ledgerline/ })).toBeVisible();
+  await expect(page.getByText(/Log a shared expense in under 10 seconds/)).toBeVisible();
 });
 
 test('decisions queue until the review is submitted as one commit', async ({ page }) => {
@@ -53,7 +53,7 @@ test('decisions queue until the review is submitted as one commit', async ({ pag
   await expect(page.getByRole('region', { name: 'Review' })).toHaveCount(0);
   await page.keyboard.press('a');
   await page.getByRole('button', { name: 'Submit review' }).click();
-  await expect(page.getByTestId('log')).toContainText('Submitted 1 decision · 0000001 on PR #7');
+  await expect(page.getByTestId('log')).toContainText(/Submitted 1 decision · [0-9a-f]{7} on PR #7/);
   await expect(rows(page)).toHaveCount(24);
   await expect(page.getByRole('option', { name: /badge/ })).toHaveCount(0);
   const [c] = await commits(page);
@@ -69,7 +69,7 @@ test('reject writes a review note without a modal', async ({ page }) => {
   await expect(note).toBeFocused();
   await note.fill('Stroke ends look heavy at 16px; use 1.5 stroke.');
   await page.keyboard.press('Control+Enter');
-  await expect(page.getByRole('option', { name: /minus/ })).toContainText('Reject');
+  await expect(page.getByRole('option', { name: /minus/ })).toContainText('Changes asked');
   await page.keyboard.press('s');
   await expect(page.getByTestId('log')).toContainText('Submitted 1 decision');
   const [c] = await commits(page);
@@ -78,7 +78,7 @@ test('reject writes a review note without a modal', async ({ page }) => {
 
 test('approve all empties the PR, then default-branch leftovers surface', async ({ page }) => {
   await page.keyboard.press('Shift+A');
-  await expect(page.getByRole('region', { name: 'Review' })).toContainText('24 approve');
+  await expect(page.getByRole('region', { name: 'Review' })).toContainText('24 approvals');
   await page.keyboard.press('s');
   await expect(page.getByTestId('log')).toContainText('Submitted 24 decisions');
   await expect(page.getByRole('listbox', { name: /#7/ })).toHaveCount(0);
@@ -90,33 +90,38 @@ test('approve all empties the PR, then default-branch leftovers surface', async 
 });
 
 test('catalog views render tokens, contrast, components, icons and flows', async ({ page }) => {
-  await page.keyboard.press('2');
-  await expect(page.getByRole('heading', { name: 'Contrast pairs' })).toBeVisible();
-  await expect(page.getByText('text.default', { exact: true }).first()).toBeVisible();
-  await page.keyboard.press('4');
-  await expect(page.getByTestId('cell-dark-primary-hover')).toBeVisible();
   await page.keyboard.press('3');
+  await page.getByText('Every token file').click();
+  await expect(page.getByRole('heading', { name: 'Contrast pairs' }).first()).toBeVisible();
+  await expect(page.getByText('text.default', { exact: true }).first()).toBeVisible();
+  await page.keyboard.press('2');
+  await page.getByRole('tab', { name: 'Components' }).click();
+  await expect(page).toHaveURL(/\/app\/components\?demo$/);
+  await expect(page.getByTestId('cell-dark-primary-hover')).toBeVisible();
+  await page.getByRole('tab', { name: 'Icons' }).click();
   await expect(page.getByRole('img', { name: 'check 24px on dark' })).toBeVisible();
-  await page.keyboard.press('5');
+  await page.getByRole('tab', { name: 'Flows' }).click();
   await expect(page.getByTestId('flow-graph').getByText('Sign up')).toBeVisible();
 });
 
-test('app is always dark, with no theme switcher', async ({ page }) => {
+test('app follows the system theme, light or dark', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Change theme' })).toHaveCount(0);
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-  const bg = await page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor);
-  expect(bg).not.toBe('rgba(0, 0, 0, 0)');
+  await expect(page.locator('html')).not.toHaveAttribute('data-theme');
+  const bg = () => page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor);
+  await page.emulateMedia({ colorScheme: 'light' });
+  const light = await bg();
+  await page.emulateMedia({ colorScheme: 'dark' });
+  expect(await bg()).not.toBe(light);
 });
 
 test.describe('phone', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 
-  test('list, then detail with thumb-reach actions, no sideways scroll', async ({ page }) => {
+  test('the item first, the list under it, decisions in reach, no sideways scroll', async ({ page }) => {
     const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
     expect(await overflow()).toBeLessThanOrEqual(0);
     await page.getByRole('option', { name: /badge/ }).click();
     await expect(page.getByRole('heading', { level: 2, name: 'badge', exact: true })).toBeVisible();
-    await expect(page.getByRole('listbox').first()).toBeHidden();
     expect(await overflow()).toBeLessThanOrEqual(0);
     const approve = page.getByRole('button', { name: 'Approve', exact: true });
     await expect(approve).toBeInViewport();
@@ -129,12 +134,10 @@ test.describe('phone', () => {
     await expect(page.getByTestId('log')).toContainText('Submitted 1 decision');
     await page.getByRole('button', { name: 'Inbox' }).first().click();
     await expect(rows(page)).toHaveCount(24);
-    const nav = page.getByRole('navigation', { name: 'Views' });
-    for (const v of ['Tokens', 'Components', 'Icons', 'Flows']) {
-      // Icons and Flows sit behind More, so the bar stays one row
-      if (v === 'Icons' || v === 'Flows') await nav.locator('[aria-expanded]').click();
-      await nav.getByRole('button', { name: v, exact: true }).first().click();
-      await expect(page).toHaveURL(new RegExp(`/app/${v.toLowerCase()}\\?demo$`));
+    const nav = page.getByRole('navigation', { name: 'Views' }).last();
+    for (const v of ['Repos', 'Tokens', 'Setup']) {
+      await nav.getByRole('button', { name: v, exact: true }).click();
+      await expect(page).toHaveURL(new RegExp(`/app/${v === 'Setup' ? 'start' : v.toLowerCase()}\\?demo$`));
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
       expect(await overflow(), v).toBeLessThanOrEqual(0);
     }
@@ -143,16 +146,36 @@ test.describe('phone', () => {
 
 test('landing explains the product and its demos respond', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('Agents design it. You approve it.');
-  // the hero opens on DesignHub with the proposal in it, not an empty inbox
-  await expect(page.getByText('color.status.overdue').first()).toBeVisible();
-  const versions = page.getByRole('list', { name: 'Versions of the landing screen' });
-  await versions.scrollIntoViewIfNeeded();
-  await expect(versions.locator('iframe')).toHaveCount(2);
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Design lives in your repo.');
+  // the hero steps jump; the review pane renders the sample screen in light and dark
+  await page.getByRole('group', { name: 'Steps' }).getByRole('button', { name: /Review/ }).click();
+  await expect(page.getByText('Opened pull request #7')).toBeVisible();
+  await expect(page.getByRole('img', { name: 'ledger, light and dark' }).first().locator('iframe')).toHaveCount(2);
+  // the theme switch overrides the system theme and remembers it
+  await page.getByRole('button', { name: 'Dark theme' }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await page.getByRole('button', { name: 'System theme' }).click();
+  await expect(page.locator('html')).not.toHaveAttribute('data-theme');
+  // the review demo takes the keys and submits one commit
+  const queue = page.getByRole('list', { name: 'Screens in review' });
+  await queue.scrollIntoViewIfNeeded();
+  // the keys attach once the section is on screen
+  await expect(async () => {
+    await page.keyboard.press('a');
+    await expect(queue.getByText('Approve')).toBeVisible({ timeout: 500 });
+  }).toPass();
+  await page.keyboard.press('r');
+  await page.keyboard.press('s');
+  await expect(page.getByText('design: review, approve 1, reject 1')).toBeVisible();
+  // the hook demo blocks a raw colour and lets the token through
+  await page.getByRole('button', { name: 'rgb(3, 111, 79)' }).click();
+  await expect(page.getByText('Error: PreToolUse:Edit hook denied this tool')).toBeVisible();
+  await page.getByRole('button', { name: 'var(--color-action-primary)' }).click();
+  await expect(page.getByText('Updated src/components/Button.tsx with 1 change')).toBeVisible();
   await page.getByRole('tab', { name: 'Expo' }).click();
-  await expect(page.getByText('src/native/screens/Ledgers.tsx').first()).toBeVisible();
-  await page.getByRole('list', { name: 'Steps' }).getByRole('button').nth(3).click();
-  await expect(page.getByText('Token · new in this pull request')).toBeVisible();
+  await expect(page.getByLabel(/src\/native\/screens\/Welcome\.tsx/)).toBeVisible();
+  await page.getByRole('button', { name: 'New ledger' }).click();
+  await expect(page.getByText('drift: 1 errors, 0 warnings')).toBeVisible();
   await page.getByRole('link', { name: 'Open the demo' }).first().click();
   await expect(page.getByRole('option', { selected: true })).toHaveCount(1);
 });

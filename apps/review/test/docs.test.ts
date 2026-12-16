@@ -28,11 +28,11 @@ describe('docs', () => {
     }
   });
 
-  it('writes self-contained pages: canonical URL, only the small same-origin docs.js, no raw HTML from the markdown', () => {
+  it('writes self-contained pages: canonical URL, only the small same-origin theme.js and docs.js, no raw HTML from the markdown', () => {
     for (const d of docs) {
       const page = renderPage(d, docs);
       expect(page).toContain(`<link rel="canonical" href="https://designhub.bezdock.com${urlFor(d.slug)}" />`);
-      expect(page.match(/<script\b[^>]*>/g)).toEqual(['<script src="/docs.js" defer>', '<script type="application/ld+json">']);
+      expect(page.match(/<script\b[^>]*>/g)).toEqual(['<script src="/theme.js">', '<script src="/docs.js" defer>', '<script type="application/ld+json">']);
       expect(page).toContain('aria-current="page"');
       expect(page).not.toMatch(/<(iframe|style)\b/);
     }

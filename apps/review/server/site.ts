@@ -39,19 +39,20 @@ const notFound = () => new Response('Not found', { status: 404, headers: { 'Cont
 
 /** Paths the review app's single page answers (src/lib/route.ts): its views, /review/<kind>/<name> and /screens/<id>, under /app on the website.
  *  Any other path that falls back to that page is a 404. */
-const APP_VIEW = /^(?:\/(?:screens|tokens|icons|components|flows)\/?|\/review\/[^/]+\/[^/]+|\/screens\/[^/]+)$/;
+const APP_VIEW = /^(?:\/(?:repos|screens|tokens|icons|components|flows|code|start)\/?|\/review\/[^/]+\/[^/]+|\/screens\/[^/]+)$/;
 const isAppRoute = (app: boolean, path: string) => {
   if (path === '/' || path === '/setup') return true;
   if (app) return APP_VIEW.test(path);
   return path === '/app' || path === '/app/' || (path.startsWith('/app/') && APP_VIEW.test(path.slice(4)));
 };
-/** The page for an unknown path. Plain HTML styled with the site's own tokens, no scripts, so it passes the CSP. */
+/** The page for an unknown path. Plain HTML styled with the site's own tokens; its one script is the /theme.js file, so it passes the CSP. */
 const notFoundPage = (app: boolean) => new Response(`<!doctype html>
-<html lang="en" data-theme="dark">
+<html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Page not found · DesignHub</title>
+    <script src="/theme.js"></script>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="/tokens.css" />
     <link rel="stylesheet" href="/docs.css" />

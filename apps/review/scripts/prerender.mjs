@@ -70,6 +70,14 @@ for (const t of TOOLS) {
 }
 console.log(`tools: ${TOOLS.length} pages`);
 
+// The legal pages (public/*.html, copied as is) get the same header.
+for (const page of ['privacy', 'terms', 'security']) {
+  const f = resolve(dir, `dist/${page}.html`);
+  const html = readFileSync(f, 'utf8');
+  if (!html.includes('<!--dh-header-->')) throw new Error(`prerender: ${page}.html is missing its header marker`);
+  writeFileSync(f, html.replace('<!--dh-header-->', siteHeader('')));
+}
+
 // Share cards: one per docs page and tool, with its title, summary and the version.
 const { renderCard } = await import('./share-cards.mjs');
 const { ogImageFor } = await import('./docs.mjs');

@@ -1,4 +1,4 @@
-// Builds the static /docs pages from content/docs/*.md. Plain HTML, no scripts, styled with /tokens.css and /docs.css.
+// Builds the static /docs pages from content/docs/*.md. Plain HTML styled with /tokens.css, /top.css and /docs.css; /theme.js and /docs.js are the only scripts.
 import { readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { Marked } from 'marked';
@@ -60,18 +60,27 @@ export function loadDocs(dir) {
   });
 }
 
-/** The bar at the top of the docs and tools pages. `current` is 'docs' or 'tools'. */
+const THEME_ICONS = {
+  system: 'M3 4.5h14v9H3zM7 16.5h6M10 13.5v3',
+  light: 'M10 13.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7ZM10 2v1.5M10 16.5V18M2 10h1.5M16.5 10H18M4.3 4.3l1.1 1.1M14.6 14.6l1.1 1.1M4.3 15.7l1.1-1.1M14.6 5.4l1.1-1.1',
+  dark: 'M16.5 12.2A7 7 0 0 1 7.8 3.5a7 7 0 1 0 8.7 8.7Z',
+};
+
+/** The bar at the top of the docs, tools and legal pages, matching the landing's. `current` is 'docs', 'tools' or ''. /theme.js wires the switch. */
 export function siteHeader(current) {
   const cur = (k) => (k === current ? ' aria-current="page"' : '');
+  const theme = Object.entries(THEME_ICONS).map(([id, d]) => `<button type="button" data-theme-set="${id}" aria-label="${id[0].toUpperCase()}${id.slice(1)} theme" title="${id[0].toUpperCase()}${id.slice(1)} theme"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 20 20"><path d="${d}"/></svg></button>`).join('');
   return `<header class="top"><div class="top-in">
       <a class="brand" href="/"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24"><path d="${MARK_BASE}"/><path d="${MARK_PIECE}"/></svg>DesignHub</a>
       <nav aria-label="Site">
+        <a class="wide" href="/#how">How it works</a>
+        <a class="wide" href="/#review">Review</a>
+        <a class="wide" href="/#code">Code</a>
         <a href="/docs/"${cur('docs')}>Docs</a>
         <a href="/tools/contrast"${cur('tools')}>Tools</a>
-        <a class="wide" href="/app?demo">Demo</a>
-        <a class="wide" href="https://github.com/bezdock/designhub" rel="noopener">GitHub</a>
-        <a class="signin" href="/app?signin">Sign in</a>
       </nav>
+      <div class="theme" role="group" aria-label="Colour theme">${theme}</div>
+      <a class="signin" href="/app?signin">Sign in</a>
     </div></header>`;
 }
 
@@ -104,7 +113,7 @@ export function renderPage(doc, docs) {
     { '@type': 'BreadcrumbList', itemListElement: crumbs.map((c, i) => ({ '@type': 'ListItem', position: i + 1, name: c.name, item: c.url })) },
   ] };
   return `<!doctype html>
-<html lang="en" data-theme="dark">
+<html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -123,7 +132,9 @@ export function renderPage(doc, docs) {
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="alternate" type="application/atom+xml" title="DesignHub changelog" href="/changelog.xml" />
+    <script src="/theme.js"></script>
     <link rel="stylesheet" href="/tokens.css" />
+    <link rel="stylesheet" href="/top.css" />
     <link rel="stylesheet" href="/docs.css" />
     <script src="/docs.js" defer></script>
     <script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>

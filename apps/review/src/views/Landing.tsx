@@ -1,410 +1,447 @@
-import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
-import type { ReviewItem } from '@designhub/format/core';
-import { fixtureFiles } from '../lib/demo';
-import { Button } from '../ui/Button';
-import { BezdockLockup, Icon, Mark } from '../ui/Icon';
-import { ItemRow } from '../ui/ItemRow';
-import { Ask, Diff, Input, Out, Say, Screen, Spinner, Tool, User } from './Cli';
-import { Generate } from './Generate';
-import data from './story.json';
-import { FIXED, PAGE, TOKEN } from './story-consts';
-import { Tiles } from './Tiles';
+import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
+import { BezdockLockup, Mark } from '../ui/Icon';
+import { ThemeSwitch } from '../ui/ThemeSwitch';
+import { Out, Say, Screen, Tool, User } from './Cli';
+import gen from './generate.json';
+import { useNear } from '../lib/near';
+import { Split, useRenders } from './Rendered';
+import story from './story.json';
+import { LINE, PAGE } from './story-consts';
 
+const H2 = 'text-[clamp(2rem,calc((100vw-2.25rem)*.086),4rem)] leading-none font-[650] tracking-[-.045em] text-balance text-ink';
 const calm = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-/* ---------- the story, computed from the sample repo (Ledgerline) ---------- */
+/** Short commit ids for the demo, from the message, so the same decision gives the same id. */
+function sha(s: string) {
+  let h = 2166136261;
+  for (const c of s) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); }
+  return (h >>> 0).toString(16).padStart(8, '0').slice(0, 7);
+}
 
+function Kb({ children, hot }: { children: string; hot?: boolean }) {
+  return <kbd className={`inline-flex h-5 min-w-5 items-center justify-center rounded-sm border px-1 font-mono text-code transition-colors duration-(--motion-duration-fast) ${hot ? 'border-accent bg-accent text-on-approve' : 'border-line bg-raised text-ink'}`}>{children}</kbd>;
+}
 
-/** Precomputed by story.ts with the real format library (see test/story.test.ts), so none of it ships here. */
-const story = { ...data, item: data.item as ReviewItem };
-type Story = typeof story;
-const useStory = () => story;
+function useCopy() {
+  const [done, setDone] = useState('');
+  const copy = (text: string) => { void navigator.clipboard?.writeText(text); setDone(text); setTimeout(() => setDone(''), 1400); };
+  return { done, copy };
+}
 
-/* ---------- timeline ---------- */
+/** A terminal window. Terminals stay dark in both themes, as they are on most screens. */
+function Term({ title, children, className = '', right, tabs }: { title?: string; children: ReactNode; className?: string; right?: ReactNode; tabs?: ReactNode }) {
+  return (
+    <div data-theme="dark" className={`flex min-w-0 flex-col overflow-hidden rounded-sheet border border-line bg-canvas text-ink shadow-lg shadow-edge ${className}`}>
+      <div className="flex min-h-10 items-center gap-1.5 border-b border-line px-3.5 py-2.5">
+        {tabs ?? [0, 1, 2].map((i) => <i key={i} className="size-2.25 rounded-full bg-line" />)}
+        {title && <span className="ml-2 truncate font-mono text-code text-ink-faint">{title}</span>}
+        {right && <span className="ml-auto">{right}</span>}
+      </div>
+      {children}
+    </div>
+  );
+}
 
-const CHAPTERS = [
-  { id: 'read', label: 'Reads the system', at: 0 },
-  { id: 'blocked', label: 'Gets blocked', at: 4200 },
-  { id: 'propose', label: 'Proposes a token', at: 8600 },
-  { id: 'review', label: 'You review', at: 14200 },
-  { id: 'commit', label: 'It ships', at: 20400 },
-] as const;
-const END = 26500;
+/* ---------- hero: one screen, from a prompt to code ---------- */
 
-/** The loop opens on the review step: the first frame shows DesignHub with the agent's proposal in it. */
-const START = 14200;
+const ASK = 'design the ledger screen: balance, entries, add expense';
+/** designhub-native output for the sample repo: the ledger screen's rev, and `gen ledger --target react`. */
+const NEW_OUT = 'design/screens/ledger.screen rev 9dea14a4c280';
+const GEN_OUT = ['src/screens/Ledger.tsx 73 lines', 'src/screens/dh.tsx 48 lines', 'src/screens/dh.css 10 lines'];
+const HERO = 'ledger';
+const REVIEW_MSG = 'design: review, approve 1';
+const STEPS = [['Ask', 0], ['Files', 48], ['Review', 80], ['Approve', 112], ['Commit', 132]] as const;
+const END = 175;
+const TICK = 70;
 
-function useTimeline() {
-  const [t, setT] = useState(calm() ? END - 1 : START);
-  const [playing, setPlaying] = useState(!calm());
-  const last = useRef<number | null>(null);
+function useRelay() {
+  const [t, setT] = useState(calm() ? STEPS[4][1] + 20 : 0);
+  const hold = useRef(0);
   useEffect(() => {
-    if (!playing) { last.current = null; return; }
-    let raf = 0;
-    const tick = (now: number) => {
-      if (last.current !== null) setT((x) => (x + (now - last.current!)) % END);
-      last.current = now;
-      raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [playing]);
-  return { t, playing, setPlaying, jump: (ms: number) => { setT(ms); last.current = null; } };
+    if (calm()) return;
+    const iv = setInterval(() => { if (Date.now() > hold.current) setT((x) => (x + 1) % END); }, TICK);
+    return () => clearInterval(iv);
+  }, []);
+  const step = STEPS.reduce((a, [, at], i) => (t >= at ? i : a), 0);
+  return { t, step, jump: (i: number) => { setT(STEPS[i]![1] + 1); hold.current = Date.now() + 5000; } };
 }
 
-const after = (t: number, ms: number) => t >= ms;
-const between = (t: number, a: number, b: number) => t >= a && t < b;
-const typed = (t: number, from: number, text: string, cps = 38) => text.slice(0, Math.max(0, Math.floor(((t - from) / 1000) * cps)));
-
-/* ---------- panes ---------- */
-
-/** The commit the review app writes in the story; the same sha shows in its toast and in git log. */
-const SHA = '4e1b9d2';
-const ASK = 'Add an overdue badge to ledger rows';
-const ASK2 = 'Approved. Pull it and check the page.';
-
-/** Claude Code in ~/ledgerline, step by step. Every tool result is DesignHub's real output for the sample repo. */
-function Terminal({ t }: { t: number }) {
-  const body = useRef<HTMLDivElement>(null);
-  const shown = Math.floor(t / 250);
-  useEffect(() => { body.current?.scrollTo({ top: body.current.scrollHeight }); }, [shown]);
-  const sent1 = after(t, 1500);
-  const sent2 = after(t, 21400);
-  const busy = between(t, 1500, 13000) || between(t, 21400, 25000);
-  const busyFrom = t >= 21400 ? 21400 : 1500;
-  const input = !sent1 ? typed(t, 300, ASK) : after(t, 20600) && !sent2 ? typed(t, 20600, ASK2) : '';
+function Transcript({ step, t }: { step: number; t: number }) {
+  const typed = step === 0 ? ASK.slice(0, Math.floor(t * 1.2)) : '';
   return (
-    <div ref={body} className="h-full overflow-y-auto p-4">
+    <div className="flex min-h-75 flex-1 flex-col gap-3 p-4">
+      <div className="rounded-panel border border-accent/45 px-2.5 py-2 font-mono text-code text-ink"><span className="text-accent">✻</span> Welcome to Claude Code <span className="text-ink-faint">· ~/ledgerline</span></div>
       <Screen>
-        {sent1 && <User>{ASK}</User>}
-        {after(t, 1900) && (
-          <Tool name="designhub - design_manifest (MCP)" tone={after(t, 2500) ? 'ok' : 'run'}>
-            {after(t, 2500) && <Out><div className="line-clamp-2 break-all">{story.manifest}</div></Out>}
-          </Tool>
-        )}
-        {after(t, 4200) && (
-          <Tool name="Update" args={PAGE} tone={after(t, 4700) ? 'err' : 'run'}>
-            {after(t, 4700) && (
-              <Out className="text-reject">
-                <div>Error: PreToolUse:Edit hook denied this tool</div>
-                <div>Use design tokens, not raw values:</div>
-                {story.hook.map((l) => <div key={l}>{l}</div>)}
-              </Out>
-            )}
-          </Tool>
-        )}
-        {after(t, 6400) && <Say>The hook blocked two raw values. The nearest color token is focus, which is wrong for an overdue state, so I'll propose a semantic token for review.</Say>}
-        {after(t, 8600) && (
-          <Tool name="designhub - design_propose (MCP)" args={`kind: "tokens", name: "color", content: {"color":{"status":{"overdue":{"$value":"{color.clay.600}"}}}}, reason: "Overdue state on ledger rows needs a semantic color"`} tone={after(t, 11000) ? 'ok' : 'run'}>
-            {after(t, 11000) && <Out><div>rev {story.rev.proposed} · wrote {story.item.path} in_review</div><div>ok</div></Out>}
-          </Tool>
-        )}
-        {between(t, 9200, 11000) && <Ask call="designhub - design_propose(kind: &quot;tokens&quot;, name: &quot;color&quot;, …) (MCP)" detail="Write a design change for human review (never approved)." options={['Yes', "Yes, and don't ask again for designhub - design_propose", 'No, and tell Claude what to do differently (esc)']} />}
-        {after(t, 11600) && (
-          <Tool name="Update" args={PAGE} tone={after(t, 12100) ? 'ok' : 'run'}>
-            {after(t, 12100) && <Out><div>Updated {PAGE} with 1 addition</div><Diff n={4} add>{FIXED}</Diff></Out>}
-          </Tool>
-        )}
-        {after(t, 13000) && <Say>Proposed <span className="font-mono">{TOKEN}</span> on PR #12. It's waiting for your review in DesignHub; the badge already uses it.</Say>}
-        {sent2 && <User>{ASK2}</User>}
-        {after(t, 21800) && (
-          <Tool name="Bash" args="git pull && git log -1 --oneline --name-status" tone={after(t, 22300) ? 'ok' : 'run'}>
-            {after(t, 22300) && <Out more={story.written.length - 2}><div className="text-ink">{SHA} design: approve token {TOKEN}</div>{story.written.slice(0, 2).map((p) => <div key={p}>M {p}</div>)}</Out>}
-          </Tool>
-        )}
-        {after(t, 23000) && (
-          <Tool name="designhub - design_check (MCP)" args={`paths: ["${PAGE}"]`} tone={after(t, 23500) ? 'ok' : 'run'}>
-            {after(t, 23500) && <Out><div>rev {story.rev.approved} · check 1 path</div><div>{story.check.length ? story.check.join('\n') : 'ok'}</div></Out>}
-          </Tool>
-        )}
-        {after(t, 25000) && <Say>The token is approved on main's way in, and the page passes the check.</Say>}
-        {busy && <Spinner ms={t - busyFrom} />}
-        <Input text={input} caret={!busy} hint={sent1 ? undefined : 'Try "fix typecheck errors"'} />
+        {step >= 1 && <User>{ASK}</User>}
+        {step >= 1 && <Say>I'll write it as a screen file, using your tokens and components.</Say>}
+        {step >= 1 && <Tool name="designhub - design_screen (MCP)" args={'args: ["new", "screen", "ledger"]'}><Out>{NEW_OUT}</Out></Tool>}
+        {step >= 2 && <Tool name="Bash" args="gh pr create --fill"><Out>Opened pull request #7</Out></Tool>}
+        {step >= 2 && <Say>It's on PR #7, waiting for your review in DesignHub.</Say>}
+        {step >= 4 && <Tool name="Bash" args="git pull && designhub gen ledger --target react"><Out>{GEN_OUT.map((l) => <div key={l}>{l}</div>)}</Out></Tool>}
       </Screen>
+      <div className="mt-auto flex rounded-panel border border-line-strong px-3 py-2 font-mono text-code">
+        <span className="w-[2ch] shrink-0">&gt;</span><span className="min-w-0 flex-1">{typed}{step === 0 && <span className="dh-caret" />}</span>
+      </div>
     </div>
   );
 }
 
-/** The review app's inbox and detail, as they look for this one proposal. */
-function Review({ t, story }: { t: number; story: Story }) {
-  const listed = after(t, 11000) && !after(t, 19000);
-  const selected = after(t, 15000);
-  const pressed = between(t, 18000, 18300);
-  const toast = between(t, 18300, 21000);
-  const done = after(t, 19000);
+/** The same session in the desktop app's Code tab: your message, Claude's replies, tool calls as rows. */
+function Desktop({ step, t }: { step: number; t: number }) {
+  const row = (name: string, note: string) => (
+    <div className="flex items-center gap-2 rounded-control border border-line px-3 py-2 font-mono text-code"><span className="min-w-0 flex-1 truncate">{name}</span><span className="shrink-0 text-status-approved">{note}</span></div>
+  );
   return (
-    <div className="relative flex h-full flex-col bg-canvas">
-      <div className="flex h-12 shrink-0 items-center gap-2 border-b border-line px-4">
-        <Mark size={18} /><span className="text-body-sm font-medium text-ink">DesignHub</span>
-        <span className="ml-auto truncate font-mono text-code text-ink-faint">ledgerline · PR #12</span>
+    <div className="flex min-h-75 flex-1 flex-col bg-panel text-ink">
+      <div className="flex gap-1.5 border-b border-line px-4 py-2.5 text-body-sm"><b className="font-medium">ledgerline</b><span className="text-ink-muted">· Code</span></div>
+      <div className="flex flex-1 flex-col gap-2 p-4 text-body-sm">
+        {step >= 1 && <div className="dh-enter self-end rounded-panel bg-sunken px-3 py-2">{ASK}</div>}
+        {step >= 1 && <p className="dh-enter">I'll write it as a screen file, using your tokens and components.</p>}
+        {step >= 1 && row('designhub · design_screen', '+25 lines')}
+        {step >= 2 && row('gh pr create --fill', '#7')}
+        {step >= 2 && <p className="dh-enter">It's on PR #7, waiting for your review in DesignHub.</p>}
+        {step >= 4 && row('designhub gen ledger --target react', '3 files')}
       </div>
-      <div className={`grid min-h-0 flex-1 grid-cols-1 ${selected && !done ? 'sm:grid-cols-[minmax(0,11rem)_1fr]' : ''}`}>
-        <aside className={`border-line bg-panel py-2 sm:border-r ${selected && !done ? 'max-sm:hidden' : ''}`} aria-label="Pending review">
-          <div className="flex items-end justify-between px-4 pt-2 pb-1">
-            <span className="text-title-sm text-ink">To review</span>
-            <span className="font-mono text-code text-ink-muted">{listed ? 1 : 0} {listed ? 'item' : 'items'}</span>
+      <div className="m-3 flex items-center gap-2 rounded-panel border border-line px-3 py-2 text-body-sm text-ink-muted">
+        <span className="min-w-0 flex-1 truncate text-ink">{step === 0 ? ASK.slice(0, Math.floor(t * 1.2)) : 'Reply to Claude'}</span>
+      </div>
+    </div>
+  );
+}
+
+const TREE = [['brand.md', '', 0], ['components/', '', 0], ['fixtures/', '', 0], ['ledger.json', '+12', 1], ['flows/', '', 0], ['screens/', '', 0], ['ledger.screen', '+25', 1], ['ledgers.screen', '', 1], ['tokens/', '', 0], ['manifest.json', '', 0]] as const;
+const GLASS = 'rounded-sheet border border-line bg-panel/75 shadow-lg shadow-edge backdrop-blur-xl backdrop-saturate-150';
+const PASS = story.themes.flatMap((x) => x.pairs).filter((x) => x.wcag >= 4.5).length;
+const PAIRS = story.themes.flatMap((x) => x.pairs).length;
+
+/** The line a change travels along between two panes. */
+function Wire({ on }: { on: boolean }) {
+  return <div aria-hidden className="dh-wire" data-on={on || undefined}><i /></div>;
+}
+
+function Hero() {
+  const { t, step, jump } = useRelay();
+  const [view, setView] = useState<'term' | 'desk'>('term');
+  const { ref, near } = useNear<HTMLDivElement>('0px');
+  const render = useRenders([HERO], near);
+  const live = (on: boolean) => `transition-[opacity,scale] duration-(--motion-duration-slow) ${on ? '' : 'lg:opacity-70'}`;
+  const seg = (on: boolean) => `h-6 rounded-sm px-2.5 text-caption ${on ? 'bg-raised text-ink' : 'text-ink-faint'}`;
+  const lc = story.themes.map((x) => x.pairs[0]!.lc).join(' / ');
+  return (
+    <div ref={ref} className="mt-8">
+      <div role="group" aria-label="Steps" className="flex gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none]">
+        {STEPS.map(([label], i) => (
+          <button key={label} type="button" onClick={() => jump(i)} aria-pressed={i === step}
+            className={`flex h-9 shrink-0 items-center gap-2 rounded-full border px-3 text-body-sm transition-colors duration-(--motion-duration-base) ${i === step ? 'border-ink bg-ink text-canvas' : i < step ? 'border-line text-ink' : 'border-line text-ink-muted'}`}>
+            <span className="font-mono text-caption">0{i + 1}</span>{label}
+          </button>
+        ))}
+      </div>
+      <div className="mt-3.5 grid grid-cols-1 lg:grid-cols-[minmax(0,1.25fr)_2.25rem_minmax(0,.8fr)_2.25rem_minmax(0,.95fr)]">
+        <Term className={live(step <= 1 || step === 4)} right={
+          <span role="group" aria-label="View" className="flex gap-0.5 rounded-control bg-panel p-0.5">
+            <button type="button" aria-pressed={view === 'term'} onClick={() => setView('term')} className={seg(view === 'term')}>Terminal</button>
+            <button type="button" aria-pressed={view === 'desk'} onClick={() => setView('desk')} className={seg(view === 'desk')}>Desktop app</button>
+          </span>
+        }>
+          {view === 'term' ? <Transcript step={step} t={t} /> : <Desktop step={step} t={t} />}
+        </Term>
+        <Wire on={step === 1} />
+        <div className={`${GLASS} p-4 font-mono text-code ${live(step >= 1 && step <= 2)}`}>
+          <div className="font-medium text-ink">design/</div>
+          {TREE.map(([n, d, depth]) => (
+            <div key={n} className={`flex gap-3 leading-loose transition-opacity duration-(--motion-duration-slow) ${d && step < 1 ? 'opacity-30' : ''}`} style={{ paddingLeft: `calc(var(--spacing-4) * ${depth})` }}>
+              <span className={d ? 'text-accent' : 'text-ink'}>{n}</span>
+              <span className="ml-auto text-accent">{step >= 1 ? d : ''}</span>
+            </div>
+          ))}
+        </div>
+        <Wire on={step === 2} />
+        <div className={`${GLASS} p-4 ${live(step >= 2)}`}>
+          <div className="flex items-center gap-2">
+            <b className="text-body-sm font-semibold text-ink">{HERO}</b>
+            <span className="rounded-full border border-line px-2 text-caption text-ink-muted">screen</span>
+            <span className={`ml-auto text-caption ${step >= 3 ? 'text-status-approved' : 'text-ink-muted'}`}>{step >= 3 ? 'Approved' : step >= 2 ? 'In review' : 'Not proposed'}</span>
           </div>
-          {listed && (
-            <ul role="listbox" aria-label="Proposals in this pull request" className="dh-enter mt-2">
-              <ItemRow item={story.item} selected={selected} change="added" errors={0} thumb={<span className="size-10 shrink-0 rounded-control border border-line" style={{ background: story.themes[0]!.css }} />} onSelect={() => {}} />
-            </ul>
-          )}
-          {!listed && (
-            <div className="px-4 py-8 text-center">
-              <span className="mx-auto inline-flex size-10 items-center justify-center rounded-full border border-line bg-raised text-status-approved shadow-md shadow-edge"><Icon name="check" size={18} /></span>
-              <p className="mt-3 text-body-sm font-medium text-ink">All caught up</p>
-              <p className="mt-1 text-caption text-ink-muted">When agents propose design changes, they show up here.</p>
-            </div>
-          )}
-        </aside>
-        {selected && !done && (
-        <div className="min-w-0 overflow-hidden p-4">
-            <div className="dh-enter grid gap-3">
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="text-caption text-ink-muted">Token · new in this pull request</p>
-                  <p className="truncate font-mono text-title-sm text-ink">{TOKEN}</p>
-                </div>
-                <Button variant="approve" tabIndex={-1} className={`shrink-0 transition-transform duration-(--motion-duration-fast) ${pressed ? 'scale-95' : ''}`}><Icon name="check" size={16} />Approve</Button>
-              </div>
-              <div className="dh-canvas grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-3 rounded-panel border border-line p-3">
-                {story.themes.map((x) => (
-                  <figure key={x.theme} className="rounded-control border border-line p-3 shadow-sm" style={x.surface}>
-                    <span className="inline-block h-7 w-11 rounded-control border border-line shadow-edge" style={{ background: x.css }} />
-                    <figcaption className="mt-2 font-mono text-code opacity-80">{x.theme} · {x.text}</figcaption>
-                  </figure>
-                ))}
-              </div>
-              <div className="grid gap-1.5">
-                {story.themes.map((c) => (
-                  <div key={c.theme} className="flex items-center justify-between gap-2 rounded-control border border-line px-3 py-2" style={{ background: c.bg, color: c.css }}>
-                    <span className="text-body-sm">{c.theme} sample</span>
-                    <span className="shrink-0 font-mono text-code tabular-nums">Lc {c.lc.toFixed(1)} · {c.wcag.toFixed(2)}:1</span>
-                  </div>
-                ))}
-              </div>
-            </div>
+          <Split className={`mx-auto my-4 w-[min(12.5rem,70%)] transition-opacity duration-(--motion-duration-slow) ${step >= 2 ? '' : 'opacity-35'}`} light={render(HERO, 'light')} dark={render(HERO, 'dark')} title={HERO} />
+          <div className="flex items-center justify-between gap-2 font-mono text-code text-ink-muted"><span>Lc {lc} · {PASS} of {PAIRS} pass</span><span className="inline-flex items-center gap-1.5"><Kb hot={step === 3}>a</Kb> approve</span></div>
         </div>
-        )}
       </div>
-      {toast && (
-        <div className="dh-enter absolute inset-x-3 bottom-3 flex items-start gap-2 rounded-panel border border-line bg-raised px-4 py-3 text-body-sm text-ink shadow-lg shadow-edge sm:left-auto sm:max-w-sm">
-          <Icon name="check" size={16} className="mt-0.5 shrink-0 text-status-approved" />Approved token {TOKEN} · {SHA} on PR #12
-        </div>
-      )}
+      <p className={`mt-3.5 rounded-panel border px-4 py-3 font-mono text-code transition-[opacity,border-color] duration-(--motion-duration-slow) ${step >= 4 ? 'border-accent/45' : 'border-dashed border-line opacity-60'}`}>
+        <span className="text-accent">{sha(REVIEW_MSG)}</span> {REVIEW_MSG} <span className="text-ink-muted">· ledgerline#7 · then designhub gen builds it</span>
+      </p>
     </div>
   );
 }
 
-/** The hero: one real pass through DesignHub, from prompt to merged, on a loop you can scrub. */
-function Flow() {
-  const story = useStory();
-  const { t, playing, setPlaying, jump } = useTimeline();
-  const chapter = [...CHAPTERS].reverse().find((c) => t >= c.at)!;
-  const showReview = chapter.id === 'review';
+/* ---------- review demo: the page takes the keys ---------- */
+
+const QUEUE = [
+  { id: 'welcome', note: 'Create a ledger or join one' },
+  { id: 'landing', note: 'Landing, version A' },
+  { id: 'landing.b', note: 'Landing, version B' },
+  { id: 'ledgers', note: 'Your ledgers, with empty and loading states' },
+] as const;
+type Decision = 'approve' | 'reject';
+const SEED = ['design: review, approve 4', 'design: review, approve 2, reject 1', 'design: propose ledgers screen', 'design: review, approve 3', 'design: init'];
+
+function ReviewDemo() {
+  const { ref, near } = useNear<HTMLElement>();
+  const render = useRenders(QUEUE.map((q) => q.id), near);
+  const [cur, setCur] = useState(0);
+  const [queued, setQueued] = useState<Record<string, Decision>>({});
+  const [log, setLog] = useState(SEED);
+  const [fresh, setFresh] = useState(false);
+  const decide = useCallback((d: Decision) => {
+    setQueued((q) => {
+      const next = { ...q, [QUEUE[cur]!.id]: d };
+      const open = QUEUE.findIndex((x) => !next[x.id]);
+      if (open >= 0) setCur(open);
+      return next;
+    });
+  }, [cur]);
+  const submit = useCallback(() => {
+    const n = Object.values(queued);
+    if (!n.length) return;
+    const a = n.filter((x) => x === 'approve').length, r = n.length - a;
+    setLog((l) => [`design: review, ${[a ? `approve ${a}` : '', r ? `reject ${r}` : ''].filter(Boolean).join(', ')}`, ...l].slice(0, 5));
+    setFresh(true);
+    setQueued({});
+    setCur(0);
+  }, [queued]);
+  useEffect(() => {
+    if (!near) return;
+    const on = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey || (e.target as HTMLElement).closest('input,textarea')) return;
+      const f = { j: () => setCur((c) => Math.min(QUEUE.length - 1, c + 1)), k: () => setCur((c) => Math.max(0, c - 1)), a: () => decide('approve'), r: () => decide('reject'), s: submit }[e.key];
+      f?.();
+    };
+    addEventListener('keydown', on);
+    return () => removeEventListener('keydown', on);
+  }, [near, decide, submit]);
+  const item = QUEUE[cur]!;
+  const count = Object.keys(queued).length;
   return (
-    <div>
-      <div className="overflow-hidden rounded-sheet border border-line bg-panel shadow-lg shadow-edge" onMouseEnter={() => setPlaying(false)} onMouseLeave={() => setPlaying(!calm())}>
-        <div className="flex h-10 items-center border-b border-line pr-2 pl-4">
-          <span className="truncate font-mono text-code text-ink-faint">{showReview ? <><span className="md:hidden">designhub.bezdock.com</span><span className="max-md:hidden">claude · ~/ledgerline</span></> : 'claude · ~/ledgerline'}</span>
-          <button type="button" onClick={() => setPlaying(!playing)} aria-label={playing ? 'Pause' : 'Play'} className="ml-auto inline-flex size-8 items-center justify-center rounded-control text-ink-faint hover:bg-sunken hover:text-ink">
-            <Icon name={playing ? 'pause' : 'play'} size={16} />
+    <section ref={ref} id="review" className="scroll-mt-20 pt-16 md:pt-28">
+      <h2 className={H2}>Try it.<span className="max-md:hidden"> This page takes the keys.</span></h2>
+      <p className="mt-4 max-w-2xl text-body text-ink-muted md:hidden">Pick a screen, then approve it or ask for changes. Decisions queue up; submitting writes one commit on the agent's pull request.</p>
+      <p className="mt-4 max-w-2xl text-body text-ink-muted max-md:hidden">
+        Press <Kb>j</Kb> <Kb>k</Kb> to move, <Kb>a</Kb> to approve, <Kb>r</Kb> to ask for changes and <Kb>s</Kb> to submit. Decisions queue up; submitting writes one commit on the agent's pull request.
+      </p>
+      <div className="mt-5.5 grid grid-cols-1 items-start gap-3 lg:grid-cols-[17.5rem_minmax(0,1fr)_20rem]">
+        <ul aria-label="Screens in review" className={`p-1.5 ${GLASS}`}>
+          {QUEUE.map((q, i) => {
+            const d = queued[q.id];
+            return (
+              <li key={q.id}>
+                <button type="button" onClick={() => setCur(i)} aria-current={i === cur || undefined}
+                  className={`flex w-full items-center gap-3 rounded-panel px-3 py-2.5 text-left transition-colors duration-(--motion-duration-fast) ${i === cur ? 'bg-selection' : 'hover:bg-sunken'}`}>
+                  <span className="min-w-0 flex-1"><b className="block truncate font-mono text-body-sm font-medium text-ink">{q.id}</b><span className="block truncate text-caption text-ink-muted">{q.note}</span></span>
+                  <span className={`inline-flex h-6 shrink-0 items-center rounded-full border border-line px-2 text-caption ${d === 'approve' ? 'text-status-approved' : d === 'reject' ? 'text-reject' : 'text-ink-muted'}`}>{d === 'approve' ? 'Approve' : d === 'reject' ? 'Changes asked' : 'In review'}</span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+        <div className={`p-4 ${GLASS}`}>
+          <Split className="mx-auto w-[min(12.5rem,70%)]" light={render(item.id, 'light')} dark={render(item.id, 'dark')} title={item.id} />
+          <div className="mx-auto mt-3 flex w-[min(12.5rem,70%)] justify-between font-mono text-code text-ink-muted"><span>light</span><span>{item.id}</span><span>dark</span></div>
+          <div className="mt-4 grid grid-cols-2 gap-2">
+            <button type="button" onClick={() => decide('approve')} className="inline-flex h-11 items-center justify-center gap-2 rounded-panel bg-ink text-body font-semibold text-canvas shadow-lg shadow-edge hover:opacity-90">Approve <kbd className="inline-flex h-5 min-w-5 items-center justify-center rounded-sm border border-current/40 px-1 font-mono text-code opacity-70">a</kbd></button>
+            <button type="button" onClick={() => decide('reject')} className="inline-flex h-11 items-center justify-center gap-2 rounded-panel border border-line bg-raised text-body font-semibold text-ink hover:bg-sunken">Ask for changes <Kb>r</Kb></button>
+          </div>
+          <button type="button" onClick={submit} disabled={!count} className="mt-2 inline-flex h-11 w-full items-center justify-center gap-2 rounded-panel border border-line text-body-sm font-medium text-ink hover:bg-sunken disabled:text-ink-muted disabled:hover:bg-transparent">
+            Submit review{count ? `, ${count} queued` : ''} <Kb>s</Kb>
           </button>
         </div>
-        <div className={`grid h-[23rem] sm:h-[27rem] md:h-[34rem] ${showReview ? 'md:grid-cols-[2fr_3fr]' : 'md:grid-cols-[1fr_1fr]'}`}>
-          <div className={`min-h-0 bg-sunken md:block md:border-r md:border-line ${showReview ? 'max-md:hidden' : ''}`}><Terminal t={t} /></div>
-          <div className={`min-h-0 ${showReview ? '' : 'max-md:hidden'}`}><Review t={t} story={story} /></div>
-        </div>
+        <Term title="git log --oneline">
+          <div className="grid min-h-38 content-start gap-1 p-4 font-mono text-code">
+            {log.map((l, i) => <div key={`${i}${l}`} className={i === 0 && fresh ? 'dh-enter' : ''}><span className="text-accent">{sha(l + (log.length - i))}</span> {l}</div>)}
+          </div>
+        </Term>
       </div>
-      <ol className="mt-4 grid grid-cols-5 gap-2" aria-label="Steps">
-        {CHAPTERS.map((c, k) => {
-          const end = CHAPTERS[k + 1]?.at ?? END;
-          const fill = Math.min(1, Math.max(0, (t - c.at) / (end - c.at)));
-          return (
-            <li key={c.id}>
-              <button type="button" onClick={() => jump(c.at)} aria-label={`${k + 1}. ${c.label}`} aria-current={chapter.id === c.id ? 'step' : undefined} className="group grid w-full gap-2 py-2 text-left">
-                <span className="h-0.5 overflow-hidden rounded-full bg-line"><span className="block h-full bg-ink" style={{ width: `${fill * 100}%` }} /></span>
-                <span className={`text-caption transition-colors duration-(--motion-duration-fast) max-sm:hidden ${chapter.id === c.id ? 'text-ink' : 'text-ink-faint group-hover:text-ink-muted'}`}>{k + 1}. {c.label}</span>
-              </button>
-            </li>
-          );
-        })}
-      </ol>
-      <p className="text-caption text-ink sm:hidden">{CHAPTERS.indexOf(chapter) + 1}. {chapter.label}</p>
-    </div>
+    </section>
   );
 }
 
-/* ---------- the repo, as committed ---------- */
+/* ---------- the edit hook ---------- */
 
-function Files() {
-  const all = useMemo(() => fixtureFiles().files, []);
-  const paths = useMemo(() => Object.keys(all).filter((p) => !p.includes('/reviews/')).sort(), [all]);
-  const [open, setOpen] = useState('design/manifest.json');
-  // phones show one pane at a time, so there is a single scroll area
-  const [pane, setPane] = useState<'files' | 'file'>('file');
-  const tab = (k: 'files' | 'file', label: string) => (
-    <button type="button" role="tab" aria-selected={pane === k} onClick={() => setPane(k)}
-      className={`h-10 min-w-0 truncate rounded-control px-3 text-body-sm ${pane === k ? 'bg-raised text-ink shadow-edge ring-1 ring-line' : 'text-ink-muted'} ${k === 'file' ? 'font-mono text-code' : ''}`}>{label}</button>
-  );
-  const raw = all[open] ?? '';
-  const text = useMemo(() => { if (!open.endsWith('.json')) return raw; try { return JSON.stringify(JSON.parse(raw), null, 2); } catch { return raw; } }, [open, raw]);
+function Guard() {
+  const [pick, setPick] = useState(0);
+  const g = story.guard[pick]!;
+  const ok = g.hook.length === 0;
+  const [light, dark] = story.themes;
   return (
-    <div className="grid min-w-0 gap-3">
-    <div role="tablist" aria-label="Folder view" className="grid grid-cols-2 gap-1 rounded-panel border border-line bg-sunken p-1 md:hidden">
-      {tab('files', 'Files')}{tab('file', open.split('/').at(-1) ?? open)}
-    </div>
-    <div className="grid min-w-0 overflow-hidden rounded-sheet border border-line bg-panel shadow-md shadow-edge md:grid-cols-[15rem_1fr]">
-      <ul className={`border-line py-2 md:max-h-[26rem] md:overflow-y-auto md:border-r ${pane === 'files' ? '' : 'max-md:hidden'}`}>
-        {paths.map((p) => {
-          const parts = p.split('/');
-          const dir = parts.slice(1, -1).join('/');
-          return (
-            <li key={p}>
-              <button type="button" onClick={() => { setOpen(p); setPane('file'); }} aria-current={open === p ? 'true' : undefined}
-                className={`w-full truncate px-4 py-1 text-left max-md:py-2.5 font-mono text-code transition-colors duration-(--motion-duration-fast) ${open === p ? 'bg-selection text-ink' : 'text-ink-muted hover:text-ink'}`}>
-                {dir && <span className="text-ink-faint">{dir}/</span>}{parts.at(-1)}
-              </button>
-            </li>
-          );
-        })}
-      </ul>
-      <div className={`min-w-0 ${pane === 'file' ? '' : 'max-md:hidden'}`}>
-        <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-2 font-mono text-code text-ink-faint">
-          <span className="truncate">{open}</span><span className="shrink-0">{raw.length.toLocaleString()} bytes</span>
-        </div>
-        <pre className="max-h-[23.5rem] max-md:max-h-80 overflow-auto py-3 font-mono text-code leading-relaxed">
-          {text.split('\n').slice(0, 160).map((l, i) => (
-            <div key={i} className="flex"><span className="w-10 shrink-0 pr-3 text-right text-ink-faint select-none">{i + 1}</span><span className="pr-4 whitespace-pre text-ink">{l}</span></div>
+    <section className="pt-16 md:pt-28">
+      <h2 className={H2}>Raw values never land.</h2>
+      <p className="mt-4 max-w-2xl text-body text-ink-muted">Hooks check every edit the agent makes. Pick what it tries to write.</p>
+      <div className="mt-5.5 grid max-w-4xl grid-cols-1 gap-3">
+        <div role="group" aria-label="Value" className="flex flex-wrap gap-2">
+          {story.guard.map((x, i) => (
+            <button key={x.value} type="button" aria-pressed={i === pick} onClick={() => setPick(i)}
+              className={`h-9 rounded-full border px-3 font-mono text-code transition-colors duration-(--motion-duration-fast) ${i === pick ? 'border-ink bg-ink text-canvas' : 'border-line text-ink hover:bg-sunken'}`}>{x.value}</button>
           ))}
-        </pre>
+        </div>
+        <Term title="claude · ~/ledgerline">
+          <div className="min-h-56 p-4">
+            <Screen>
+              <Tool name="Update" args={PAGE} tone={ok ? 'ok' : 'err'}>
+                <Out><div className="text-ink">{LINE.replace('$', g.value)}</div></Out>
+                {ok
+                  ? <Out>Updated {PAGE} with 1 change</Out>
+                  : <Out className="text-reject"><div>Error: PreToolUse:Edit hook denied this tool</div><div>Use design tokens, not raw values:</div>{g.hook.map((l) => <div key={l}>{l}</div>)}</Out>}
+              </Tool>
+              {!ok && <Say>color.action.primary is {light!.primary} in light and {dark!.primary} in dark. Using the token.</Say>}
+            </Screen>
+          </div>
+        </Term>
       </div>
-    </div>
-    </div>
+    </section>
   );
 }
 
-function Copy({ text }: { text: string }) {
-  const [done, setDone] = useState(false);
+/* ---------- code and drift ---------- */
+
+const TARGETS = [
+  { id: 'react', label: 'React', file: gen.react, cmd: 'designhub gen welcome --target react' },
+  { id: 'expo', label: 'Expo', file: gen.expo, cmd: 'designhub gen welcome --target expo' },
+  { id: 'html', label: 'HTML', file: gen.html, cmd: 'designhub gen welcome --target html' },
+] as const;
+/** designhub-native drift on the sample, with Welcome.tsx as generated and with its button label edited. */
+const DRIFT = [
+  { label: 'Create a ledger', out: ['drift: 0 errors, 0 warnings'] },
+  { label: 'New ledger', out: ['src/screens/Welcome.tsx welcome copy: #page/stack-2/start copy "Create a ledger" not found', 'drift: 1 errors, 0 warnings'] },
+] as const;
+
+/** The generated file without its header comment, as the reader cares about the component. */
+const codeOf = (head: readonly string[]) => head.slice(head.findIndex((l) => !l.startsWith('//') && !l.startsWith('<!--')));
+/** Imports quiet, markup plain, logic in the accent, as on the canvas. */
+const tone = (l: string) => (!l.trim() || /^\s*(import|\$|✓|<link|\/\/)/.test(l) ? 'text-ink-faint' : /^\s*(<\/?[A-Za-z]|\/>)/.test(l) ? 'text-ink' : 'text-accent');
+
+function Code() {
+  const [target, setTarget] = useState(0);
+  const [edit, setEdit] = useState(0);
+  const t = TARGETS[target]!;
+  const d = DRIFT[edit]!;
   return (
-    <div className="flex min-w-0 items-center gap-3 rounded-panel border border-line bg-panel py-1.5 pr-1.5 pl-4 shadow-edge">
-      <code className="min-w-0 flex-1 py-1 font-mono text-code text-ink [overflow-wrap:anywhere]">{text}</code>
-      <button type="button" aria-label={`Copy ${text}`} onClick={() => { void navigator.clipboard?.writeText(text); setDone(true); setTimeout(() => setDone(false), 1500); }}
-        className="h-8 shrink-0 rounded-control px-2 text-caption text-ink-muted hover:bg-sunken hover:text-ink">{done ? 'Copied' : 'Copy'}</button>
-    </div>
+    <section id="code" className="scroll-mt-20 pt-16 md:pt-28">
+      <h2 className={H2}>Approved means buildable.</h2>
+      <p className="mt-2.5 max-w-2xl text-body-lg text-ink-muted">designhub gen writes components from the files with no model in the loop. designhub drift tells you when code and design part ways.</p>
+      <div className="mt-5.5 grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+        <Term tabs={
+          <span role="tablist" aria-label="Code target" className="flex gap-1">
+            {TARGETS.map((x, i) => <button key={x.id} type="button" role="tab" aria-selected={i === target} onClick={() => setTarget(i)} className={`h-6.5 rounded-control px-2.5 text-caption ${i === target ? 'bg-ink/10 text-ink' : 'text-ink-faint hover:text-ink'}`}>{x.label}</button>)}
+          </span>
+        }>
+          <pre className="max-h-80 min-h-57.5 overflow-auto px-4 py-3.5 [scrollbar-color:var(--color-line-strong)_transparent] [scrollbar-width:thin] font-mono text-code leading-[1.7]" tabIndex={0} aria-label={`${t.file.path}, from: ${t.cmd}`}>
+            {codeOf(t.file.head).map((l, i) => <div key={i} className={`whitespace-pre ${tone(l)}`}>{l || ' '}</div>)}
+          </pre>
+        </Term>
+        <div className={`flex flex-col p-4.5 ${GLASS}`}>
+          <div className="truncate font-mono text-code text-ink-muted">$ designhub drift · src/screens/Welcome.tsx</div>
+          <div className="mt-4 flex items-center gap-3.5">
+            <span className="flex-1 text-body text-ink">Button label in code</span>
+            <div role="group" aria-label="Label in code" className="flex gap-1 rounded-row border border-line bg-sunken p-1">
+              {DRIFT.map((x, i) => <button key={x.label} type="button" aria-pressed={i === edit} onClick={() => setEdit(i)} className={`h-9 rounded-control px-3 text-body-sm ${i === edit ? 'bg-raised text-ink shadow-sm shadow-edge' : 'text-ink-muted'}`}>{x.label}</button>)}
+            </div>
+          </div>
+          <div aria-hidden className="mt-5.5 mb-4 flex h-11.5 lg:my-auto items-center justify-center rounded-control text-body-lg font-semibold text-on-approve transition-colors duration-(--motion-duration-base)" style={{ background: story.themes[0]!.primary }}>{d.label}</div>
+          <div className="grid gap-1 font-mono text-body-sm [overflow-wrap:anywhere]">
+            {d.out.map((l) => <div key={l} className={edit ? 'text-status-review' : 'text-status-approved'}>{edit ? '✗ ' : '✓ '}{l}</div>)}
+          </div>
+        </div>
+      </div>
+    </section>
   );
 }
 
 /* ---------- page ---------- */
 
+/** A command or path that may wrap only after a slash, dot, at or space, never inside a word. */
+const soft = (s: string) => s.split(/(?<=[/.@ ])/).flatMap((part, i) => [<span key={i} className="whitespace-nowrap">{part}</span>, <wbr key={`w${i}`} />]);
+
+const INSTALL = ['/plugin marketplace add bezdock/designhub', '/plugin install designhub@designhub', 'npx @bezdock/designhub init'];
+const HOW = [
+  { t: 'Ask your agent', d: 'Describe a screen in the tool you already code in.', code: '> design onboarding, 3 steps' },
+  { t: 'It writes files', d: 'Screens, flows and tokens land in design/ as plain text, on a branch.', code: 'design/screens/onboarding.screen' },
+  { t: 'You review', d: 'Light and dark side by side, contrast measured, on desktop or phone.', code: 'a approve · r changes · s submit' },
+  { t: 'Build it', d: 'Approved screens generate React, Expo or HTML. No model involved.', code: '$ designhub gen onboarding' },
+];
+
 export function Landing({ signedIn = false }: { signedIn?: boolean }) {
+  const { done, copy } = useCopy();
+  const h2 = H2;
   return (
     <div className="min-h-dvh overflow-x-clip">
       <a href="#main" className="sr-only z-40 rounded-control bg-raised px-3 py-2 text-body-sm text-ink focus:not-sr-only focus:fixed focus:top-2 focus:left-2">Skip to content</a>
-      <header className="sticky top-0 z-30 border-b border-line bg-canvas/80 backdrop-blur-md">
-        <div className="mx-auto flex h-14 max-w-6xl items-center gap-3 px-4 md:px-6">
-          <a href="/" className="inline-flex items-center gap-3 text-title-sm text-ink"><Mark size={22} />DesignHub</a>
-          {/* same links, order and sizes as siteHeader() in scripts/docs.mjs */}
-          <nav aria-label="Site" className="ml-auto flex items-center gap-1 text-body-sm">
-            <a href="/docs/" className="inline-flex h-9 items-center rounded-control px-2 text-ink-muted hover:text-ink sm:px-3">Docs</a>
-            <a href="/tools/contrast" className="hidden h-9 items-center rounded-control px-3 text-ink-muted hover:text-ink sm:inline-flex">Tools</a>
-            <a href="/app?demo" className="inline-flex h-9 items-center rounded-control px-2 text-ink-muted hover:text-ink sm:px-3">Demo</a>
-            <a href="https://github.com/bezdock/designhub" rel="noopener" className="hidden h-9 items-center rounded-control px-3 text-ink-muted hover:text-ink sm:inline-flex">GitHub</a>
-            <a href={signedIn ? '/app' : '/app?signin'} className="ml-2 inline-flex h-9 items-center rounded-control border border-line bg-raised px-2 font-medium text-ink hover:bg-sunken sm:px-3">{signedIn ? 'Open app' : 'Sign in'}</a>
+      <header className="sticky top-0 z-30 border-b border-line bg-canvas/90 backdrop-blur-md">
+        <div className="flex h-15 items-center gap-3 px-4.5 md:px-14 md:h-16">
+          <a href="/" className="inline-flex items-center gap-2.5 text-title-sm text-ink"><Mark size={22} />DesignHub</a>
+          <nav aria-label="Site" className="ml-6 hidden items-center gap-5 text-body-sm text-ink-muted md:flex">
+            <a href="#how" className="hover:text-ink">How it works</a>
+            <a href="#review" className="hover:text-ink">Review</a>
+            <a href="#code" className="hover:text-ink">Code</a>
+            <a href="/docs/" className="hover:text-ink">Docs</a>
           </nav>
+          <button type="button" onClick={() => copy(INSTALL[2]!)} className="ml-auto hidden h-9 items-center gap-2 rounded-full border border-line bg-panel pr-1 pl-3 font-mono text-code text-ink lg:inline-flex">
+            <span className="text-ink-muted">$</span>{INSTALL[2]}<span className="rounded-full bg-ink px-2.5 py-0.5 font-sans text-caption text-canvas">{done === INSTALL[2] ? 'Copied' : 'Copy'}</span>
+          </button>
+          <ThemeSwitch className="ml-auto lg:ml-1" />
+          <a href={signedIn ? '/app' : '/app?signin'} className="inline-flex h-9 items-center rounded-control border border-line bg-raised px-3 text-body-sm font-medium text-ink hover:bg-sunken lg:ml-1">{signedIn ? 'Open app' : 'Sign in'}</a>
         </div>
       </header>
 
-      <main id="main">
-        <section className="mx-auto max-w-6xl px-4 pt-14 pb-16 md:px-6 md:pt-20">
-          <h1 className="max-w-3xl text-[clamp(2rem,5.2vw,3.5rem)] leading-[1.05] font-semibold tracking-[-0.035em] text-ink">Agents design it. You approve it. The code follows.</h1>
-          <p className="mt-5 max-w-2xl text-body text-ink-muted md:text-title-sm md:font-normal md:leading-relaxed">
-            Claude Code designs screens, tokens and components as files in your repo, with versions to compare. You and your team review them on the pull request and keep one. DesignHub builds approved screens as React, Expo or HTML, and stops agents from drifting off the system afterwards.
-          </p>
-          <div className="mt-7 flex flex-wrap gap-3">
-            <a href="/app?demo" className="inline-flex h-11 items-center rounded-control bg-ink px-5 text-body font-medium text-canvas hover:opacity-90">Open the demo</a>
-            <a href="#install" className="inline-flex h-11 items-center rounded-control border border-line bg-raised px-5 text-body font-medium text-ink shadow-sm shadow-edge hover:bg-sunken">Install the plugin</a>
-          </div>
-          <div className="mt-12 md:mt-16"><Flow /></div>
-          <p className="mt-3 text-caption text-ink-faint">Played from the sample repo. The manifest, hook messages, proposal result, contrast and committed files are DesignHub's real output.</p>
+      <main id="main" className="px-4.5 md:px-14">
+        <section className="pt-11 md:pt-18">
+          <p className="font-mono text-code text-ink-muted">runs inside your coding agent</p>
+          <h1 className="mt-4.5 text-[clamp(2.875rem,13.5vw,7.375rem)] leading-[.92] font-semibold tracking-[-.055em] text-balance text-ink">Design lives <br />in your repo.</h1>
+          <p className="mt-4.5 max-w-[35rem] text-body text-ink-muted md:text-title-sm md:font-normal">Your agent drafts screens as files. You review them in light and dark, with contrast checked. Approved screens build to React, Expo or HTML.</p>
+          <Hero />
         </section>
 
-        <section className="border-t border-line" aria-labelledby="generate">
-          <div className="mx-auto max-w-6xl px-4 py-16 md:px-6 md:py-24">
-            <h2 id="generate" className="max-w-xl text-title text-ink">From a prompt to versions to code.</h2>
-            <p className="mt-3 max-w-2xl text-body text-ink-muted">Ask for a screen and the agent writes it to <code className="font-mono text-code text-ink">design/screens</code>, with its states, interactions and versions. You keep one. <code className="font-mono text-code text-ink">designhub gen</code> builds it without a model, so the same screen gives the same code every time. A shared brand repo keeps every product on one kit.</p>
-            <div className="mt-10"><Generate /></div>
-            <p className="mt-4 text-caption text-ink-faint">The sample repo's own screens and CLI output.</p>
-          </div>
+        <section aria-label="Works with" className="mt-8.5 flex flex-wrap items-center gap-x-6 gap-y-2 border-y border-line py-5 text-body-sm">
+          <span className="text-ink-muted">Works with</span>
+          {['Claude Code', 'Cursor', 'Codex CLI', 'Gemini CLI'].map((x) => <span key={x} className="font-medium text-ink">{x}</span>)}
         </section>
 
-        <section className="border-t border-line">
-          <div className="mx-auto max-w-6xl px-4 py-16 md:px-6 md:py-24">
-            <h2 className="max-w-xl text-title text-ink">What it checks, so you don't have to.</h2>
-            <p className="mt-3 max-w-xl text-body text-ink-muted">Each part of DesignHub does one job. These are small and they loop while they're on screen.</p>
-            <div className="mt-10"><Tiles /></div>
-          </div>
+        <section id="how" className="scroll-mt-20 pt-16 md:pt-28">
+          <h2 className={h2}>No new place to keep things.</h2>
+          <ol className="mt-6 grid gap-3 md:grid-cols-2 lg:grid-cols-4">
+            {HOW.map((s, i) => (
+              <li key={s.t} className={`grid content-start gap-1.5 p-4.5 ${GLASS}`}>
+                <span className="font-mono text-code text-ink-muted">0{i + 1}</span>
+                <b className="mt-2.5 text-title-sm text-ink">{s.t}</b>
+                <p className="text-body-sm text-ink-muted">{s.d}</p>
+                <code data-theme="dark" className="mt-2 rounded-panel bg-canvas px-3 py-2.5 font-mono text-code text-ink">{soft(s.code)}</code>
+              </li>
+            ))}
+          </ol>
         </section>
 
-        <section className="border-t border-line">
-          <div className="mx-auto grid max-w-6xl gap-10 px-4 py-16 md:grid-cols-[1fr_2fr] md:px-6 md:py-24">
-            <div>
-              <h2 className="text-title text-ink">It's a folder.</h2>
-              <p className="mt-3 text-body text-ink-muted">No database and no hosted copy. W3C design tokens, component contracts, SVGs and flows live in <code className="font-mono text-code text-ink">design/</code>. Status sits in each file, so git history is the audit log.</p>
-              <p className="mt-3 text-body text-ink-muted">Agents start from <code className="font-mono text-code text-ink">manifest.json</code>, about 100 tokens, and fetch only the slice they need.</p>
-            </div>
-            <Files />
-          </div>
-        </section>
+        <ReviewDemo />
+        <Guard />
+        <Code />
 
-        <section className="border-t border-line bg-panel">
-          <div className="mx-auto max-w-6xl px-4 py-16 md:px-6 md:py-24">
-            <div className="flex flex-wrap items-end justify-between gap-4">
-              <div className="max-w-xl">
-                <h2 className="text-title text-ink">Review the real thing.</h2>
-                <p className="mt-3 text-body text-ink-muted">Every proposal renders as the design itself, in each theme, with contrast measured. Approve, or reject with a note; each decision is a commit on the agent's pull request.<span className="max-md:hidden"> Below is the app, running on sample data.</span></p>
-              </div>
-              <span className="font-mono text-code text-ink-faint max-md:hidden">j k move · a approve · r reject</span>
-            </div>
-            <div className="mt-8 overflow-hidden rounded-sheet border border-line shadow-lg shadow-edge max-md:hidden">
-              <iframe src="/app?demo" title="DesignHub Review, sample data" loading="lazy" className="block h-[42rem] w-full bg-canvas" />
-            </div>
-            <a href="/app?demo" className="mt-6 inline-flex h-11 items-center rounded-control bg-ink px-5 text-body font-medium text-canvas md:hidden">Open the demo</a>
-          </div>
-        </section>
-
-        <section id="install" className="border-t border-line">
-          <div className="mx-auto grid max-w-6xl grid-cols-1 gap-10 px-4 py-16 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] md:px-6 md:py-24">
-            <div>
-              <h2 className="text-title text-ink">Install</h2>
-              <p className="mt-3 text-body text-ink-muted">A Claude Code plugin: the MCP server, the hooks and two skills. With no <code className="font-mono text-code text-ink">design/</code> yet, Claude proposes one from your existing CSS.</p>
-            </div>
-            <div className="grid min-w-0 grid-cols-1 content-start gap-3">
-              <Copy text="/plugin marketplace add bezdock/designhub" />
-              <Copy text="/plugin install designhub@designhub" />
-              <p className="mt-2 text-body-sm text-ink-muted">Then add the CI check, so approvals only count when they come from the review app:</p>
-              <Copy text="uses: bezdock/designhub/check@v1" />
-              <p className="mt-2 text-body-sm text-ink-muted">Or do both for the whole team in one step. Commit what it writes; Cursor, Codex CLI and Gemini CLI work with <code className="whitespace-nowrap font-mono text-code text-ink">--agent</code>.</p>
-              <Copy text="npx @bezdock/designhub init" />
-            </div>
-          </div>
-        </section>
-        <section className="border-t border-line bg-panel">
-          <div className="mx-auto flex max-w-6xl flex-col items-start gap-6 px-4 py-16 md:flex-row md:items-center md:justify-between md:px-6 md:py-20">
-            <div className="max-w-xl">
-              <h2 className="text-title text-ink">Try it on the sample repo.</h2>
-              <p className="mt-2 text-body text-ink-muted">The demo runs the review app on 25 sample proposals. Nothing is written to GitHub.</p>
-            </div>
-            <div className="flex flex-wrap gap-3">
-              <a href="/app?demo" className="inline-flex h-11 items-center rounded-control bg-ink px-5 text-body font-medium text-canvas hover:opacity-90">Open the demo</a>
-              <a href={signedIn ? '/app' : '/app?signin'} className="inline-flex h-11 items-center rounded-control border border-line bg-raised px-5 text-body font-medium text-ink shadow-sm shadow-edge hover:bg-sunken">{signedIn ? 'Open app' : 'Sign in with GitHub'}</a>
-            </div>
+        <section id="start" data-theme="dark" className="mt-16 rounded-sheet border border-line bg-raised px-5 py-8 text-ink shadow-lg shadow-edge md:mt-28 md:p-14">
+          <h2 className={h2}>Yours, in git.</h2>
+          <p className="mt-4 max-w-[35rem] text-body text-ink-muted md:text-title-sm md:font-normal">Your design is plain files next to your code. Git history is the audit log. Install the Claude Code plugin, or set up the repo for your whole team with <code className="font-mono text-code whitespace-nowrap text-ink">init</code>.</p>
+          <ul className="mt-5.5 grid max-w-2xl gap-2">
+            {INSTALL.map((c) => (
+              <li key={c} className="flex min-w-0 items-center gap-2.5 rounded-sheet border border-line bg-panel py-2.5 pr-2.5 pl-3.5">
+                <code className="min-w-0 flex-1 font-mono text-code">{soft(c)}</code>
+                <button type="button" aria-label={`Copy ${c}`} onClick={() => copy(c)} className="h-7 shrink-0 rounded-control bg-raised px-2.5 text-caption text-ink-muted hover:text-ink">{done === c ? 'Copied' : 'Copy'}</button>
+              </li>
+            ))}
+          </ul>
+          <div className="mt-6 flex flex-wrap gap-3">
+            <a href="/docs/" className="inline-flex h-11 items-center rounded-panel bg-ink px-5 text-body font-semibold text-canvas hover:opacity-90">Read the docs</a>
+            <a href="/app?demo" className="inline-flex h-11 items-center rounded-panel border border-line-strong/60 px-5 text-body font-semibold text-ink hover:bg-panel">Open the demo</a>
           </div>
         </section>
       </main>
 
-      {/* Bezdock footer (bezdock.com guidelines): trademark notice left, maker lockup right; .bz-footer type, colour, rule and spacing; stacks on phones */}
-      <footer className="mx-auto max-w-6xl px-4 md:px-6">
+      {/* Bezdock footer (bezdock.com guidelines): trademark notice left, maker lockup right; stacks on phones */}
+      <footer className="mt-10 px-4.5 md:px-14">
         <div className="flex flex-col items-start gap-x-6 gap-y-3 border-t border-line pt-6 pb-9 text-body text-ink-muted sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
           <span>&copy; 2026 Bezdock&trade;. All rights reserved.</span>
           <div className="grid grid-cols-2 gap-x-8 gap-y-2 sm:flex sm:gap-x-4">

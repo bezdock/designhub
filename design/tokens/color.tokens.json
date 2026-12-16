@@ -1,68 +1,8 @@
 {
   "$extensions": {
     "designhub": {
-      "status": "approved",
-      "by": "akhiakl",
-      "pairs": [
-        [
-          "color.ink",
-          "color.canvas"
-        ],
-        [
-          "color.ink",
-          "color.panel"
-        ],
-        [
-          "color.ink",
-          "color.raised"
-        ],
-        [
-          "color.ink-muted",
-          "color.canvas"
-        ],
-        [
-          "color.ink-muted",
-          "color.panel"
-        ],
-        [
-          "color.ink-faint",
-          "color.panel",
-          "large"
-        ],
-        [
-          "color.on-approve",
-          "color.approve"
-        ],
-        [
-          "color.on-reject",
-          "color.reject"
-        ],
-        [
-          "color.status-review",
-          "color.panel",
-          "large"
-        ],
-        [
-          "color.status-approved",
-          "color.panel",
-          "large"
-        ],
-        [
-          "color.status-deprecated",
-          "color.panel",
-          "large"
-        ],
-        [
-          "color.focus",
-          "color.canvas",
-          "ui"
-        ],
-        [
-          "color.line-strong",
-          "color.panel",
-          "ui"
-        ]
-      ]
+      "status": "in_review",
+      "by": "agent"
     }
   },
   "color": {
@@ -274,9 +214,9 @@
         "$value": {
           "colorSpace": "oklch",
           "components": [
-            0.78,
-            0.1,
-            162
+            0.735,
+            0.1362,
+            159.3
           ]
         }
       },
@@ -284,9 +224,9 @@
         "$value": {
           "colorSpace": "oklch",
           "components": [
-            0.5,
-            0.11,
-            162
+            0.5299,
+            0.1134,
+            158.2
           ]
         }
       }
@@ -380,6 +320,153 @@
             0
           ],
           "alpha": 0.1
+        }
+      }
+    },
+    "ui": {
+      "$description": "App neutrals from the 2026-12-16 design canvas",
+      "light-bg": {
+        "$value": {
+          "colorSpace": "oklch",
+          "components": [
+            0.964,
+            0.0029,
+            264.5
+          ]
+        }
+      },
+      "light-well": {
+        "$value": {
+          "colorSpace": "oklch",
+          "components": [
+            0.1767,
+            0.0114,
+            260.6
+          ],
+          "alpha": 0.05
+        }
+      },
+      "light-ink": {
+        "$value": {
+          "colorSpace": "oklch",
+          "components": [
+            0.1767,
+            0.0114,
+            260.6
+          ]
+        }
+      },
+      "light-muted": {
+        "$value": {
+          "colorSpace": "oklch",
+          "components": [
+            0.4774,
+            0.0208,
+            264.4
+          ]
+        }
+      },
+      "light-faint": {
+        "$value": {
+          "colorSpace": "oklch",
+          "components": [
+            0.5476,
+            0.02,
+            264.4
+          ]
+        }
+      },
+      "light-line": {
+        "$value": {
+          "colorSpace": "oklch",
+          "components": [
+            0.1767,
+            0.0114,
+            260.6
+          ],
+          "alpha": 0.09
+        }
+      },
+      "dark-bg": {
+        "$value": {
+          "colorSpace": "oklch",
+          "components": [
+            0.1498,
+            0.0067,
+            271.0
+          ]
+        }
+      },
+      "dark-card": {
+        "$value": {
+          "colorSpace": "oklch",
+          "components": [
+            0.1959,
+            0.0062,
+            271.1
+          ]
+        }
+      },
+      "dark-surface": {
+        "$value": {
+          "colorSpace": "oklch",
+          "components": [
+            0.2135,
+            0.0103,
+            268.2
+          ]
+        }
+      },
+      "dark-well": {
+        "$value": {
+          "colorSpace": "oklch",
+          "components": [
+            1.0,
+            0.0,
+            0
+          ],
+          "alpha": 0.06
+        }
+      },
+      "dark-ink": {
+        "$value": {
+          "colorSpace": "oklch",
+          "components": [
+            0.9515,
+            0.0046,
+            258.3
+          ]
+        }
+      },
+      "dark-muted": {
+        "$value": {
+          "colorSpace": "oklch",
+          "components": [
+            0.7302,
+            0.0173,
+            262.7
+          ]
+        }
+      },
+      "dark-faint": {
+        "$value": {
+          "colorSpace": "oklch",
+          "components": [
+            0.618,
+            0.0153,
+            258.4
+          ]
+        }
+      },
+      "dark-line": {
+        "$value": {
+          "colorSpace": "oklch",
+          "components": [
+            1.0,
+            0.0,
+            0
+          ],
+          "alpha": 0.09
         }
       }
     }

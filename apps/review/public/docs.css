@@ -7,15 +7,6 @@ a { color: var(--color-ink); }
 .skip:focus { top: var(--space-2); }
 :focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 
-.top { position: sticky; top: 0; z-index: 10; background: color-mix(in oklab, var(--color-canvas) 85%, transparent); backdrop-filter: blur(12px); border-bottom: 1px solid var(--color-line); font: var(--type-body-sm); }
-.top-in { display: flex; align-items: center; gap: var(--space-3); max-width: 72rem; height: 3.5rem; margin: 0 auto; padding: 0 var(--space-6); }
-.top nav { display: flex; align-items: center; gap: var(--space-1); margin-left: auto; }
-.top a { display: inline-flex; align-items: center; height: 2.25rem; padding: 0 var(--space-3); border-radius: var(--radius-control); color: var(--color-ink-muted); text-decoration: none; }
-.top a:hover, .top a[aria-current] { color: var(--color-ink); }
-.top .brand { gap: var(--space-3); padding: 0; color: var(--color-ink); font: var(--type-title-sm); }
-.top .brand svg { flex: none; fill: var(--color-ink); }
-.top .signin { margin-left: var(--space-2); border: 1px solid var(--color-line); background: var(--color-raised); color: var(--color-ink); font-weight: 500; }
-.top .signin:hover { background: var(--color-sunken); }
 
 .layout { display: grid; grid-template-columns: 14rem minmax(0, 46rem); gap: var(--space-12); max-width: 72rem; margin: 0 auto; padding: var(--space-8) var(--space-6) var(--space-12); }
 .side { position: sticky; top: var(--space-12); align-self: start; }
@@ -80,16 +71,10 @@ footer a { color: var(--color-ink-muted); }
   .side ul { display: flex; gap: var(--space-1); overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; padding: 0 var(--space-4) var(--space-3); }
   .side a { white-space: nowrap; }
   .layout { padding-left: var(--space-4); padding-right: var(--space-4); }
-  .top-in { padding: 0 var(--space-4); }
   footer { flex-direction: column; align-items: flex-start; padding: var(--space-6) var(--space-4); }
   footer span { margin-right: 0; }
   article h1 { margin-bottom: var(--space-4); }
 }
-@media (max-width: 40rem) {
-  .top .wide { display: none; }
-  .top a { padding: 0 var(--space-2); }
-}
-
 /* 404 page (server/site.ts) */
 .not-found { max-width: 36rem; margin: 0 auto; padding: var(--space-12) var(--space-6); }
 .not-found h1 { font: var(--type-display); letter-spacing: var(--type-display-letter-spacing); margin: 0 0 var(--space-4); }
