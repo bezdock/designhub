@@ -69,7 +69,7 @@ function Transcript({ step, t }: { step: number; t: number }) {
   const typed = step === 0 ? ASK.slice(0, Math.floor(t * 1.2)) : '';
   return (
     <div className="flex min-h-75 flex-1 flex-col gap-3 p-4">
-      <div className="rounded-panel border border-line-strong px-3 py-2 font-mono text-code text-ink"><span className="text-accent">✻</span> Welcome to Claude Code <span className="text-ink-faint">· ~/ledgerline</span></div>
+      <div className="rounded-panel border border-accent/45 px-2.5 py-2 font-mono text-code text-ink"><span className="text-accent">✻</span> Welcome to Claude Code <span className="text-ink-faint">· ~/ledgerline</span></div>
       <Screen>
         {step >= 1 && <User>{ASK}</User>}
         {step >= 1 && <Say>I'll write it as a screen file, using your tokens and components.</Say>}
@@ -150,7 +150,7 @@ function Hero() {
           <div className="font-medium text-ink">design/</div>
           {TREE.map(([n, d, depth]) => (
             <div key={n} className={`flex gap-3 leading-loose transition-opacity duration-(--motion-duration-slow) ${d && step < 1 ? 'opacity-0' : ''}`} style={{ paddingLeft: `calc(var(--spacing-4) * ${depth})` }}>
-              <span className={d ? 'text-accent' : 'text-ink-muted'}>{n}</span>
+              <span className={d ? 'text-accent' : 'text-ink'}>{n}</span>
               <span className="ml-auto text-accent">{step >= 1 ? d : ''}</span>
             </div>
           ))}
