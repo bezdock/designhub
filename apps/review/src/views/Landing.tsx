@@ -1,9 +1,10 @@
-import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
+import { type ReactNode, type Ref, useCallback, useEffect, useRef, useState } from 'react';
 import { BezdockLockup, Mark } from '../ui/Icon';
 import { ThemeSwitch } from '../ui/ThemeSwitch';
 import { Out, Say, Screen, Tool, User } from './Cli';
 import gen from './generate.json';
 import { useNear } from '../lib/near';
+import { Mesh } from './Mesh';
 import { Split, useRenders } from './Rendered';
 import story from './story.json';
 import { LINE, PAGE } from './story-consts';
@@ -29,9 +30,9 @@ function useCopy() {
 }
 
 /** A terminal window. Terminals stay dark in both themes, as they are on most screens. */
-function Term({ title, children, className = '', right, tabs }: { title?: string; children: ReactNode; className?: string; right?: ReactNode; tabs?: ReactNode }) {
+function Term({ title, children, className = '', right, tabs, ref }: { title?: string; children: ReactNode; className?: string; right?: ReactNode; tabs?: ReactNode; ref?: Ref<HTMLDivElement> }) {
   return (
-    <div data-theme="dark" className={`flex min-w-0 flex-col overflow-hidden rounded-sheet border border-line bg-canvas text-ink shadow-lg shadow-edge ${className}`}>
+    <div ref={ref} data-theme="dark" className={`flex min-w-0 flex-col overflow-hidden rounded-sheet border border-line bg-canvas text-ink shadow-lg shadow-edge ${className}`}>
       <div className="flex min-h-10 items-center gap-1.5 border-b border-line px-3.5 py-2.5">
         {tabs ?? [0, 1, 2].map((i) => <i key={i} className="size-2.25 rounded-full bg-line" />)}
         {title && <span className="ml-2 truncate font-mono text-code text-ink-faint">{title}</span>}
@@ -51,6 +52,8 @@ const GEN_OUT = ['src/screens/Ledger.tsx 73 lines', 'src/screens/dh.tsx 48 lines
 const HERO = 'ledger';
 const REVIEW_MSG = 'design: review, approve 1';
 const STEPS = [['Ask', 0], ['Files', 48], ['Review', 80], ['Approve', 112], ['Commit', 132]] as const;
+/** Which hero pane each step is about: the agent, the design folder, the review card, the commit. */
+const PANE = [0, 1, 2, 2, 3] as const;
 const END = 175;
 const TICK = 70;
 
@@ -127,9 +130,13 @@ function Hero() {
   const live = (on: boolean) => `transition-[opacity,scale] duration-(--motion-duration-slow) ${on ? '' : 'lg:opacity-70'}`;
   const seg = (on: boolean) => `h-6 rounded-sm px-2.5 text-caption ${on ? 'bg-raised text-ink' : 'text-ink-faint'}`;
   const lc = story.themes.map((x) => x.pairs[0]!.lc).join(' / ');
+  const panes = useRef<(HTMLElement | null)[]>([]);
+  const pane = (i: number) => (el: HTMLElement | null) => { panes.current[i] = el; };
+  const steps = useRef<HTMLDivElement>(null);
   return (
-    <div ref={ref} className="mt-8">
-      <div role="group" aria-label="Steps" className="flex gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none]">
+    <div ref={ref} className="relative isolate mt-8">
+      <Mesh step={PANE[step]!} panes={panes} avoid={steps} />
+      <div ref={steps} role="group" aria-label="Steps" className="flex gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none]">
         {STEPS.map(([label], i) => (
           <button key={label} type="button" onClick={() => jump(i)} aria-pressed={i === step}
             className={`flex h-9 shrink-0 items-center gap-2 rounded-full border px-3 text-body-sm transition-colors duration-(--motion-duration-base) ${i === step ? 'border-ink bg-ink text-canvas' : i < step ? 'border-line text-ink' : 'border-line text-ink-muted'}`}>
@@ -138,7 +145,7 @@ function Hero() {
         ))}
       </div>
       <div className="mt-3.5 grid grid-cols-1 lg:grid-cols-[minmax(0,1.25fr)_2.25rem_minmax(0,.8fr)_2.25rem_minmax(0,.95fr)]">
-        <Term className={live(step <= 1 || step === 4)} right={
+        <Term ref={pane(0)} className={live(step <= 1 || step === 4)} right={
           <span role="group" aria-label="View" className="flex gap-0.5 rounded-control bg-panel p-0.5">
             <button type="button" aria-pressed={view === 'term'} onClick={() => setView('term')} className={seg(view === 'term')}>Terminal</button>
             <button type="button" aria-pressed={view === 'desk'} onClick={() => setView('desk')} className={seg(view === 'desk')}>Desktop app</button>
@@ -147,7 +154,7 @@ function Hero() {
           {view === 'term' ? <Transcript step={step} t={t} /> : <Desktop step={step} t={t} />}
         </Term>
         <Wire on={step === 1} />
-        <div className={`${GLASS} p-4 font-mono text-code ${live(step >= 1 && step <= 2)}`}>
+        <div ref={pane(1)} className={`${GLASS} p-4 font-mono text-code ${live(step >= 1 && step <= 2)}`}>
           <div className="font-medium text-ink">design/</div>
           {TREE.map(([n, d, depth]) => (
             <div key={n} className={`flex gap-3 leading-loose transition-opacity duration-(--motion-duration-slow) ${d && step < 1 ? 'opacity-30' : ''}`} style={{ paddingLeft: `calc(var(--spacing-4) * ${depth})` }}>
@@ -157,7 +164,7 @@ function Hero() {
           ))}
         </div>
         <Wire on={step === 2} />
-        <div className={`${GLASS} p-4 ${live(step >= 2)}`}>
+        <div ref={pane(2)} className={`${GLASS} p-4 ${live(step >= 2)}`}>
           <div className="flex items-center gap-2">
             <b className="text-body-sm font-semibold text-ink">{HERO}</b>
             <span className="rounded-full border border-line px-2 text-caption text-ink-muted">screen</span>
@@ -167,7 +174,7 @@ function Hero() {
           <div className="flex items-center justify-between gap-2 font-mono text-code text-ink-muted"><span>Lc {lc} · {PASS} of {PAIRS} pass</span><span className="inline-flex items-center gap-1.5"><Kb hot={step === 3}>a</Kb> approve</span></div>
         </div>
       </div>
-      <p className={`mt-3.5 rounded-panel border px-4 py-3 font-mono text-code transition-[opacity,border-color] duration-(--motion-duration-slow) ${step >= 4 ? 'border-accent/45' : 'border-dashed border-line opacity-60'}`}>
+      <p ref={pane(3)} className={`mt-3.5 rounded-panel border px-4 py-3 font-mono text-code transition-[opacity,border-color] duration-(--motion-duration-slow) ${step >= 4 ? 'border-accent/45' : 'border-dashed border-line opacity-60'}`}>
         <span className="text-accent">{sha(REVIEW_MSG)}</span> {REVIEW_MSG} <span className="text-ink-muted">· ledgerline#7 · then designhub gen builds it</span>
       </p>
     </div>
