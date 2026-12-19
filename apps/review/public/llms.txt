@@ -19,6 +19,7 @@
 - [CI check](https://designhub.bezdock.com/docs/ci): the GitHub Action and its inputs
 - [CLI](https://designhub.bezdock.com/docs/cli): `npx @bezdock/designhub init`, check, build, migrate, mcp and host
 - [Self-hosting](https://designhub.bezdock.com/docs/self-hosting): run your own review app with Docker, Vercel or Cloudflare Pages
+- [Run it locally](https://designhub.bezdock.com/docs/run-locally): run the review app, plugin and CLI from a clone, to test a change before committing
 - [Convert tokens to DTCG](https://designhub.bezdock.com/docs/migrate-to-dtcg): move Tokens Studio or Style Dictionary tokens to W3C DTCG 2025.10
 - [Changelog](https://designhub.bezdock.com/docs/changelog): what changed, also as an Atom feed at /changelog.xml
 - [All docs in one file](https://designhub.bezdock.com/llms-full.txt)
