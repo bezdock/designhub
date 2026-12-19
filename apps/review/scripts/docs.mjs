@@ -9,7 +9,7 @@ const MARK_PIECE = 'M14.5 10h7.5L14.5 19.5Z';
 
 export const SITE = 'https://designhub.bezdock.com';
 /** Sidebar order. Each slug is a file in content/docs; index is /docs/. */
-export const ORDER = ['index', 'getting-started', 'design-folder', 'screens', 'brand', 'reviewing', 'teams', 'agents', 'ci', 'cli', 'self-hosting', 'migrate-to-dtcg', 'changelog'];
+export const ORDER = ['index', 'getting-started', 'design-folder', 'screens', 'brand', 'reviewing', 'teams', 'agents', 'ci', 'cli', 'self-hosting', 'run-locally', 'migrate-to-dtcg', 'changelog'];
 
 const esc = (s) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const slugify = (s) => s.toLowerCase().replace(/<[^>]+>/g, '').replace(/&[a-z#0-9]+;/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');

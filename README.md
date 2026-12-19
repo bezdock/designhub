@@ -120,12 +120,49 @@ Keys: `j` / `k` move, `a` approve, `r` reject (note inline, `⌘↵` to queue), 
 
 ## Develop
 
+### Run it locally
+
+Node 22 and pnpm 10. Everything below runs from a clone of this repo, with nothing published. The same guide is on the site: [Run it locally](https://designhub.bezdock.com/docs/run-locally).
+
 ```sh
 pnpm install
-pnpm test        # build + unit tests (format, MCP incl. token budgets and stdio e2e, review app, plugin hooks/CI)
-pnpm e2e         # Playwright on the review app in demo mode
+pnpm build
+```
+
+**Review app, demo data.** No GitHub setup. Sign-in and the `/api/` routes are not served here.
+
+```sh
 pnpm --filter @designhub/review dev   # http://localhost:4317/app?demo
-node packages/format/dist/cli.js check fixtures/sample
+```
+
+**Review app, real sign-in.** The same server the Docker image runs:
+
+```sh
+cp .env.example .env
+pnpm --filter @designhub/review build:node
+cd apps/review && PORT=8787 DESIGNHUB_URL=http://localhost:8787 SESSION_SECRET="$(openssl rand -base64 48)" node --env-file=../../.env dist-node/server.mjs
+```
+
+Open http://localhost:8787/setup and create a test GitHub App. Add the `GITHUB_*` values it shows to `.env` and restart. Until `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` are set, the server runs with sign-in off; `/app?demo` and `/api/health` still work.
+
+**Plugin.** In any test repo, start Claude Code with your local build of the plugin instead of the published one. Run `pnpm build` again after each change.
+
+```sh
+claude --plugin-dir /path/to/designhub/plugin
+```
+
+**CLI.** Run the local build against any repo with `design/`. `fixtures/sample` is a ready-made one.
+
+```sh
+node packages/cli/dist/designhub.mjs check fixtures/sample
+```
+
+### Before you commit
+
+```sh
+pnpm lint        # writing rules (slop-check) and knip
+pnpm test        # build + unit tests (format, MCP incl. token budgets and stdio e2e, review app, plugin hooks/CI)
+pnpm e2e         # Playwright on the review app in demo mode, when you changed apps/review
 ```
 
 `design/generated` and `packages/format/schemas` are committed build outputs; CI fails if they are stale. `plugin/dist` is not on `main`: run the **release** workflow (Actions, version `X.Y.Z` matching `plugin.json`) to build it, smoke-test a fresh install, tag `vX.Y.Z` and move `v1`. The marketplace entry and `check@v1` read that tag.
