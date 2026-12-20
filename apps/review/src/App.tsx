@@ -405,7 +405,7 @@ export function App() {
           <PhoneReview head={head} items={queued.filter((x) => x.key === entry.key).map((x) => ({ d: x, item: l.pending.find((i) => i.id === x.id) }))} screens={screens ?? []} pr={prWords}
             onBack={() => history.length > 1 ? history.back() : go({ view: 'screens' })} onUndo={(id) => unqueue(entry.key, id)} onSubmit={() => void submit()} busy={busy} />
         ) : info ? (
-          <PhoneScreen info={info} head={head} base={base} login={login} onBack={() => go({ view: 'screens' })} mode={twinMode} onMode={setTwinMode} {...phoneReview} />
+          <PhoneScreen info={info} head={head} base={base} login={login} onBack={() => go({ view: 'screens' })} onStep={(d) => { const i = appIds.indexOf(info.id); const n = i < 0 ? undefined : appIds[i + d]; if (n) go({ view: 'screens', screen: n }); }} mode={twinMode} onMode={setTwinMode} {...phoneReview} />
         ) : (
           <>
             {route.view === 'screens' && screens && focus && (

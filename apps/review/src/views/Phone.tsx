@@ -6,6 +6,7 @@ import type { DecisionInput } from '../lib/review';
 import { usePageDark } from '../lib/theme';
 import type { Tree } from '../lib/twin';
 import { card, Pin, Seg, Status, ThemeToggle } from '../ui/Desk';
+import { useSwipe } from '../ui/swipe';
 import { type Box, Live, useScreenHtml } from './Live';
 import { rolesOf, useReach } from './Palette';
 import { FileRows, MODES, PartText, type TwinMode, useTwin } from './Twin';
@@ -59,6 +60,7 @@ export function PhoneScreens({ screens, trees, head, focus, onFocus, onOpen, men
   const pick = (i: number) => onFocus(path[Math.max(0, Math.min(path.length - 1, i))]!);
   const info = (id: string) => screens.find((s) => s.id === id);
   const status = (id: string) => (queuedNames.has(id) ? 'queued' : info(id)?.status ?? 'draft');
+  const swipe = useSwipe('x', { left: () => pick(cur + 1), right: () => pick(cur - 1) });
   const edge = cur ? edges.find((e) => e.from === path[cur - 1] && e.to === path[cur])?.label : undefined;
   return (
     <div className="relative min-h-dvh overflow-hidden pb-28">
@@ -73,8 +75,8 @@ export function PhoneScreens({ screens, trees, head, focus, onFocus, onOpen, men
           </button>
         ))}
       </div>
-      <div className="relative mx-px mt-4 h-122.5 overflow-hidden" aria-live="polite">
-        {path.map((id, i) => <Slide key={id} id={id} head={head} theme={dark ? 'dark' : 'light'} offset={i - cur} hot={i === cur && status(id) === 'in_review'} onOpen={() => (i === cur ? onOpen(id) : pick(i))} />)}
+      <div className="relative mx-px mt-4 h-122.5 overflow-hidden" aria-live="polite" {...swipe.props}>
+        {path.map((id, i) => <Slide key={id} id={id} head={head} theme={dark ? 'dark' : 'light'} offset={i - cur} drag={swipe.drag} hot={i === cur && status(id) === 'in_review'} onOpen={() => (i === cur ? onOpen(id) : pick(i))} />)}
       </div>
       <div role="region" aria-label="Review">
       <div className="mx-6 mt-4 flex min-h-6 items-center gap-2">
@@ -92,20 +94,22 @@ export function PhoneScreens({ screens, trees, head, focus, onFocus, onOpen, men
   );
 }
 
-function Slide({ id, head, theme, offset, hot, onOpen }: { id: string; head: Snap; theme: 'light' | 'dark'; offset: number; hot: boolean; onOpen: () => void }) {
+function Slide({ id, head, theme, offset, drag, hot, onOpen }: { id: string; head: Snap; theme: 'light' | 'dark'; offset: number; drag: number; hot: boolean; onOpen: () => void }) {
   const { html } = useScreenHtml(head, Math.abs(offset) <= 1 ? id : undefined, { theme });
   return (
     <button type="button" onClick={onOpen} aria-label={offset ? `Go to ${id}` : `Open ${id}`} tabIndex={Math.abs(offset) > 1 ? -1 : 0}
-      className={`absolute top-1 overflow-hidden rounded-2xl transition-[left,transform,opacity] duration-(--motion-duration-slow) ease-(--motion-ease-out) ${hot ? 'shadow-[0_0_0_2px_var(--color-desk-signal),var(--shadow-float)]' : 'shadow-float'}`}
-      style={{ left: `calc(50% - 113px + ${offset * 248}px)`, opacity: offset ? 0.5 : 1, transform: `scale(${offset ? 0.9 : 1})` }}>
+      className={`absolute top-1 overflow-hidden rounded-2xl ${drag ? '' : 'transition-[left,transform,opacity] duration-(--motion-duration-slow) ease-(--motion-ease-out)'} ${hot ? 'shadow-[0_0_0_2px_var(--color-desk-signal),var(--shadow-float)]' : 'shadow-float'}`}
+      style={{ left: `calc(50% - 113px + ${offset * 248 + drag}px)`, opacity: offset ? 0.5 : 1, transform: `scale(${offset ? 0.9 : 1})` }}>
       <Live html={html} title={id} scale={226 / 390} height={845} />
     </button>
   );
 }
 
 /** One screen on a phone: versions and themes on top, the render, and Twin in a sheet that pulls up from the note. */
-export function PhoneScreen({ info, head, base, login, onBack, mode, onMode, onAsk, onApprove, can, queued, onReview }: {
+export function PhoneScreen({ info, head, base, login, onBack, onStep, mode, onMode, onAsk, onApprove, can, queued, onReview }: {
   info: ScreenInfo; head: Snap; base?: Snap | undefined; login?: string | undefined; onBack: () => void; mode: TwinMode; onMode: (m: TwinMode) => void;
+  /** the next or previous screen along the app's journey, for a sideways swipe */
+  onStep: (d: 1 | -1) => void;
 } & Review) {
   const [version, setVersion] = useState<'main' | 'proposed'>('proposed');
   const [theme, setTheme] = useState<'light' | 'dark'>('light');
@@ -123,6 +127,9 @@ export function PhoneScreen({ info, head, base, login, onBack, mode, onMode, onA
     core<CheckLine[]>({ cmd: 'check', files: snap.files }).then((c) => live && setChecks(c.filter((x) => x.file === `design/screens/${info.id}.screen` && !x.warn)), () => live && setChecks(undefined));
     return () => { live = false; };
   }, [snap.files, info.id]);
+  const side = useSwipe('x', { left: () => onStep(1), right: () => onStep(-1) });
+  const pullUp = useSwipe('y', { up: () => setSheet(true) });
+  const pullDown = useSwipe('y', { down: () => setSheet(false) });
   const s = 242 / 390;
   const b = changed ? boxes[changed.path] : undefined;
   const note = version === 'main'
@@ -142,7 +149,8 @@ export function PhoneScreen({ info, head, base, login, onBack, mode, onMode, onA
         ))}
         {checks && <span className={`ml-auto text-caption ${checks.length ? 'text-desk-no' : 'text-desk-ok'}`}>{checks.length ? `${checks.length} ${checks.length === 1 ? 'check fails' : 'checks fail'}` : 'Checks pass'}</span>}
       </div>
-      <div className={`relative mx-auto mt-3.5 w-fit rounded-2xl ${info.status === 'in_review' ? 'shadow-[0_0_0_2px_var(--color-desk-signal),var(--shadow-float)]' : 'shadow-float'}`}>
+      <div {...side.props}>
+      <div style={{ transform: `translateX(${side.drag / 2}px)` }} className={`relative mx-auto mt-3.5 w-fit rounded-2xl ${side.drag ? '' : 'transition-transform duration-(--motion-duration-base)'} ${info.status === 'in_review' ? 'shadow-[0_0_0_2px_var(--color-desk-signal),var(--shadow-float)]' : 'shadow-float'}`}>
         <Live html={html} title={info.id} scale={s} height={843} screen={info.id} paths={changed ? [changed.path] : []} onBoxes={onBoxes} className="rounded-2xl" />
         {b && version === 'proposed' && (
           <>
@@ -152,12 +160,13 @@ export function PhoneScreen({ info, head, base, login, onBack, mode, onMode, onA
         )}
         {changed && version === 'proposed' && <Pin n={1} className="absolute -right-3 top-9 size-6.5" />}
       </div>
-      <button type="button" onClick={() => setSheet(true)} aria-expanded={sheet} className="mx-4 mt-3 flex items-center gap-2 text-left text-caption text-desk-muted">
+      </div>
+      <button type="button" {...pullUp.props} onClick={() => setSheet(true)} aria-expanded={sheet} className="mx-4 mt-3 flex items-center gap-2 text-left text-caption text-desk-muted">
         {changed && <Pin n={1} className="size-4.5" />}<span>{note}</span>
       </button>
       {sheet && (
-        <div role="dialog" aria-label={`${info.id}, beside the screen`} className="fixed inset-x-0 bottom-0 z-40 flex max-h-[78dvh] flex-col gap-3 rounded-t-phone border-t border-desk-rule bg-desk-panel px-4 pt-2.5 pb-6 shadow-float">
-          <button type="button" onClick={() => setSheet(false)} aria-label="Close" className="flex h-5 w-15 items-center justify-center self-center"><span className="h-1.25 w-9 rounded-full bg-desk-wire" /></button>
+        <div role="dialog" aria-label={`${info.id}, beside the screen`} className="fixed inset-x-0 bottom-0 z-40 flex max-h-[78dvh] flex-col gap-3 rounded-t-phone border-t border-desk-rule bg-desk-panel px-4 pt-2.5 pb-6 shadow-float" style={{ transform: `translateY(${Math.max(0, pullDown.drag)}px)` }}>
+          <button type="button" {...pullDown.props} onClick={() => setSheet(false)} aria-label="Close" className="-mt-2.5 flex h-8 w-full items-center justify-center self-center"><span className="h-1.25 w-9 rounded-full bg-desk-wire" /></button>
           <Seg label="Beside the screen" className="[&>button]:flex-1" items={MODES} value={mode} onChange={(m) => { onMode(m); if (m === 'off') setSheet(false); }} />
           <div className="min-h-0 overflow-y-auto">
             {mode === 'file' && data
@@ -226,6 +235,7 @@ export function PhoneTokens({ design, trees, app, role, onRole, onScreen }: { de
   const roles = useMemo(() => rolesOf(design), [design]);
   const cur = roles.find((r) => r.name === role) ?? roles.find((r) => r.name === 'action.primary') ?? roles[0];
   const [open, setOpen] = useState(true);
+  const pullDown = useSwipe('y', { down: () => setOpen(false) });
   const reach = useReach(design, trees, app, cur?.name ?? '');
   const list = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}` : xs[0] ?? '');
   const reaches = [reach.comps.length ? list(reach.comps) : '', reach.screens.length ? `on ${list(reach.screens)}` : 'on no screen yet'].filter(Boolean).join(', ');
@@ -246,8 +256,8 @@ export function PhoneTokens({ design, trees, app, role, onRole, onScreen }: { de
         ))}
       </div>
       {open && cur && (
-        <div role="dialog" aria-label={`color.${cur.name}`} className="fixed inset-x-0 bottom-0 z-40 flex flex-col gap-3 rounded-t-phone border-t border-desk-rule bg-desk-panel px-5 pt-2.5 pb-24 shadow-float">
-          <button type="button" onClick={() => setOpen(false)} aria-label="Close" className="flex h-5 w-15 items-center justify-center self-center"><span className="h-1.25 w-9 rounded-full bg-desk-wire" /></button>
+        <div role="dialog" aria-label={`color.${cur.name}`} className="fixed inset-x-0 bottom-0 z-40 flex flex-col gap-3 rounded-t-phone border-t border-desk-rule bg-desk-panel px-5 pt-2.5 pb-24 shadow-float" style={{ transform: `translateY(${Math.max(0, pullDown.drag)}px)` }}>
+          <button type="button" {...pullDown.props} onClick={() => setOpen(false)} aria-label="Close" className="-mt-2.5 flex h-8 w-full items-center justify-center self-center"><span className="h-1.25 w-9 rounded-full bg-desk-wire" /></button>
           <span className="font-mono text-body font-medium">color.{cur.name}</span>
           <div className="flex flex-col gap-1.5"><span className="text-caption text-desk-muted">Reaches</span>
             <span className="leading-5">{reaches}</span>

@@ -4,6 +4,7 @@ import { componentMatrix, type Use } from '../lib/preview';
 import type { Tree } from '../lib/twin';
 import { bar, card, chip, mono } from '../ui/Desk';
 import { SafeSvg } from '../ui/SafeSvg';
+import { useSwipe } from '../ui/swipe';
 
 export type SideMode = 'words' | 'file';
 const PROP: Record<string, string> = { bg: 'Fill', fg: 'Label', color: 'Label', border: 'Border', radius: 'Radius', height: 'Height', 'padding-x': 'Padding', padding: 'Padding', type: 'Type', duration: 'Motion', shadow: 'Shadow', gap: 'Gap', size: 'Size' };
@@ -28,6 +29,8 @@ export function Matrix({ design, files, trees, name, onPick, onScreen, mode, log
   const entry = list.find((x) => x.name === name) ?? list[0];
   const sets = useMemo(() => themeSets(design), [design]);
   const [sel, setSel] = useState<string>();
+  const at = list.findIndex((x) => x === entry);
+  const swipe = useSwipe('x', { left: () => list[at + 1] && onPick(list[at + 1]!.name), right: () => list[at - 1] && onPick(list[at - 1]!.name) });
   if (!entry) return <p className="p-6 text-desk-muted">No components yet.</p>;
   const c = entry.data!;
   const status = c.$extensions.designhub.status;
@@ -42,18 +45,18 @@ export function Matrix({ design, files, trees, name, onPick, onScreen, mode, log
 
   return (
     <div className="flex flex-wrap items-start gap-5 px-4 pt-2 pb-8">
-      <nav aria-label="Components" className={`dh-rise flex max-w-54.5 flex-[1_1_198px] flex-col gap-0.5 p-2 ${bar} rounded-row`}>
+      <nav aria-label="Components" className={`dh-rise flex max-w-54.5 flex-[1_1_198px] flex-col gap-0.5 p-2 ${bar} rounded-row max-md:max-w-none max-md:basis-full max-md:flex-row max-md:overflow-x-auto max-md:[&>span]:hidden`}>
         <span className="px-2.5 pt-2 pb-1.5 text-caption text-desk-muted">{list.length} components</span>
         {list.map((x) => (
           <button key={x.name} type="button" onClick={() => { onPick(x.name); setSel(undefined); }} aria-current={x.name === c.name || undefined}
-            className={`flex items-center justify-between gap-2 rounded-tab px-2.5 py-2 text-left ${x.name === c.name ? 'bg-desk-raise' : 'hover:bg-desk-raise'}`}>
+            className={`flex shrink-0 items-center justify-between gap-2 rounded-tab px-2.5 py-2 text-left ${x.name === c.name ? 'bg-desk-raise' : 'hover:bg-desk-raise'}`}>
             <span className="font-mono">{x.name}</span><span className={`text-caption ${statusTone(x.data!.$extensions.designhub.status)}`}>{statusWord(x.data!.$extensions.designhub.status)}</span>
           </button>
         ))}
       </nav>
 
       <div className="dh-rise flex min-w-0 flex-[999_1_640px] flex-col gap-4" style={{ animationDelay: '.08s' }}>
-        <div className="flex flex-wrap items-baseline gap-2.5">
+        <div {...swipe.props} className="flex flex-wrap items-baseline gap-2.5">
           <h1 className="m-0 font-mono text-name">{c.name}</h1>
           <span className="text-desk-muted">{c.description}</span>
           <span className={`ml-auto text-caption ${statusTone(status)}`}>{status === 'approved' ? `Approved by ${by === login ? 'you' : by ?? 'a reviewer'}` : statusWord(status)}</span>
@@ -62,7 +65,7 @@ export function Matrix({ design, files, trees, name, onPick, onScreen, mode, log
           const m = componentMatrix(c, s);
           return (
             <div key={theme} className="overflow-x-auto rounded-xl border border-desk-rule bg-desk-panel p-3.5">
-              <div className="grid min-w-[780px] gap-2" style={{ gridTemplateColumns: `84px repeat(${m.states.length}, minmax(112px, 1fr))` }}>
+              <div className="grid gap-2" style={{ gridTemplateColumns: `84px repeat(${m.states.length}, minmax(112px, 1fr))`, minWidth: 84 + m.states.length * 120 }}>
                 <span className="self-end text-caption text-desk-muted capitalize">{theme || 'Default'}</span>
                 {m.states.map((x) => <span key={x} className="font-mono text-code text-desk-muted">{x}</span>)}
                 {variants.map((va) => (
@@ -94,7 +97,7 @@ export function Matrix({ design, files, trees, name, onPick, onScreen, mode, log
         })}
       </div>
 
-      <div className="dh-rise flex max-w-80 flex-[1_1_280px] flex-col gap-2.5" style={{ animationDelay: '.16s' }}>
+      <div className="dh-rise flex max-w-80 flex-[1_1_280px] flex-col gap-2.5 max-md:max-w-none" style={{ animationDelay: '.16s' }}>
         {mode === 'words' ? (
           <>
             <div className={`flex flex-col gap-2.5 p-3.5 ${card}`}>
