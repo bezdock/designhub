@@ -231,6 +231,19 @@
           "by": "agent"
         }
       }
+    },
+    "submit": {
+      "$value": {
+        "value": 14,
+        "unit": "px"
+      },
+      "$description": "The full-width Submit review button on a phone",
+      "$extensions": {
+        "designhub": {
+          "status": "in_review",
+          "by": "agent"
+        }
+      }
     }
   },
   "size": {

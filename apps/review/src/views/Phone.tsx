@@ -6,6 +6,7 @@ import type { DecisionInput } from '../lib/review';
 import { usePageDark } from '../lib/theme';
 import type { Tree } from '../lib/twin';
 import { card, Pin, Seg, Status, ThemeToggle } from '../ui/Desk';
+import { Mark } from '../ui/Icon';
 import { useSwipe } from '../ui/swipe';
 import { type Box, Live, useScreenHtml } from './Live';
 import { rolesOf, useReach } from './Palette';
@@ -227,9 +228,9 @@ export function PhoneReview({ head, items, screens, pr, onBack, onUndo, onSubmit
                 <span className={`flex items-center gap-1.5 ${ok ? 'text-desk-ok' : d.action === 'reject' ? 'text-desk-no' : 'text-desk-ink'}`}>
                   {ok && <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden><path d="M5 12l5 5 9-10" /></svg>}
                   {{ approve: 'Approve', reject: 'Ask for changes', answer: 'Answer', comment: 'Comment', resolve: 'Resolve' }[d.action]}
+                  <button type="button" onClick={() => onUndo(d.id)} aria-label={`Undo ${item?.name ?? d.id}`} className="ml-auto text-caption text-desk-muted underline">Undo</button>
                 </span>
                 <span className="text-caption leading-4 text-desk-muted">{d.note && d.action !== 'answer' ? d.note : s?.title ?? item?.note ?? ''}</span>
-                <button type="button" onClick={() => onUndo(d.id)} className="w-fit text-caption text-desk-muted underline">Undo</button>
               </div>
             </li>
           );
@@ -237,7 +238,7 @@ export function PhoneReview({ head, items, screens, pr, onBack, onUndo, onSubmit
       </ul>
       <div className="fixed inset-x-0 bottom-0 z-30 flex flex-col gap-2.5 border-t border-desk-rule bg-desk-panel px-4 pt-3 pb-6">
         {n > 0 && <span className="font-mono text-code text-desk-muted">design: review, {tally}</span>}
-        <button type="button" onClick={onSubmit} disabled={!n || busy} className="h-13 rounded-xl bg-desk-ink text-body-lg font-semibold text-desk-bg disabled:opacity-50">{busy ? 'Submitting' : 'Submit review'}</button>
+        <button type="button" onClick={onSubmit} disabled={!n || busy} className="h-13 rounded-submit bg-desk-ink text-body-lg font-semibold text-desk-bg disabled:opacity-50">{busy ? 'Submitting' : 'Submit review'}</button>
       </div>
     </div>
   );
@@ -256,11 +257,15 @@ export function PhoneTokens({ design, trees, app, role, onRole, onScreen }: { de
   const pullDown = useSwipe('y', { down: () => setOpen(false) });
   const reach = useReach(design, trees, app, cur?.name ?? '');
   const list = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}` : xs[0] ?? '');
-  const reaches = [reach.comps.length ? list(reach.comps) : '', reach.screens.length ? `on ${list(reach.screens)}` : 'on no screen yet'].filter(Boolean).join(', ');
+  // the screens in the sentence open the screen, so the sheet needs no chips
+  const screenLinks = reach.screens.flatMap((id, i) => [
+    ...(i === 0 ? [] : [i === reach.screens.length - 1 ? ' and ' : ', ']),
+    <button key={id} type="button" onClick={() => onScreen(id)} className="inline underline decoration-desk-wire underline-offset-3">{id}</button>,
+  ]);
   return (
     <div className="relative min-h-dvh pb-80">
       <header className="flex items-center gap-2 px-4 py-3.5">
-        <span className="text-body-lg font-semibold">Tokens</span><span className="text-desk-muted">{roles.length} colour roles</span>
+        <Mark size={22} /><span className="text-body-lg font-semibold">Tokens</span><span className="text-desk-muted">{roles.length} colour roles</span>
         <div className="flex-1" /><ThemeToggle big />
       </header>
       <div className={`mx-4 flex flex-col p-1 ${card} rounded-xl shadow-none`}>
@@ -274,12 +279,11 @@ export function PhoneTokens({ design, trees, app, role, onRole, onScreen }: { de
         ))}
       </div>
       {open && cur && (
-        <div role="dialog" aria-label={`color.${cur.name}`} className="fixed inset-x-0 bottom-0 z-40 flex flex-col gap-3 rounded-t-phone border-t border-desk-rule bg-desk-panel px-5 pt-2.5 pb-24 shadow-float" style={{ transform: `translateY(${Math.max(0, pullDown.drag)}px)` }}>
+        <div role="dialog" aria-label={`color.${cur.name}`} className="fixed inset-x-0 bottom-0 z-40 flex flex-col gap-3 rounded-t-phone border-t border-desk-rule bg-desk-panel px-5 pt-2.5 pb-15 shadow-float" style={{ transform: `translateY(${Math.max(0, pullDown.drag)}px)` }}>
           <button type="button" {...pullDown.props} onClick={() => setOpen(false)} aria-label="Close" className="-mt-2.5 flex h-8 w-full items-center justify-center self-center"><span className="h-1.25 w-9 rounded-full bg-desk-wire" /></button>
           <span className="font-mono text-body font-medium">color.{cur.name}</span>
           <div className="flex flex-col gap-1.5"><span className="text-caption text-desk-muted">Reaches</span>
-            <span className="leading-5">{reaches}</span>
-            {reach.screens.length > 0 && <div className="flex flex-wrap gap-1.5">{reach.screens.map((id) => <button key={id} type="button" onClick={() => onScreen(id)} className="rounded-tab border border-desk-rule px-2 py-1 font-mono text-code">{id}</button>)}</div>}
+            <span className="leading-5">{reach.comps.length ? `${list(reach.comps)}, ` : ''}{reach.screens.length ? <>on {screenLinks}</> : 'on no screen yet'}</span>
           </div>
           {reach.pairs.length > 0 && (
             <div className="flex flex-col gap-1.5 border-t border-desk-rule pt-2.5">

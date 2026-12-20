@@ -125,6 +125,7 @@ export const tokens = {
   "radius.sheet": "var(--radius-sheet)",
   "radius.sm": "var(--radius-sm)",
   "radius.stamp": "var(--radius-stamp)",
+  "radius.submit": "var(--radius-submit)",
   "radius.tab": "var(--radius-tab)",
   "radius.xl": "var(--radius-xl)",
   "radius.xs": "var(--radius-xs)",

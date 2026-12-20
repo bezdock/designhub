@@ -8,6 +8,8 @@ import { useSwipe } from '../ui/swipe';
 
 export type SideMode = 'words' | 'file';
 const PROP: Record<string, string> = { bg: 'Fill', fg: 'Label', color: 'Label', border: 'Border', radius: 'Radius', height: 'Height', 'padding-x': 'Padding', padding: 'Padding', type: 'Type', duration: 'Motion', shadow: 'Shadow', gap: 'Gap', size: 'Size' };
+// the selected card reads paint first, then shape, then type and motion
+const ROWS = ['Fill', 'Label', 'Border', 'Radius', 'Height', 'Padding', 'Gap', 'Size', 'Type', 'Shadow', 'Motion'];
 const surface = (set: TokenSet) => ['color.surface.default', 'color.surface', 'color.bg.default', 'color.canvas'].map((n) => resolveCss(set, n)?.css).find(Boolean);
 const statusTone = (s: string) => (s === 'approved' ? 'text-desk-ok' : s === 'in_review' ? 'text-desk-signal-text' : 'text-desk-muted');
 const statusWord = (s: string) => ({ approved: 'Approved', in_review: 'In review', draft: 'Draft', deprecated: 'Deprecated' })[s] ?? s;
@@ -39,7 +41,8 @@ export function Matrix({ design, files, trees, name, onPick, onScreen, mode, log
   const pick = sel?.startsWith(`${c.name}|`) ? sel.split('|') : [c.name, sets[0]!.theme, variants[0] ?? '', m0.states.includes('hover') ? 'hover' : m0.states[0]!];
   const [, th, v, st] = pick as [string, string, string, string];
   const set = (sets.find((s) => s.theme === th) ?? sets[0]!).set;
-  const uses = componentMatrix(c, set).uses(v || undefined, st);
+  const rank = (p: string) => { const i = ROWS.indexOf(PROP[p] ?? p); return i < 0 ? ROWS.length : i; };
+  const uses = componentMatrix(c, set).uses(v || undefined, st).toSorted((a, b) => rank(a.prop) - rank(b.prop));
   const by = c.$extensions.designhub.by;
   const usedOn = Object.entries(trees).filter(([, t]) => t.nodes.some((n) => n.kind === c.name)).map(([id]) => id);
 
