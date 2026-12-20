@@ -64,7 +64,8 @@ export function layout(screens: ScreenInfo[], edges: Edge[], focus: string): Lay
   const after = edges.find((e) => e.from === focus && e.sheet && !before.includes(e.to))?.to ?? edges.find((e) => e.from === focus && !before.includes(e.to))?.to;
   const on = new Set([...before, focus, ...(after ? [after] : [])]);
   const branches: { from: string; to: string }[] = [];
-  for (const b of before) for (const e of edges.filter((x) => x.from === b && !on.has(x.to))) if (branches.length < 2 && !branches.some((x) => x.to === e.to)) { branches.push({ from: b, to: e.to }); on.add(e.to); }
+  // side trips by tab before sheets, so the board reads left to right as the app nav does
+  for (const b of before) for (const e of edges.filter((x) => x.from === b && !on.has(x.to)).toSorted((x, y) => Number(x.sheet) - Number(y.sheet))) if (branches.length < 2 && !branches.some((x) => x.to === e.to)) { branches.push({ from: b, to: e.to }); on.add(e.to); }
   return { before, focus, after, branches, rest: screens.map((s) => s.id).filter((id) => !on.has(id)) };
 }
 
@@ -81,4 +82,14 @@ export function colorsOf(n: TreeNode, contracts: Record<string, { tokens?: Recor
     }
   }
   return [...new Set(out)];
+}
+
+/** App screens in the order a person meets them: breadth first from the entry, then any the taps never reach. */
+export function journeyOrder(screens: ScreenInfo[], edges: Edge[]): string[] {
+  const entry = screens.find((s) => s.entry) ?? screens[0];
+  if (!entry) return [];
+  const ids = new Set(screens.map((s) => s.id));
+  const out = [entry.id];
+  for (let i = 0; i < out.length; i++) for (const e of edges) if (e.from === out[i] && ids.has(e.to) && !out.includes(e.to)) out.push(e.to);
+  return [...out, ...screens.map((s) => s.id).filter((id) => !out.includes(id))];
 }

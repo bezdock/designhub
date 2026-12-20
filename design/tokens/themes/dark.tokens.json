@@ -107,6 +107,10 @@
       "$value": "{color.desk.dark-signal}",
       "$description": "Live, selected or in review: rings, tethers, badges"
     },
+    "desk-change": {
+      "$value": "{color.desk.dark-signal}",
+      "$description": "Tint behind a change note, the same in both themes"
+    },
     "desk-signal-text": {
       "$value": "{color.desk.dark-signal-text}",
       "$description": "Signal as text, such as In review"

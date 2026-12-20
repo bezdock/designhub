@@ -205,6 +205,32 @@
           "by": "agent"
         }
       }
+    },
+    "mark": {
+      "$value": {
+        "value": 15,
+        "unit": "px"
+      },
+      "$description": "A product's app mark on its brand specimen",
+      "$extensions": {
+        "designhub": {
+          "status": "in_review",
+          "by": "agent"
+        }
+      }
+    },
+    "stamp": {
+      "$value": {
+        "value": 8,
+        "unit": "px"
+      },
+      "$description": "A stamp word on a brand specimen",
+      "$extensions": {
+        "designhub": {
+          "status": "in_review",
+          "by": "agent"
+        }
+      }
     }
   },
   "size": {

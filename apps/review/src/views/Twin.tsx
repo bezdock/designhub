@@ -2,7 +2,7 @@ import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } fro
 import type { ScreenInfo } from '../lib/core';
 import { commentsOf, type FileRow, lineDiff, type Part, shortDate, twinOf } from '../lib/twin';
 import { usePageDark } from '../lib/theme';
-import { card, Key, mono, Seg, Status, ThemeToggle } from '../ui/Desk';
+import { card, Key, mono, Seg, ThemeToggle } from '../ui/Desk';
 import { type Box, Live, Proto, useScreenHtml, useTree } from './Live';
 
 export type TwinMode = 'words' | 'file' | 'off';
@@ -51,7 +51,8 @@ interface Props {
   head: Snap; base?: Snap | undefined;
   login?: string | undefined;
   mode: TwinMode; onMode: (m: TwinMode) => void;
-  onBack: () => void;
+  /** the repo pill: which repo and pull request, and the way back to all screens */
+  pill: ReactNode;
   /** the review half of the dock: Ask for changes, Approve, queue, Submit */
   review: ReactNode;
   /** "src/screens/Ledger.tsx matches", when the repo's code was checked */
@@ -63,7 +64,7 @@ interface Props {
 }
 
 /** Twin, desktop: the screen beside what it says, each part tied to its spot on the render. */
-export function TwinBoard({ info, head, base, login, mode, onMode, onBack, review, code, onComment, versions }: Props) {
+export function TwinBoard({ info, head, base, login, mode, onMode, pill, review, code, onComment, versions }: Props) {
   const dark = usePageDark();
   const [state, setState] = useState('default');
   const [version, setVersion] = useState<'main' | 'proposed'>('proposed');
@@ -94,24 +95,18 @@ export function TwinBoard({ info, head, base, login, mode, onMode, onBack, revie
     const out: Record<string, number> = {};
     for (const p of parts) { const el = cards.current[p.path]; if (el) out[p.path] = PANEL.y + 56 + el.offsetTop + el.offsetHeight / 2; }
     setCardY(out);
-  }, [parts, mode, draft]);
+  }, [parts, mode]);
   const rowY = (p: Part) => {
     const i = data?.rows.findIndex((r) => r.part === p.path) ?? -1;
     return PANEL.y + PANEL.head + 10 + Math.max(0, i) * ROW + ROW / 2;
   };
 
   return (
-    <div className="relative min-h-dvh overflow-hidden bg-desk-bg text-body-sm text-desk-ink">
+    <div className="dh-desk relative min-h-dvh overflow-hidden bg-desk-bg text-body-sm text-desk-ink">
       <header className="relative z-10 flex flex-wrap items-center gap-2.5 p-4">
-        <button type="button" onClick={onBack} className={`flex items-center gap-2 px-3 py-2 ${card} shadow-none`}>
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><path d="M15 5l-7 7 7 7" /></svg>All screens
-        </button>
-        <div className={`flex items-center gap-2.5 px-3.5 py-2 ${card} shadow-none`}>
-          <span className="font-mono font-medium">{info.id}</span><Status status={info.status} />
-          {versions && versions.ids.length > 1 && <Seg label="Versions" items={versions.ids.map((id, i) => ({ id, label: `v${i + 1}` }))} value={info.id} onChange={versions.onOpen} className="-my-1.5" />}
-          <span className="text-caption text-desk-muted">{info.states.length} {info.states.length === 1 ? 'state' : 'states'}{info.platforms.some((p) => p !== 'web') ? ', phone first' : ''}</span>
-        </div>
+        {pill}
         <span className="hidden text-desk-muted xl:inline">Twin: every screen beside what it says, tied part to part</span>
+        {versions && versions.ids.length > 1 && <Seg label="Versions" items={versions.ids.map((id, i) => ({ id, label: `v${i + 1}` }))} value={info.id} onChange={versions.onOpen} />}
         <div className="flex-1" />
         <Seg label="Beside the screen" items={MODES} value={mode} onChange={onMode} />
         <ThemeToggle />
@@ -133,15 +128,6 @@ export function TwinBoard({ info, head, base, login, mode, onMode, onBack, revie
                       className="dh-rise flex cursor-pointer flex-col gap-1 rounded-lg px-3.5 py-3 outline-none data-on:bg-desk-raise data-on:shadow-[inset_0_0_0_1.5px_var(--color-desk-signal)]" style={{ animationDelay: `${0.05 * i}s` }}
                       data-on={cur?.path === p.path || undefined}>
                       <PartText p={p} />
-                      {cur?.path === p.path && (draft === undefined
-                        ? <button type="button" onClick={() => setDraft('')} className="mt-1 w-fit text-caption text-desk-muted underline-offset-2 hover:text-desk-ink hover:underline">Comment on this part</button>
-                        : (
-                          <form className="mt-1.5 flex gap-2" onSubmit={(e) => { e.preventDefault(); if (draft.trim()) { onComment(`${info.id}${p.ref.startsWith('#') ? p.ref : `#${p.ref}`}`, draft.trim()); setDraft(undefined); } }}>
-                            <input autoFocus aria-label={`Comment on ${p.title}`} value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => e.key === 'Escape' && setDraft(undefined)}
-                              className="min-w-0 flex-1 rounded-tab border border-desk-rule bg-desk-panel px-2.5 py-1.5 outline-none focus:border-desk-signal" placeholder="What should the agent change here?" />
-                            <button type="submit" disabled={!draft.trim()} className="rounded-tab bg-desk-ink px-3 font-medium text-desk-bg disabled:opacity-50">Queue</button>
-                          </form>
-                        ))}
                     </div>
                   ))}
                 </div>
@@ -190,6 +176,15 @@ export function TwinBoard({ info, head, base, login, mode, onMode, onBack, revie
             <span className={`font-medium ${mode === 'file' ? 'font-mono' : ''}`}>{mode === 'file' ? cur.ref : cur.title}</span>
             <span className="text-desk-muted">{cur.change ? `${changed === 1 ? 'The only change. ' : ''}${cur.change}.` : cur.words}</span>
             <span className="border-t border-desk-rule pt-2.5 text-caption text-desk-muted">{mode === 'file' ? 'Point at any line of the file and the part of the screen it draws lights up.' : 'Point at any part on the left and it lights up on the screen.'}</span>
+            {cur && (draft === undefined
+                        ? <button type="button" onClick={() => setDraft('')} className="w-fit text-caption text-desk-muted underline-offset-2 hover:text-desk-ink hover:underline">Comment on this part</button>
+                        : (
+                          <form className="flex flex-col gap-2" onSubmit={(e) => { e.preventDefault(); if (draft.trim()) { onComment(`${info.id}${cur.ref.startsWith('#') ? cur.ref : `#${cur.ref}`}`, draft.trim()); setDraft(undefined); } }}>
+                            <input autoFocus aria-label={`Comment on ${cur.title}`} value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => e.key === 'Escape' && setDraft(undefined)}
+                              className="rounded-tab border border-desk-rule bg-desk-panel px-2.5 py-1.5 outline-none focus:border-desk-signal" placeholder="What should the agent change here?" />
+                            <button type="submit" disabled={!draft.trim()} className="w-fit rounded-tab bg-desk-ink px-3 py-1.5 font-medium text-desk-bg disabled:opacity-50">Queue</button>
+                          </form>
+                        ))}
             {code && <span className={`flex items-center gap-1.5 text-caption ${code.ok ? 'text-desk-ok' : 'text-desk-no'}`}><span aria-hidden className={`size-1.5 rounded-full ${code.ok ? 'bg-desk-ok' : 'bg-desk-no'}`} />{code.path} {code.ok ? 'matches' : 'differs'}</span>}
           </aside>
         )}
@@ -217,9 +212,9 @@ export function PartText({ p }: { p: Part }) {
   return (
     <>
       <span className="font-semibold">{p.title}</span>
-      <span className="text-desk-muted">{p.words}</span>
+      <span className="leading-(--text-body-sm--line-height) text-desk-muted">{p.words}</span>
       {p.change && (
-        <span className="mt-1.5 rounded-md bg-desk-signal/12 px-2.5 py-2">
+        <span className="mt-1.5 rounded-md bg-desk-change/12 px-2.5 py-2 leading-(--text-body-sm--line-height)">
           <span className="font-medium text-desk-signal-text">Changed.</span> {p.change}{p.asked ? `, as the ${shortDate(p.asked.at)} comment asked.` : '.'}
         </span>
       )}
@@ -244,19 +239,20 @@ export function FileRows({ rows, sel, onSel }: { rows: (FileRow & { part?: strin
 }
 
 /** The review half of the dock, shared by every space. */
-export function ReviewDock({ name, position, onAsk, onApprove, queued, onSubmit, busy, can }: {
+export function ReviewDock({ name, position, onAsk, onApprove, queued, onSubmit, busy, can, compact }: {
+  /** the Twin dock already holds states and widths, so it drops key hints and an empty queue */
+  compact?: boolean;
   name?: string | undefined; position?: string | undefined; onAsk: () => void; onApprove: () => void; queued: number; onSubmit: () => void; busy: boolean; can: boolean;
 }) {
   const btn = 'flex h-9 items-center gap-2 rounded-button border border-desk-rule px-3 disabled:opacity-40';
   return (
     <>
       {name && <span className="px-2 text-desk-muted"><span className="font-medium text-desk-ink">{name}</span>{position ? ` ${position}` : ''}</span>}
-      <button type="button" onClick={onAsk} disabled={!can} className={`${btn} text-desk-no`} title="Ask for changes (r)">Ask for changes<Key k="r" /></button>
-      <button type="button" onClick={onApprove} disabled={!can} className={`${btn} text-desk-ok`} title="Approve (a)">Approve<Key k="a" /></button>
-      <span aria-hidden className="h-6 w-px bg-desk-rule" />
-      <span className="px-1 text-desk-muted">{queued} queued</span>
+      <button type="button" onClick={onAsk} disabled={!can} className={`${btn} text-desk-no`} title="Ask for changes (r)">Ask for changes{!compact && <Key k="r" />}</button>
+      <button type="button" onClick={onApprove} disabled={!can} className={`${btn} text-desk-ok`} title="Approve (a)">Approve{!compact && <Key k="a" />}</button>
+      {(!compact || queued > 0) && <span className="px-1 text-desk-muted">{queued} queued</span>}
       <button type="button" onClick={onSubmit} disabled={!queued || busy} className="flex h-9 items-center gap-2 rounded-button bg-desk-ink px-3.5 font-medium text-desk-bg disabled:opacity-60" title="Submit review (s)">
-        {busy ? 'Submitting' : 'Submit review'}<span aria-hidden className="font-mono text-code opacity-60">s</span>
+        {busy ? 'Submitting' : 'Submit review'}{!compact && <span aria-hidden className="font-mono text-code opacity-60">s</span>}
       </button>
     </>
   );

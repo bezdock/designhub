@@ -6,6 +6,7 @@ import { GitHubSource } from './lib/github';
 import { blocking, itemViolations, load, type Loaded } from './lib/model';
 import type { DecisionInput } from './lib/review';
 import { type AppRoute, readRoute, routePath, type View } from './lib/route';
+import { edgesOf, journeyOrder } from './lib/journey';
 import { getSession, isDemo, signOut, takeAuthError } from './lib/session';
 import { repoKey, type Source, type Target, targetKey } from './lib/source';
 import { Button } from './ui/Button';
@@ -138,7 +139,10 @@ export function App() {
     const changed = (i: ReviewItem) => Number(!(l?.base && l.base.files[i.path] !== l.head.files[i.path]));
     return (l?.pending ?? []).filter((i) => !i.variantOf).toSorted((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind) || changed(a) - changed(b));
   }, [l]);
-  const appIds = useMemo(() => (screens ?? []).filter((s) => s.platforms.some((p) => p !== 'web')).map((s) => s.id), [screens]);
+  const appIds = useMemo(() => {
+    const app = (screens ?? []).filter((s) => s.platforms.some((p) => p !== 'web'));
+    return journeyOrder(app, edgesOf(trees, app));
+  }, [screens, trees]);
 
   // the item the dock acts on: whatever the current space shows
   const contracts = useMemo(() => (l?.design.contracts ?? []).filter((c) => c.data && !c.inherited), [l]);
@@ -334,6 +338,7 @@ export function App() {
             );
           })}
           <span aria-hidden className="my-1 h-px bg-desk-rule" />
+          {route.screen && <button role="menuitem" type="button" onClick={() => go({ view: 'screens' })} className="rounded-tab px-2.5 py-2 text-left hover:bg-desk-raise">All screens <span className="text-desk-muted">(esc)</span></button>}
           <button role="menuitem" type="button" onClick={() => go({ view: 'start' })} className="rounded-tab px-2.5 py-2 text-left hover:bg-desk-raise">Setup: add a repo</button>
           {source.mode === 'github' && <button role="menuitem" type="button" onClick={() => { void signOut().then(() => location.assign('/')); }} className="rounded-tab px-2.5 py-2 text-left text-desk-muted hover:bg-desk-raise">Sign out{login ? ` @${login}` : ''}</button>}
         </div>
@@ -360,7 +365,7 @@ export function App() {
 
   if (!entry || !l || !head) {
     return (
-      <div className="flex min-h-dvh flex-col items-center justify-center gap-3 bg-desk-bg px-4 text-center text-desk-ink">
+      <div className="dh-desk flex min-h-dvh flex-col items-center justify-center gap-3 bg-desk-bg px-4 text-center text-desk-ink">
         <Mark size={28} />
         <p className="text-body font-medium">No repos with a design/ folder yet</p>
         <p className="max-w-md text-body-sm text-desk-muted">
@@ -383,8 +388,8 @@ export function App() {
       </div>
     </form>
   );
-  const review = (
-    <ReviewDock name={item?.name} position={position} onAsk={() => setAsking(true)} onApprove={approve} queued={queued.length} onSubmit={() => void submit()} busy={busy} can={!!item && writable && !isQueued(item)} />
+  const review = (compact = false) => (
+    <ReviewDock compact={compact} name={item?.name} position={position} onAsk={() => setAsking(true)} onApprove={approve} queued={queued.length} onSubmit={() => void submit()} busy={busy} can={!!item && writable && !isQueued(item)} />
   );
   const queuedNames = new Set(queued.filter((x) => x.key === entry.key && x.action === 'approve').map((x) => l.pending.find((i) => i.id === x.id)?.name ?? ''));
   const info = route.screen ? allScreens?.find((s) => s.id === route.screen) : undefined;
@@ -395,7 +400,7 @@ export function App() {
       onAsk: () => setAsking(true), onApprove: approve, can: !!item && writable && !isQueued(item), queued: queued.length, onReview: () => go({ view: 'review' }),
     };
     return (
-      <div className="min-h-dvh bg-desk-bg text-body-sm text-desk-ink">
+      <div className="dh-desk min-h-dvh bg-desk-bg text-body-sm text-desk-ink">
         {route.view === 'review' ? (
           <PhoneReview head={head} items={queued.filter((x) => x.key === entry.key).map((x) => ({ d: x, item: l.pending.find((i) => i.id === x.id) }))} screens={screens ?? []} pr={prWords}
             onBack={() => history.length > 1 ? history.back() : go({ view: 'screens' })} onUndo={(id) => unqueue(entry.key, id)} onSubmit={() => void submit()} busy={busy} />
@@ -430,7 +435,7 @@ export function App() {
   if (route.view === 'screens' && route.screen && info) {
     return (
       <>
-        <TwinBoard info={info} head={head} base={base} login={login} mode={twinMode} onMode={setTwinMode} onBack={() => go({ view: 'screens' })} review={review} onComment={comment} versions={group.length > 1 ? { ids: group, onOpen: openScreen } : undefined} />
+        <TwinBoard info={info} head={head} base={base} login={login} mode={twinMode} onMode={setTwinMode} pill={pill(false)} review={review(true)} onComment={comment} versions={group.length > 1 ? { ids: group, onOpen: openScreen } : undefined} />
         {askBox}
         {toasts}
       </>
@@ -441,7 +446,7 @@ export function App() {
   const sideSeg = route.view !== 'screens' && <Seg label="Beside it" items={SIDE} value={side} onChange={setSide} />;
 
   return (
-    <div className="relative min-h-dvh overflow-x-hidden bg-desk-bg text-body-sm text-desk-ink">
+    <div className="dh-desk relative min-h-dvh overflow-x-hidden bg-desk-bg text-body-sm text-desk-ink">
       {route.view === 'screens' && <Sky />}
       <header className="relative z-30 flex flex-wrap items-center gap-2.5 p-4">
         {pill(false)}
@@ -458,7 +463,7 @@ export function App() {
       {route.view === 'tokens' && <Palette design={l.design} files={l.head.files} trees={trees} app={appIds} role={role} onRole={setRole} onScreen={openScreen} mode={side} />}
       {route.view === 'brand' && <BrandBoard design={l.design} files={l.head.files} screens={screens ?? []} trees={trees} onScreen={openScreen} mode={side} icon={looseItem?.kind === 'icon' ? looseItem.name : undefined} onIcon={(n) => setLoose(l.pending.find((i) => i.kind === 'icon' && i.name === n)?.id)} />}
       {(item || queued.length > 0) && (
-        <div role="region" aria-label="Review" className={`fixed bottom-5 left-1/2 z-20 flex -translate-x-1/2 items-center gap-2 rounded-xl p-2 whitespace-nowrap ${card}`}>{review}</div>
+        <div role="region" aria-label="Review" className={`fixed bottom-5 left-1/2 z-20 flex -translate-x-1/2 items-center gap-2 rounded-xl p-2 whitespace-nowrap ${card}`}>{review()}</div>
       )}
       {askBox}
       {toasts}

@@ -111,7 +111,7 @@ test('components, tokens and brand show their words or their file', async ({ pag
   await page.getByRole('group', { name: 'Beside it' }).getByRole('button', { name: 'Plain words' }).click();
   await expect(page.getByText('color.danger', { exact: true })).toBeVisible();
   await spaces(page).getByRole('button', { name: 'Brand' }).click();
-  await expect(page.getByText('In its own voice')).toBeVisible();
+  await expect(page.getByText(/, \d+ entries$/)).toBeVisible();
   await expect(page.getByRole('button', { name: 'minus' })).toBeVisible();
 });
 

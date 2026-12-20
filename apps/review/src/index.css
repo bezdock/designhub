@@ -120,3 +120,7 @@
 .dh-stamp { rotate: -4deg; animation: dh-stamp calc(var(--motion-duration-slow) * 1.6) var(--motion-ease-out) calc(var(--motion-duration-slow) * 4) both; }
 @keyframes dh-stamp { from { opacity: 0; scale: 1.4; } }
 @media (prefers-reduced-motion: reduce) { .dh-ruled, .dh-stamp { animation: none; } }
+
+/* the desk boards set text at the font's own line height; only blocks of prose ask for more with leading-* */
+.dh-desk :is(.text-micro, .text-kbd, .text-caption, .text-code, .text-body-sm, .text-body, .text-body-lg, .text-action, .text-title-sm, .text-name):not([class*="leading-"]),
+.dh-desk.text-body-sm { line-height: normal; }

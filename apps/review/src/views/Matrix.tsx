@@ -42,7 +42,7 @@ export function Matrix({ design, files, trees, name, onPick, onScreen, mode, log
 
   return (
     <div className="flex flex-wrap items-start gap-5 px-4 pt-2 pb-8">
-      <nav aria-label="Components" className={`dh-rise flex max-w-50 flex-[1_1_180px] flex-col gap-0.5 p-2 ${bar} rounded-row`}>
+      <nav aria-label="Components" className={`dh-rise flex max-w-54.5 flex-[1_1_198px] flex-col gap-0.5 p-2 ${bar} rounded-row`}>
         <span className="px-2.5 pt-2 pb-1.5 text-caption text-desk-muted">{list.length} components</span>
         {list.map((x) => (
           <button key={x.name} type="button" onClick={() => { onPick(x.name); setSel(undefined); }} aria-current={x.name === c.name || undefined}

@@ -5,6 +5,7 @@ import type { Tree } from '../lib/twin';
 import { card, mono, Status } from '../ui/Desk';
 import { SafeSvg } from '../ui/SafeSvg';
 import type { SideMode } from './Matrix';
+import { screenData } from './Twin';
 
 /** brand.md as sections: "## Voice" -> lines. The H1 and first paragraph are the name and tagline. */
 function brandOf(md: string) {
@@ -59,9 +60,21 @@ export function BrandBoard({ design, files, screens, trees, onScreen, mode, icon
   const home = Object.values(trees).flatMap((t) => t.nodes).find((n) => n.kind === 'tab' && n.args.includes('selected'))?.args.find((a) => a.startsWith('icon='))?.slice(5);
   const icon = design.icons.find((i) => i.name === home) ?? design.icons[0];
   const stamp = /"([^"]+)"/.exec(b.metaphor)?.[1];
+  // a real figure from the app's own sample data: the first list of amounts, added up
+  const total = useMemo(() => {
+    for (const s of screens) {
+      const d = screenData(files, s.id) as { name?: string; entries?: { amount?: string }[] };
+      const amounts = (d.entries ?? []).map((e) => e.amount ?? '').filter((a) => /\d/.test(a));
+      if (!amounts.length) continue;
+      const unit = amounts[0]!.replace(/[\d.,\s-]/g, '');
+      const sum = amounts.reduce((n, a) => n + Number(a.replace(/[^\d.-]/g, '')), 0);
+      return { label: `${d.name ? `${d.name}, ` : ''}${amounts.length} entries`, sum: `${unit}${sum.toFixed(2)}` };
+    }
+    return undefined;
+  }, [screens, files]);
   const font = tok('type.body.md')?.replace(/^[\d ]+px\/[\d.]+ /, '');
   const label = 'text-caption text-desk-muted';
-  const box = `dh-rise flex flex-[1_1_300px] flex-col gap-2.5 rounded-board border border-desk-rule bg-desk-panel p-4.5`;
+  const box = `dh-rise flex flex-[1_1_338px] flex-col gap-2.5 rounded-board border border-desk-rule bg-desk-panel p-4.5`;
 
   return (
     <div className="flex flex-wrap items-stretch gap-5 px-4 pt-2 pb-10">
@@ -69,14 +82,14 @@ export function BrandBoard({ design, files, screens, trees, onScreen, mode, icon
         <div aria-hidden className="absolute inset-0 flex flex-col justify-evenly">{Array.from({ length: 7 }, (_, i) => <span key={i} className="dh-ruled h-px" style={{ background: tok('color.border.default'), animationDelay: `${0.1 + i * 0.06}s` }} />)}</div>
         <div className="relative flex h-full flex-col gap-4.5 p-9">
           <div className="flex items-center gap-3.5">
-            <span className="flex size-14 items-center justify-center" style={{ borderRadius: tok('radius.control'), background: tok('color.action.primary'), color: tok('color.surface.default') }}>{icon && <SafeSvg svg={icon.svg} size={28} />}</span>
-            <span style={{ font: tok('type.display.xl') }}>{b.name}</span>
+            <span className="flex size-14 items-center justify-center rounded-mark" style={{ background: tok('color.action.primary'), color: tok('color.surface.default') }}>{icon && <SafeSvg svg={icon.svg} size={28} />}</span>
+            <span className="text-brand">{b.name}</span>
           </div>
-          <p className="m-0 max-w-115" style={{ font: tok('type.body.md'), color: tok('color.text.muted') }}>{b.tagline}</p>
+          <p className="m-0 max-w-115 text-lede" style={{ color: tok('color.text.muted') }}>{b.tagline}</p>
           <div className="flex-1" />
           <div className="flex flex-wrap items-end justify-between gap-4">
-            {b.say && <div className="flex flex-col gap-1"><span style={{ font: tok('type.label.md'), color: tok('color.text.muted') }}>In its own voice</span><span className="tabular-nums" style={{ font: tok('type.figure.md') }}>{b.say}</span></div>}
-            {stamp && <span className="dh-stamp border-2 px-4 py-2 uppercase" style={{ font: tok('type.heading.md'), borderRadius: tok('radius.control'), borderColor: tok('color.action.primary'), color: tok('color.action.primary') }}>{stamp}</span>}
+            {total && <div className="flex flex-col gap-1"><span className="text-body" style={{ color: tok('color.text.muted') }}>{total.label}</span><span className="text-figure-lg tabular-nums">{total.sum}</span></div>}
+            {stamp && <span className="dh-stamp rounded-stamp border-2 px-4 py-2 text-stamp" style={{ borderColor: tok('color.action.primary'), color: tok('color.action.primary') }}>{stamp.toUpperCase()}</span>}
           </div>
         </div>
       </div>
@@ -105,7 +118,7 @@ export function BrandBoard({ design, files, screens, trees, onScreen, mode, icon
           </div>
         </>
       ) : (
-        <div className={`${box} flex-[2_1_620px] gap-0 p-0`} style={{ animationDelay: '.08s' }}>
+        <div className={`${box.replace("flex-[1_1_338px]", "flex-[2_1_620px]")} gap-0 p-0`} style={{ animationDelay: '.08s' }}>
           <div className="flex h-11 items-center border-b border-desk-rule px-3.5"><span className={mono}>design/brand.md</span><span className="ml-auto text-caption text-desk-muted">Approved by you, read by every agent</span></div>
           <div className="overflow-auto py-2.5">{md.replace(/\n$/, '').split('\n').map((l, i) => <div key={i} className="flex h-5.5 min-w-max items-center"><span className={`w-9 shrink-0 pr-2.5 text-right text-desk-muted ${mono}`}>{i + 1}</span><span className={`whitespace-pre ${mono} ${l.startsWith('#') ? 'font-medium' : ''}`}>{l}</span></div>)}</div>
         </div>
@@ -134,7 +147,7 @@ export function BrandBoard({ design, files, screens, trees, onScreen, mode, icon
         </div>
       )}
       {design.icons.length > 0 && (
-        <div className={`${box} flex-[1_1_100%]`} style={{ animationDelay: '.3s' }}>
+        <div className={box.replace("flex-[1_1_338px]", "basis-full")} style={{ animationDelay: '.3s' }}>
           <span className={label}>Icons, {design.icons.length}</span>
           <div className="flex flex-wrap gap-2">
             {design.icons.map((ic) => {

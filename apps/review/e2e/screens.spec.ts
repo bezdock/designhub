@@ -39,11 +39,12 @@ test('a reviewer comments on a part and resolves another; both land in one commi
   await page.goto('/app/screens/ledger?demo');
   const panel = page.getByRole('region', { name: 'In plain words' });
   await panel.getByText('Balance', { exact: true }).hover();
-  await panel.getByRole('button', { name: 'Comment on this part' }).click();
-  await panel.getByLabel('Comment on Balance').fill('Name who owes you next to the figure.');
-  await panel.getByRole('button', { name: 'Queue' }).click();
+  await page.getByRole('button', { name: 'Comment on this part' }).click();
+  await page.getByLabel('Comment on Balance').fill('Name who owes you next to the figure.');
+  await page.getByRole('button', { name: 'Queue' }).click();
   await expect(page.getByRole('region', { name: 'Review' })).toContainText('1 queued');
-  await page.getByRole('button', { name: 'All screens' }).click();
+  await page.getByRole('button', { name: /ledgerline/ }).click();
+  await page.getByRole('menuitem', { name: /All screens/ }).click();
   await page.getByRole('button', { name: 'Resolve comment' }).click();
   await expect(page.getByText('Resolved when you submit')).toBeVisible();
   await page.getByRole('region', { name: 'Review' }).getByRole('button', { name: 'Submit review' }).click();

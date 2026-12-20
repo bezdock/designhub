@@ -132,6 +132,9 @@ export function Journey({ loaded, screens, focus, queued, login, onOpen, onAnswe
   const xrayCount = xray ? uses.get(xray)?.size ?? 0 : 0;
   const comment = part && commentsOf(loaded.head.files).find((c) => c.on === `${focus}${part.ref.startsWith('#') ? part.ref : `#${part.ref}`}` && c.status !== 'resolved');
   const question = useMemo(() => openQuestion(loaded.head.files), [loaded.head.files]);
+  const resolveBtn = comment && (resolving.has(comment.id)
+    ? <span className="text-desk-muted">Resolved when you submit</span>
+    : <button type="button" onClick={() => onResolve(comment.id)} className="text-desk-muted underline-offset-2 hover:text-desk-ink hover:underline">Resolve comment</button>);
 
   if (!lay) return <div className="p-6 pt-24 text-desk-muted">No screens yet.</div>;
   const fp = pos.get(lay.focus)!;
@@ -203,11 +206,9 @@ export function Journey({ loaded, screens, focus, queued, login, onOpen, onAnswe
             <div className={`flex flex-col gap-2.5 p-3.5 ${card}`}>
               <div className="flex items-center gap-2">{part.change && <Pin n={1} />}<span className="font-medium">{focus}{part.ref.startsWith('#') ? part.ref : `#${part.ref}`}</span>
                 {comment && <span className="ml-auto text-caption text-desk-muted">{comment.by === login ? 'You' : comment.by}, {shortDate(comment.at)}</span>}</div>
-              {comment ? <p className="m-0">{comment.text.split(/(?<=\.)\s/).filter((x) => !/^like /i.test(x)).join(' ').replace(/, like "[^"]+",/, '')}</p> : <p className="m-0 text-desk-muted">{part.words}</p>}
-              {part.change && <div className="flex flex-col gap-1 border-t border-desk-rule pt-2.5"><span className="text-caption text-desk-muted">Agent, in this pull request</span><span>{part.change}.</span></div>}
-              {comment && (resolving.has(comment.id)
-                ? <span className="text-caption text-desk-muted">Resolved when you submit</span>
-                : <button type="button" onClick={() => onResolve(comment.id)} className="w-fit text-caption text-desk-muted underline-offset-2 hover:text-desk-ink hover:underline">Resolve comment</button>)}
+              {comment ? <p className="m-0 leading-(--text-body-sm--line-height)">{comment.text.split(/(?<=\.)\s/).filter((x) => !/^like /i.test(x)).join(' ').replace(/, like "[^"]+",/, '')}</p> : <p className="m-0 leading-(--text-body-sm--line-height) text-desk-muted">{part.words}</p>}
+              {part.change && <div className="flex flex-col gap-1 border-t border-desk-rule pt-2.5"><span className="flex text-caption text-desk-muted">Agent, in this pull request{comment && <span className="ml-auto">{resolveBtn}</span>}</span><span className="leading-(--text-body-sm--line-height)">{part.change}.</span></div>}
+              {comment && !part.change && <span className="text-caption">{resolveBtn}</span>}
             </div>
             <Inspect part={part} tree={trees[focus]} onOpen={() => onOpen(focus)} />
           </div>
@@ -216,13 +217,13 @@ export function Journey({ loaded, screens, focus, queued, login, onOpen, onAnswe
         {question && (
           <div className={`dh-rise absolute flex w-[300px] flex-col gap-2.5 p-3.5 ${card}`} style={{ left: 1110, top: 580, animationDelay: '.4s' }}>
             <span className="text-caption text-desk-muted">The agent asks, about {question.topic}</span>
-            <span className="font-medium">{question.text}</span>
+            <span className="font-medium leading-(--text-body-sm--line-height)">{question.text}</span>
             <div className="flex flex-col gap-1.5">
               {question.options.map((o, i) => {
                 const picked = answered[question.id] === i;
                 return <button key={o} type="button" aria-pressed={picked} onClick={() => onAnswer(question.id, i)}
                   className={`flex justify-between gap-2 rounded-tab border px-2.5 py-2 text-left ${picked || (answered[question.id] === undefined && i === question.recommended) ? 'border-desk-signal' : 'border-desk-rule'} ${picked ? 'bg-desk-raise' : ''}`}>
-                  {o}{i === question.recommended && <span className="text-caption text-desk-signal-text">{picked ? 'Queued' : 'Suggested'}</span>}{picked && i !== question.recommended && <span className="text-caption text-desk-muted">Queued</span>}
+                  {o}{i === question.recommended && <span className="shrink-0 text-caption text-desk-signal-text">{picked ? 'Queued' : 'Suggested'}</span>}{picked && i !== question.recommended && <span className="text-caption text-desk-muted">Queued</span>}
                 </button>;
               })}
             </div>

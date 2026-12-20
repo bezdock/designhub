@@ -104,7 +104,7 @@ export function Palette({ design, files, trees, app, role, onRole, onScreen, mod
   return (
     <>
       <div className="flex flex-wrap items-start gap-5 px-4 pt-2 pb-5">
-        <div className={`dh-rise flex max-w-75 flex-[1_1_260px] flex-col gap-3.5 rounded-xl border border-desk-rule bg-desk-panel p-3.5`}>
+        <div className={`dh-rise flex max-w-82.5 flex-[1_1_290px] flex-col gap-3.5 rounded-xl border border-desk-rule bg-desk-panel p-3.5`}>
           <span className="text-caption text-desk-muted">Palette</span>
           {ramps.map(([name, steps]) => (
             <div key={name} className="flex flex-col gap-1.5">
@@ -122,7 +122,7 @@ export function Palette({ design, files, trees, app, role, onRole, onScreen, mod
           ))}
         </div>
 
-        <div className="dh-rise flex min-w-0 flex-[999_1_420px] flex-col rounded-xl border border-desk-rule bg-desk-panel p-2" style={{ animationDelay: '.06s' }}>
+        <div className="dh-rise flex min-w-0 flex-[999_1_438px] flex-col rounded-xl border border-desk-rule bg-desk-panel p-2" style={{ animationDelay: '.06s' }}>
           <div className="grid grid-cols-[minmax(150px,1.3fr)_minmax(0,1fr)_minmax(0,1fr)] gap-2 px-2.5 py-2 text-caption text-desk-muted"><span>Role</span><span>Light</span><span>Dark</span></div>
           {roles.map((r) => (
             <button key={r.name} type="button" onClick={() => onRole(r.name)} aria-pressed={r.name === cur?.name}
@@ -140,7 +140,7 @@ export function Palette({ design, files, trees, app, role, onRole, onScreen, mod
 
       <div className="flex flex-wrap gap-5 px-4 pb-10">
         {types.length > 0 && (
-          <div className="dh-rise flex flex-[2_1_420px] flex-col gap-2.5 rounded-xl border border-desk-rule bg-desk-panel p-3.5" style={{ animationDelay: '.18s' }}>
+          <div className="dh-rise flex flex-[2_1_450px] flex-col gap-2.5 rounded-xl border border-desk-rule bg-desk-panel p-3.5" style={{ animationDelay: '.18s' }}>
             <span className="text-caption text-desk-muted">Type{family ? `, ${family}` : ''}</span>
             {types.map((t) => (
               <div key={t.name} className="grid grid-cols-[140px_minmax(0,1fr)] items-baseline gap-3 border-t border-desk-rule py-1">
@@ -150,13 +150,13 @@ export function Palette({ design, files, trees, app, role, onRole, onScreen, mod
             ))}
           </div>
         )}
-        <div className="dh-rise flex flex-[1_1_260px] flex-col gap-2 rounded-xl border border-desk-rule bg-desk-panel p-3.5" style={{ animationDelay: '.22s' }}>
+        <div className="dh-rise flex flex-[1_1_290px] flex-col gap-2 rounded-xl border border-desk-rule bg-desk-panel p-3.5" style={{ animationDelay: '.22s' }}>
           <span className="text-caption text-desk-muted">Space and radius</span>
           {spaces.map((s) => <div key={s.n} className="flex items-center gap-2.5"><span className={`w-14 ${mono}`}>{s.n}</span><span className="h-2.5 rounded-sm bg-desk-wire" style={{ width: (parseFloat(s.v) / max) * 128 }} /><span className="text-caption text-desk-muted">{px(s.v)}</span></div>)}
           <div className="flex gap-2.5 pt-1.5">{radii.map((r) => <div key={r.n} className="flex flex-col items-center gap-1"><span className="size-11 border-[1.5px] border-desk-ink" style={{ borderRadius: r.v }} /><span className="text-caption text-desk-muted">{r.n} {parseFloat(r.v)}</span></div>)}</div>
         </div>
         {motions.length > 0 && (
-          <div className="dh-rise flex flex-[1_1_260px] flex-col gap-3 rounded-xl border border-desk-rule bg-desk-panel p-3.5" style={{ animationDelay: '.26s' }}>
+          <div className="dh-rise flex flex-[1_1_290px] flex-col gap-3 rounded-xl border border-desk-rule bg-desk-panel p-3.5" style={{ animationDelay: '.26s' }}>
             <span className="text-caption text-desk-muted">Motion</span>
             {motions.slice(0, 2).map((m) => (
               <div key={m.n} className="flex flex-col gap-1.5">
