@@ -192,6 +192,19 @@
           "by": "agent"
         }
       }
+    },
+    "chip": {
+      "$value": {
+        "value": 7,
+        "unit": "px"
+      },
+      "$description": "A mono chip: screen and component names on the desk",
+      "$extensions": {
+        "designhub": {
+          "status": "in_review",
+          "by": "agent"
+        }
+      }
     }
   },
   "size": {

@@ -74,7 +74,8 @@ export function Palette({ design, files, trees, app, role, onRole, onScreen, mod
       if (!m.has(g[1]!)) m.set(g[1]!, []);
       m.get(g[1]!)!.push({ step: g[2]!, css: resolveCss(light, t.name)?.css ?? '', name: short(t.name) });
     }
-    return [...m.entries()];
+    // darkest first, as the canvas reads a ramp
+    return [...m.entries()].map(([k, v]) => [k, v.toSorted((a, b) => Number(b.step) - Number(a.step))] as const);
   }, [all, light]);
   // type tokens with a sample from the first screen that uses each
   const types = useMemo(() => {

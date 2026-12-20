@@ -70,9 +70,12 @@ test('decisions queue until the review is submitted as one commit', async ({ pag
 test('ask for changes writes a review note without leaving the board', async ({ page }) => {
   await page.goto('/app/review/icon/minus?demo');
   await expect(dock(page)).toContainText('minus');
-  await page.keyboard.press('r');
   const note = page.getByLabel(/What should the agent change in/);
-  await expect(note).toBeFocused();
+  // the keys attach once the board has loaded the item
+  await expect(async () => {
+    await page.keyboard.press('r');
+    await expect(note).toBeFocused({ timeout: 500 });
+  }).toPass();
   await note.fill('Stroke ends look heavy at 16px; use 1.5 stroke.');
   await page.keyboard.press('Control+Enter');
   await expect(dock(page)).toContainText('1 queued');

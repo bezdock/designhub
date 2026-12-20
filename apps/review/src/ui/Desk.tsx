@@ -5,7 +5,7 @@ import { applyTheme, usePageDark } from '../lib/theme';
 export const card = 'rounded-row border border-desk-rule bg-desk-panel shadow-float';
 export const bar = 'rounded-lg border border-desk-rule bg-desk-panel';
 export const mono = 'font-mono text-code';
-export const chip = 'rounded-tab border border-desk-rule bg-desk-raise px-2 py-1 font-mono text-code text-desk-ink';
+export const chip = 'rounded-chip border border-desk-rule bg-desk-raise px-2 py-1 font-mono text-code text-desk-ink';
 
 /** Dots and faint lines behind the screens board, as on the canvas. */
 export function Sky({ id = 'dh-sky' }: { id?: string }) {

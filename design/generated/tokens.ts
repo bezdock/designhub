@@ -110,6 +110,7 @@ export const tokens = {
   "radius.2xl": "var(--radius-2xl)",
   "radius.board": "var(--radius-board)",
   "radius.button": "var(--radius-button)",
+  "radius.chip": "var(--radius-chip)",
   "radius.control": "var(--radius-control)",
   "radius.device": "var(--radius-device)",
   "radius.key": "var(--radius-key)",

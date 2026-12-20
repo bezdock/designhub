@@ -1,5 +1,5 @@
 import type { ReviewItem } from '@designhub/format/core';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { DemoSource } from './lib/demo';
 import { readImport } from './lib/importLink';
 import { GitHubSource } from './lib/github';
@@ -281,8 +281,6 @@ export function App() {
     return () => window.removeEventListener('keydown', onKey);
   }, [move, approve, unqueue, submit, entry, item, asking, menu, route.screen, go]);
 
-  const askRef = useRef<HTMLTextAreaElement>(null);
-  useEffect(() => { if (asking) askRef.current?.focus(); }, [asking]);
 
   if (source === undefined) return <LoadingInbox />;
   if (!source) {
@@ -318,7 +316,7 @@ export function App() {
   const pill = (short: boolean) => (
     <div className="relative">
       <button type="button" aria-expanded={menu} aria-haspopup="menu" onClick={() => setMenu((m) => !m)}
-        className={`flex items-center gap-2.5 px-3.5 py-2.5 ${short ? '' : `${card} shadow-none`}`}>
+        className={`flex items-center gap-2.5 px-3.5 py-2.5 ${short ? '' : `${card.replace('rounded-row', 'rounded-lg')} shadow-none`}`}>
         <Mark size={20} /><span className="font-semibold">{repoName || 'DesignHub'}</span>
         <span className="text-desk-muted">{short ? prWords.replace('Pull request', 'PR') : `${prWords}${route.view === 'screens' && l?.target.kind === 'pr' && !route.screen ? `, by ${pending.some((i) => i.by !== 'agent') ? 'you and the agent' : 'the agent'}` : ''}`}</span>
       </button>
@@ -377,7 +375,7 @@ export function App() {
   const askBox = asking && item && (
     <form onSubmit={(e) => { e.preventDefault(); reject(); }} className={`fixed bottom-24 left-1/2 z-40 flex w-[min(30rem,calc(100vw-2rem))] -translate-x-1/2 flex-col gap-2 p-3 text-body-sm text-desk-ink ${card}`}>
       <label htmlFor="ask" className="text-desk-muted">What should the agent change in <span className="font-mono text-desk-ink">{item.name}</span>?</label>
-      <textarea id="ask" ref={askRef} value={note} onChange={(e) => setNote(e.target.value)} rows={3} className="resize-none rounded-tab border border-desk-rule bg-desk-raise p-2.5 outline-none focus:border-desk-signal"
+      <textarea id="ask" autoFocus value={note} onChange={(e) => setNote(e.target.value)} rows={3} className="resize-none rounded-tab border border-desk-rule bg-desk-raise p-2.5 outline-none focus:border-desk-signal"
         onKeyDown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) reject(); if (e.key === 'Escape') setAsking(false); }} />
       <div className="flex justify-end gap-2">
         <button type="button" onClick={() => setAsking(false)} className="h-9 rounded-button px-3 text-desk-muted">Cancel</button>
