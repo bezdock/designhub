@@ -3,11 +3,12 @@
 //! and reads the JSON reply at `dh_out_ptr()` / `dh_out_len()`.
 //!
 //! Request: `{"cmd": "...", "files": {path: text}, ...}`. Commands:
-//! - `screens` -> `[{id, kind, status, states, platforms, variant_of}]`
+//! - `screens` -> `[{id, kind, status, states, platforms, variant_of, title, goal, entry}]`
 //! - `check` -> `[{file, line, rule, msg, warn}]`
 //! - `render` `{id, state?, platform?, theme?, tokens_css?, frame?}` -> `{html}`
 //! - `prototype` `{id, ...same}` -> `{html}`
 //! - `diff` `{id, base: {path: text}}` -> `{lines}`
+//! - `tree` `{id}` -> `{nodes, handlers, overrides}`: each node with its path, source lines and handlers, for tying file lines to rendered parts
 use designhub_core::{design::Design, diff, drift, gen, render, validate};
 use serde_json::{json, Value};
 use std::cell::RefCell;
@@ -64,7 +65,8 @@ fn call(req: &Value) -> Result<Value, String> {
                 .chain(d.patterns.iter())
                 .map(|(id, x)| {
                     json!({ "id": id, "kind": x.kind, "status": x.status, "states": x.all_states(), "platforms": x.platforms(),
-                            "variant_of": x.variant_of().map(|v| v.0), "title": x.head_word("title"), "goal": x.goal })
+                            "variant_of": x.variant_of().map(|v| v.0), "title": x.head_word("title"), "goal": x.goal,
+                            "entry": x.has_flag("entry") })
                 })
                 .collect(),
         )),
@@ -91,6 +93,26 @@ fn call(req: &Value) -> Result<Value, String> {
             let id = s(req, "id").ok_or("id is required")?;
             let base = Design::from_files(files_of(&req["base"]));
             Ok(json!({ "lines": diff::tree_diff(&base, &d, id) }))
+        }
+        "tree" => {
+            let id = s(req, "id").ok_or("id is required")?;
+            let sc = d.expanded(id).ok_or(format!("no screen {id}"))?;
+            let h = |x: &designhub_core::screen::Handler| json!({ "event": x.event_label(), "action": x.action_label(), "verb": x.verb, "target": x.target, "line": x.line });
+            let nodes: Vec<Value> = sc
+                .nodes
+                .iter()
+                .map(|n| {
+                    json!({ "path": n.path, "id": n.id, "explicit": n.explicit, "kind": n.kind, "args": n.args.iter().map(|t| t.to_string()).collect::<Vec<_>>(),
+                            "conds": n.conds, "parent": n.parent, "line": n.line, "end_line": n.end_line, "depth": n.depth, "comment": n.comment,
+                            "handlers": n.handlers.iter().map(h).collect::<Vec<_>>() })
+                })
+                .collect();
+            let overrides: Vec<Value> = sc
+                .overrides
+                .iter()
+                .map(|o| json!({ "conds": o.conds, "target": o.target, "args": o.args.iter().map(|t| t.to_string()).collect::<Vec<_>>(), "line": o.line }))
+                .collect();
+            Ok(json!({ "nodes": nodes, "handlers": sc.handlers.iter().map(h).collect::<Vec<_>>(), "overrides": overrides }))
         }
         "gen" => {
             let ids: Vec<String> = req["ids"].as_array().map(|a| a.iter().filter_map(|v| v.as_str().map(String::from)).collect()).unwrap_or_default();

@@ -27,9 +27,14 @@ function shortSha(s: string) {
 
 const j = (v: unknown) => `${JSON.stringify(v, null, 2)}\n`;
 
-/** A pull request an agent might open: new badge, card fixed per review, a moss tweak, a new icon. */
+/** A pull request an agent might open: the balance label named per review, new badge, card fixed per review, a moss tweak, a new icon. */
 function demoHead(base: Record<string, string>): Record<string, string> {
   const files = { ...base };
+  files['design/screens/ledger.screen'] = files['design/screens/ledger.screen']!.replace('color.text.muted "You are owed"', 'color.text.muted {.owed}');
+  const ledger = JSON.parse(files['design/fixtures/ledger.json']!);
+  ledger.default.owed = 'Ben and Chloe owe you';
+  ledger.empty.owed = 'Nothing owed yet';
+  files['design/fixtures/ledger.json'] = j(ledger);
   const card = JSON.parse(files['design/components/card.contract.json']!);
   card.tokens['root.border'] = '{color.border.default}';
   card.$extensions.designhub = { status: 'in_review', by: 'agent', note: card.$extensions.designhub.note };
@@ -84,7 +89,7 @@ export class DemoSource implements Source {
   async repos() { return [this.repo]; }
   async targets(): Promise<Target[]> {
     return [
-      { repo: this.repo, kind: 'pr', ref: 'agent/ledger-badges', number: 7, title: 'Add badge, fix card border per review', baseRef: 'main', writable: true, updatedAt: new Date(Date.now() - 12 * 60000).toISOString() },
+      { repo: this.repo, kind: 'pr', ref: 'agent/ledger-badges', number: 12, title: 'Name who owes you, add a badge, fix the card border', baseRef: 'main', writable: true, updatedAt: new Date(Date.now() - 12 * 60000).toISOString() },
       { repo: this.repo, kind: 'branch', ref: 'main', title: 'main', writable: true },
     ];
   }

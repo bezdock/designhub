@@ -140,6 +140,45 @@
         "unit": "px"
       },
       "$description": "The screen inside a phone frame"
+    },
+    "tab": {
+      "$value": {
+        "value": 9,
+        "unit": "px"
+      },
+      "$description": "A tab inside a segmented bar (12px bar, 3px inset)",
+      "$extensions": {
+        "designhub": {
+          "status": "in_review",
+          "by": "agent"
+        }
+      }
+    },
+    "button": {
+      "$value": {
+        "value": 10,
+        "unit": "px"
+      },
+      "$description": "Dock and top bar buttons",
+      "$extensions": {
+        "designhub": {
+          "status": "in_review",
+          "by": "agent"
+        }
+      }
+    },
+    "phone": {
+      "$value": {
+        "value": 22,
+        "unit": "px"
+      },
+      "$description": "A rendered phone screen on the board",
+      "$extensions": {
+        "designhub": {
+          "status": "in_review",
+          "by": "agent"
+        }
+      }
     }
   },
   "size": {

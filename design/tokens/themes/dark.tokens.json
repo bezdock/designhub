@@ -78,6 +78,58 @@
     },
     "status-draft": {
       "$value": "{color.carbon.400}"
+    },
+    "desk-bg": {
+      "$value": "{color.desk.dark-bg}",
+      "$description": "Board background behind every space"
+    },
+    "desk-panel": {
+      "$value": "{color.desk.dark-panel}",
+      "$description": "Cards, bars and the dock"
+    },
+    "desk-raise": {
+      "$value": "{color.desk.dark-raise}",
+      "$description": "Selected tab, hovered row, chip fill"
+    },
+    "desk-rule": {
+      "$value": "{color.desk.dark-rule}",
+      "$description": "Card borders and dividers"
+    },
+    "desk-ink": {
+      "$value": "{color.desk.dark-ink}",
+      "$description": "Text and the Submit fill"
+    },
+    "desk-muted": {
+      "$value": "{color.desk.dark-muted}",
+      "$description": "Secondary text, idle tabs"
+    },
+    "desk-signal": {
+      "$value": "{color.desk.dark-signal}",
+      "$description": "Live, selected or in review: rings, tethers, badges"
+    },
+    "desk-signal-text": {
+      "$value": "{color.desk.dark-signal-text}",
+      "$description": "Signal as text, such as In review"
+    },
+    "desk-ok": {
+      "$value": "{color.desk.dark-ok}",
+      "$description": "Approve and passing checks"
+    },
+    "desk-no": {
+      "$value": "{color.desk.dark-no}",
+      "$description": "Ask for changes"
+    },
+    "desk-wire": {
+      "$value": "{color.desk.dark-wire}",
+      "$description": "Idle tethers and journey edges"
+    },
+    "desk-star": {
+      "$value": "{color.desk.dark-star}",
+      "$description": "Dots in the board background"
+    },
+    "desk-on-signal": {
+      "$value": "{color.desk.light-panel}",
+      "$description": "Numbers and words on a signal fill, white in both themes"
     }
   },
   "shadow": {
@@ -212,6 +264,30 @@
           "inset": true
         }
       ]
+    },
+    "float": {
+      "$value": [
+        {
+          "color": "{color.desk.dark-shadow}",
+          "offsetX": {
+            "value": 0,
+            "unit": "px"
+          },
+          "offsetY": {
+            "value": 14,
+            "unit": "px"
+          },
+          "blur": {
+            "value": 40,
+            "unit": "px"
+          },
+          "spread": {
+            "value": 0,
+            "unit": "px"
+          }
+        }
+      ],
+      "$description": "Cards, phones and the dock floating on the board"
     }
   }
 }

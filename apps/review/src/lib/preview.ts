@@ -3,8 +3,10 @@ import type { CSSProperties } from 'react';
 import { type Contract, resolveCss, type TokenSet } from './model';
 
 export interface PartPreview { name: string; style: CSSProperties }
-export interface Cell { root: CSSProperties; parts: PartPreview[]; styled: boolean }
-export interface Matrix { axis?: string; variants: string[]; states: string[]; cell: (variant: string | undefined, state: string) => Cell }
+export interface Cell { root: CSSProperties; parts: PartPreview[]; styled: boolean; loading: boolean }
+/** A contract token that styles a cell: `primary.root.bg@hover` -> part root, prop bg, ref color.action.primary-hover. */
+export interface Use { key: string; part: string; prop: string; ref: string; text: string }
+export interface Matrix { axis?: string; variants: string[]; states: string[]; cell: (variant: string | undefined, state: string) => Cell; uses: (variant: string | undefined, state: string) => Use[] }
 
 /** Pick the prop that becomes the matrix rows: "variant" if present, else the first enum prop. */
 function variantAxis(c: Contract): { axis?: string; values: string[]; defaults: Set<string> } {
@@ -46,8 +48,12 @@ export function componentMatrix(c: Contract, set: TokenSet): Matrix {
   const { axis, values, defaults } = variantAxis(c);
   const parsed = Object.entries(c.tokens).flatMap(([k, ref]) => {
     const key = parseContractKey(k);
-    return key ? [{ ...key, ref: ref.slice(1, -1) }] : [];
+    return key ? [{ ...key, key: k, ref: ref.slice(1, -1) }] : [];
   });
+  const rank = (t: (typeof parsed)[number]) => (t.variant ? 2 : 0) + (t.state ? 1 : 0);
+  const matching = (part: string | undefined, variant: string | undefined, state: string) => parsed
+    .filter((t) => (part === undefined || t.part === part) && (!t.state || t.state === state) && (!t.variant || t.variant === variant || defaults.has(t.variant)))
+    .sort((a, b) => rank(a) - rank(b));
   const parts = c.anatomy
     .map((a) => ({ name: a.replace(/\?$/, ''), optional: a.endsWith('?') }))
     .filter((p) => p.name !== 'root' && (!p.optional || parsed.some((t) => t.part === p.name)));
@@ -57,11 +63,7 @@ export function componentMatrix(c: Contract, set: TokenSet): Matrix {
     let styled = state === 'default';
     const styleFor = (part: string): CSSProperties => {
       const s: CSSProperties = {};
-      const rank = (t: (typeof parsed)[number]) => (t.variant ? 2 : 0) + (t.state ? 1 : 0);
-      const matching = parsed
-        .filter((t) => t.part === part && (!t.state || t.state === state) && (!t.variant || t.variant === variant || defaults.has(t.variant)))
-        .sort((a, b) => rank(a) - rank(b));
-      for (const t of matching) {
+      for (const t of matching(part, variant, state)) {
         const r = resolveCss(set, t.ref);
         if (!r) continue;
         if (t.state === state && state !== 'default') styled = true;
@@ -75,7 +77,16 @@ export function componentMatrix(c: Contract, set: TokenSet): Matrix {
       root.outlineOffset = 2;
       styled = true;
     }
-    return { root, parts: parts.map((p) => ({ name: p.name, style: styleFor(p.name) })), styled };
+    // as the renderer draws it: a spinner over a hidden label, so loading keeps the width
+    const loading = state === 'loading' && !!c.async;
+    if (loading) { root.position = 'relative'; styled = true; }
+    return { root, parts: parts.map((p) => ({ name: p.name, style: styleFor(p.name) })), styled, loading };
   };
-  return { ...(axis ? { axis } : {}), variants: values, states: c.states, cell };
+  /** The winning token per part and property: what the reviewer is approving for this cell. */
+  const uses = (variant: string | undefined, state: string): Use[] => {
+    const win = new Map<string, Use>();
+    for (const t of matching(undefined, variant, state)) win.set(`${t.part}.${t.prop}`, { key: t.key, part: t.part, prop: t.prop, ref: t.ref, text: resolveCss(set, t.ref)?.text ?? '' });
+    return [...win.values()];
+  };
+  return { ...(axis ? { axis } : {}), variants: values, states: c.states, cell, uses };
 }

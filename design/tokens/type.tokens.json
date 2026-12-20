@@ -193,6 +193,46 @@
         }
       },
       "$description": "Keyboard keys"
+    },
+    "name": {
+      "$value": {
+        "fontFamily": "{type.family.mono}",
+        "fontSize": {
+          "value": 22,
+          "unit": "px"
+        },
+        "fontWeight": 600,
+        "lineHeight": 1.2,
+        "letterSpacing": {
+          "value": -0.22,
+          "unit": "px"
+        }
+      },
+      "$description": "A component or screen name as the page title, in the file's own spelling",
+      "$extensions": {
+        "designhub": {
+          "status": "in_review",
+          "by": "agent"
+        }
+      }
+    },
+    "specimen": {
+      "$value": {
+        "fontFamily": "{type.family.sans}",
+        "fontSize": {
+          "value": 18,
+          "unit": "px"
+        },
+        "fontWeight": 500,
+        "lineHeight": 1.45
+      },
+      "$description": "A brand statement quoted on the Brand board",
+      "$extensions": {
+        "designhub": {
+          "status": "in_review",
+          "by": "agent"
+        }
+      }
     }
   }
 }

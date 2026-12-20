@@ -32,7 +32,7 @@ export async function core<T>(req: Record<string, unknown>): Promise<T> {
   return out;
 }
 
-export type ScreenInfo = { id: string; kind: 'screen' | 'pattern'; status: string; states: string[]; platforms: string[]; variant_of?: string; title?: string; goal?: string };
+export type ScreenInfo = { id: string; kind: 'screen' | 'pattern'; status: string; states: string[]; platforms: string[]; variant_of?: string; title?: string; goal?: string; entry?: boolean };
 export type CheckLine = { file: string; line: number; rule: string; msg: string; warn: boolean };
 
 /** design/ files only: the core needs nothing else. */
