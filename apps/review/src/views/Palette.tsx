@@ -171,7 +171,7 @@ export function Palette({ design, files, trees, app, role, onRole, onScreen, mod
   );
 }
 
-export function Reach({ role, reach, onScreen }: { role: string; reach: ReturnType<typeof useReach>; onScreen: (id: string) => void }) {
+function Reach({ role, reach, onScreen }: { role: string; reach: ReturnType<typeof useReach>; onScreen: (id: string) => void }) {
   return (
     <div className={`flex flex-col gap-3 rounded-xl p-3.5 ${card}`}>
       <span className="text-caption text-desk-muted">Everything it reaches</span>

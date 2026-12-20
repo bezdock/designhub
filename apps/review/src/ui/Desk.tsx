@@ -72,7 +72,7 @@ export const Pin = ({ n, className = '' }: { n: number | string; className?: str
 
 /** The spaces of a repo, as tabs on desktop and a tab bar on phones. */
 export type Space = 'screens' | 'components' | 'tokens' | 'brand';
-export const SPACES: { id: Space; label: string; icon: ReactNode }[] = [
+const SPACES: { id: Space; label: string; icon: ReactNode }[] = [
   { id: 'screens', label: 'Screens', icon: <><rect x="3" y="4" width="7" height="16" rx="2" /><rect x="14" y="4" width="7" height="16" rx="2" /></> },
   { id: 'components', label: 'Components', icon: <rect x="4" y="8" width="16" height="8" rx="3" /> },
   { id: 'tokens', label: 'Tokens', icon: <><circle cx="8" cy="8" r="4" /><circle cx="16" cy="16" r="4" /></> },

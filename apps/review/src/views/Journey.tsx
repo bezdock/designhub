@@ -26,7 +26,7 @@ export function useTrees(files: Record<string, string> | undefined, ids: string[
 }
 
 /** brief.md goals by id: the one-line caption under each screen. */
-export const goalsOf = (files: Record<string, string>) => new Map([...(files['design/brief.md'] ?? '').matchAll(/^- (g\d+): (.+)$/gm)].map((m) => [m[1]!, m[2]!.trim()]));
+const goalsOf = (files: Record<string, string>) => new Map([...(files['design/brief.md'] ?? '').matchAll(/^- (g\d+): (.+)$/gm)].map((m) => [m[1]!, m[2]!.trim()]));
 
 const W = 1440;
 const SLOTS = [{ x: 70, y: 250 }, { x: 290, y: 210 }];
@@ -236,7 +236,7 @@ export function Journey({ loaded, screens, focus, queued, login, onOpen, onAnswe
             {chips.map((c) => (
               <button key={c} ref={(el) => { chipRefs.current[c] = el; }} type="button" onMouseEnter={() => setXray(c)} onMouseLeave={() => setXray(undefined)} onFocus={() => setXray(c)} onBlur={() => setXray(undefined)} onClick={() => setXray(c)}
                 className={`flex items-center gap-1.5 rounded-tab border bg-desk-raise px-2.5 py-1.5 ${mono} ${xray === c ? 'border-desk-signal' : 'border-desk-rule'}`}>
-                <span aria-hidden className="size-2.5 rounded-[3px]" style={{ background: resolveCss(set, `color.${c}`)?.css }} />{c}
+                <span aria-hidden className="size-2.5 rounded-sm" style={{ background: resolveCss(set, `color.${c}`)?.css }} />{c}
               </button>
             ))}
             <span className="px-1.5 text-caption whitespace-nowrap text-desk-muted">{xray ? `On ${xrayCount} ${xrayCount === 1 ? 'screen' : 'screens'}` : 'Hover a token'}</span>
@@ -293,7 +293,7 @@ function Inspect({ part, tree, onOpen }: { part: Part; tree?: Tree | undefined; 
 
 export interface Question { id: string; topic: string; text: string; options: string[]; recommended: number }
 /** The first open design/questions/*.md: what the agent waits on. */
-export function openQuestion(files: Record<string, string>): Question | undefined {
+function openQuestion(files: Record<string, string>): Question | undefined {
   for (const [p, t] of Object.entries(files).sort()) {
     if (!/^design\/questions\/[^/]+\.md$/.test(p) || !/^status:[ \t]*open[ \t]*$/m.test(t)) continue;
     const body = t.replace(/^---[\s\S]*?---\n/, '').trim().split('\n');

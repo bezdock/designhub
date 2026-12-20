@@ -108,6 +108,7 @@
   --motion-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --motion-ease-standard: cubic-bezier(0.2, 0, 0, 1);
   --radius-2xl: 20px;
+  --radius-board: 18px;
   --radius-button: 10px;
   --radius-control: var(--radius-md);
   --radius-device: 30px;

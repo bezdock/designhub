@@ -114,3 +114,9 @@
 .dh-glide { animation: dh-glide calc(var(--motion-duration-slow) * 4) var(--motion-ease-standard) infinite alternate; }
 @keyframes dh-glide { from { left: var(--space-1); } to { left: calc(100% - var(--space-4)); } }
 @media (prefers-reduced-motion: reduce) { .dh-glide { animation: none; } }
+/* the brand specimen: ruled lines draw across, the stamp lands last */
+.dh-ruled { transform-origin: left; animation: dh-rule calc(var(--motion-duration-slow) * 3) var(--motion-ease-out) both; }
+@keyframes dh-rule { from { transform: scaleX(0); } }
+.dh-stamp { rotate: -4deg; animation: dh-stamp calc(var(--motion-duration-slow) * 1.6) var(--motion-ease-out) calc(var(--motion-duration-slow) * 4) both; }
+@keyframes dh-stamp { from { opacity: 0; scale: 1.4; } }
+@media (prefers-reduced-motion: reduce) { .dh-ruled, .dh-stamp { animation: none; } }

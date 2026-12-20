@@ -7,7 +7,7 @@ import { SafeSvg } from '../ui/SafeSvg';
 import type { SideMode } from './Matrix';
 
 /** brand.md as sections: "## Voice" -> lines. The H1 and first paragraph are the name and tagline. */
-export function brandOf(md: string) {
+function brandOf(md: string) {
   const name = /^# (.+)$/m.exec(md)?.[1]?.trim() ?? '';
   const tagline = md.replace(/^---[\s\S]*?---\n/, '').split(/\n## /)[0]!.split('\n').filter((l) => l && !l.startsWith('#')).join(' ').trim();
   const sections = new Map<string, string[]>();
@@ -58,22 +58,22 @@ export function BrandBoard({ design, files, screens, trees, onScreen, mode }: Pr
   const stamp = /"([^"]+)"/.exec(b.metaphor)?.[1];
   const font = tok('type.body.md')?.replace(/^[\d ]+px\/[\d.]+ /, '');
   const label = 'text-caption text-desk-muted';
-  const box = `dh-rise flex flex-[1_1_300px] flex-col gap-2.5 rounded-[18px] border border-desk-rule bg-desk-panel p-4.5`;
+  const box = `dh-rise flex flex-[1_1_300px] flex-col gap-2.5 rounded-board border border-desk-rule bg-desk-panel p-4.5`;
 
   return (
     <div className="flex flex-wrap items-stretch gap-5 px-4 pt-2 pb-10">
-      <div className="dh-rise relative min-h-85 flex-[2_1_520px] overflow-hidden rounded-[18px] shadow-float" style={{ background: tok('color.surface.default'), color: tok('color.text.default'), fontFamily: font }}>
+      <div className="dh-rise relative min-h-85 flex-[2_1_520px] overflow-hidden rounded-board shadow-float" style={{ background: tok('color.surface.default'), color: tok('color.text.default'), fontFamily: font }}>
         <div aria-hidden className="absolute inset-0 flex flex-col justify-evenly">{Array.from({ length: 7 }, (_, i) => <span key={i} className="dh-ruled h-px" style={{ background: tok('color.border.default'), animationDelay: `${0.1 + i * 0.06}s` }} />)}</div>
         <div className="relative flex h-full flex-col gap-4.5 p-9">
           <div className="flex items-center gap-3.5">
-            <span className="flex size-14 items-center justify-center rounded-[15px]" style={{ background: tok('color.action.primary'), color: tok('color.surface.default') }}>{icon && <SafeSvg svg={icon.svg} size={28} />}</span>
-            <span className="text-[40px] font-semibold tracking-[-0.03em]">{b.name}</span>
+            <span className="flex size-14 items-center justify-center" style={{ borderRadius: tok('radius.control'), background: tok('color.action.primary'), color: tok('color.surface.default') }}>{icon && <SafeSvg svg={icon.svg} size={28} />}</span>
+            <span style={{ font: tok('type.display.xl') }}>{b.name}</span>
           </div>
-          <p className="m-0 max-w-115 text-[18px] leading-7" style={{ color: tok('color.text.muted') }}>{b.tagline}</p>
+          <p className="m-0 max-w-115" style={{ font: tok('type.body.md'), color: tok('color.text.muted') }}>{b.tagline}</p>
           <div className="flex-1" />
           <div className="flex flex-wrap items-end justify-between gap-4">
-            {b.say && <div className="flex flex-col gap-1"><span className="text-[14px]" style={{ color: tok('color.text.muted') }}>In its own voice</span><span className="text-[26px] font-semibold tracking-[-0.02em] tabular-nums">{b.say}</span></div>}
-            {stamp && <span className="dh-stamp rounded-md border-[2.5px] px-4 py-2 text-[20px] font-semibold tracking-[.08em] uppercase" style={{ borderColor: tok('color.action.primary'), color: tok('color.action.primary') }}>{stamp}</span>}
+            {b.say && <div className="flex flex-col gap-1"><span style={{ font: tok('type.label.md'), color: tok('color.text.muted') }}>In its own voice</span><span className="tabular-nums" style={{ font: tok('type.figure.md') }}>{b.say}</span></div>}
+            {stamp && <span className="dh-stamp border-2 px-4 py-2 uppercase" style={{ font: tok('type.heading.md'), borderRadius: tok('radius.control'), borderColor: tok('color.action.primary'), color: tok('color.action.primary') }}>{stamp}</span>}
           </div>
         </div>
       </div>

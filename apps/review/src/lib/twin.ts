@@ -44,7 +44,7 @@ function eventWord(e: string, touch: boolean) {
 }
 
 /** "open sheet add-entry with=..." as words. */
-export function actionWords(h: Pick<Handler, 'verb' | 'target'>): string {
+function actionWords(h: Pick<Handler, 'verb' | 'target'>): string {
   const t = h.target ?? '';
   if (h.verb === 'back') return 'goes back';
   if (h.verb === 'open') {

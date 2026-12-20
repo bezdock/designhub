@@ -179,6 +179,19 @@
           "by": "agent"
         }
       }
+    },
+    "board": {
+      "$value": {
+        "value": 18,
+        "unit": "px"
+      },
+      "$description": "A card on the review desk",
+      "$extensions": {
+        "designhub": {
+          "status": "in_review",
+          "by": "agent"
+        }
+      }
     }
   },
   "size": {

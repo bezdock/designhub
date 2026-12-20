@@ -9,7 +9,7 @@ export type SideMode = 'words' | 'file';
 const PROP: Record<string, string> = { bg: 'Fill', fg: 'Label', color: 'Label', border: 'Border', radius: 'Radius', height: 'Height', 'padding-x': 'Padding', padding: 'Padding', type: 'Type', duration: 'Motion', shadow: 'Shadow', gap: 'Gap', size: 'Size' };
 const surface = (set: TokenSet) => ['color.surface.default', 'color.surface', 'color.bg.default', 'color.canvas'].map((n) => resolveCss(set, n)?.css).find(Boolean);
 const statusTone = (s: string) => (s === 'approved' ? 'text-desk-ok' : s === 'in_review' ? 'text-desk-signal-text' : 'text-desk-muted');
-export const statusWord = (s: string) => ({ approved: 'Approved', in_review: 'In review', draft: 'Draft', deprecated: 'Deprecated' })[s] ?? s;
+const statusWord = (s: string) => ({ approved: 'Approved', in_review: 'In review', draft: 'Draft', deprecated: 'Deprecated' })[s] ?? s;
 
 interface Props {
   design: Design;

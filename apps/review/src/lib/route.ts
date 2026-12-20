@@ -10,24 +10,33 @@ export function isLandingRoute(): boolean {
 /** Whether this browser has a session (the readable dh_in cookie). */
 export const signedIn = () => /(?:^|;\s*)dh_in=1/.test(document.cookie);
 
-export type View = 'inbox' | 'repos' | 'screens' | 'tokens' | 'icons' | 'components' | 'flows' | 'code' | 'start';
-/** Where the app is in its own address: /app/<view>, /app/review/<kind>/<name> and /app/screens/<screen> on the website, the same without /app on an app-only install. */
-/** item is `<kind>/<name>`, such as component/cta. */
-export interface AppRoute { view: View; item?: string; screen?: string }
-const VIEW_PATHS: View[] = ['repos', 'screens', 'tokens', 'icons', 'components', 'flows', 'code', 'start'];
+export type View = 'screens' | 'components' | 'tokens' | 'brand' | 'review' | 'start';
+/** Where the app is in its own address: /app/<view>, /app/screens/<screen>, /app/components/<name> and /app/review/<kind>/<name>
+ *  on the website, the same without /app on an app-only install. */
+export interface AppRoute { view: View; screen?: string; name?: string }
+const VIEWS: View[] = ['screens', 'components', 'tokens', 'brand', 'review', 'start'];
 
 const appBase = () => (document.documentElement.hasAttribute('data-dh-app-root') ? '' : '/app');
 
 export function readRoute(path = location.pathname): AppRoute {
   const rest = path.startsWith(appBase()) ? path.slice(appBase().length) : path;
-  const [head = '', id, name] = rest.split('/').filter(Boolean).map(decodeURIComponent);
-  if (head === 'review' && id && name) return { view: 'inbox', item: `${id}/${name}` };
-  if (VIEW_PATHS.includes(head as View)) return { view: head as View, ...(head === 'screens' && id ? { screen: id } : {}) };
-  return { view: 'inbox' };
+  const [head = '', a, b] = rest.split('/').filter(Boolean).map(decodeURIComponent);
+  // a review link from a check run or PR comment names the item: open the space it lives in
+  if (head === 'review' && a && b) {
+    if (a === 'screen') return { view: 'screens', screen: b };
+    if (a === 'component') return { view: 'components', name: b };
+    if (a === 'token' || a === 'tokens') return { view: 'tokens' };
+    return { view: 'screens' };
+  }
+  if (head === 'screens' && a) return { view: 'screens', screen: a };
+  if (head === 'components' && a) return { view: 'components', name: a };
+  if (VIEWS.includes(head as View)) return { view: head as View };
+  return { view: 'screens' };
 }
 
 /** The path for a route. The query (?demo) is kept, so the demo stays the demo. */
 export function routePath(r: AppRoute): string {
-  const tail = r.item ? `/review/${r.item.split('/').map(encodeURIComponent).join('/')}` : r.screen ? `/screens/${encodeURIComponent(r.screen)}` : r.view === 'inbox' ? '' : `/${r.view}`;
+  const tail = r.view === 'screens' ? (r.screen ? `/screens/${encodeURIComponent(r.screen)}` : '')
+    : r.view === 'components' && r.name ? `/components/${encodeURIComponent(r.name)}` : `/${r.view}`;
   return (appBase() + tail) || '/';
 }

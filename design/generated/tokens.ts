@@ -108,6 +108,7 @@ export const tokens = {
   "motion.ease.out": "var(--motion-ease-out)",
   "motion.ease.standard": "var(--motion-ease-standard)",
   "radius.2xl": "var(--radius-2xl)",
+  "radius.board": "var(--radius-board)",
   "radius.button": "var(--radius-button)",
   "radius.control": "var(--radius-control)",
   "radius.device": "var(--radius-device)",

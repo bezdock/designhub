@@ -1,6 +1,6 @@
 import { parseDesign, tokensCss } from '@designhub/format/core';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { core, designFiles } from '../lib/core';
+import { core, designFiles, type ScreenInfo } from '../lib/core';
 import { NO_BARS } from '../lib/near';
 import type { Tree } from '../lib/twin';
 
@@ -44,6 +44,18 @@ function hash(files: Record<string, string>) {
   h = (x >>> 0).toString(36);
   seen.set(files, h);
   return h;
+}
+
+/** The screens of a design folder, app screens first (patterns and variants are left out). */
+export function useScreens(files: Record<string, string> | undefined) {
+  const [list, setList] = useState<ScreenInfo[]>();
+  useEffect(() => {
+    if (!files) return;
+    let live = true;
+    core<ScreenInfo[]>({ cmd: 'screens', files }).then((l) => live && setList(l.filter((s) => s.kind === 'screen' && !s.variant_of)), () => live && setList([]));
+    return () => { live = false; };
+  }, [files]);
+  return list;
 }
 
 /** The node tree of a screen, with source lines: what Twin ties together. */

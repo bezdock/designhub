@@ -10,7 +10,7 @@ import type { Snapshot, Target } from './source';
 export interface DecisionInput { id: string; action: 'approve' | 'reject' | 'comment' | 'resolve' | 'answer'; note?: string; on?: string }
 
 /** Mark an open design/questions/<id>.md answered with option `pick`, as the agent's question file expects. */
-export function answerQuestion(files: Record<string, string>, id: string, pick: number): Record<string, string> {
+function answerQuestion(files: Record<string, string>, id: string, pick: number): Record<string, string> {
   if (!/^q-\d+$/.test(id)) throw new Error(`${id} is not a question id`);
   const p = `design/questions/${id}.md`;
   const src = files[p];
