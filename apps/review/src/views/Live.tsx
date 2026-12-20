@@ -20,18 +20,18 @@ export function useDesignFiles(all: Record<string, string> | undefined) {
 
 const cache = new Map<string, Promise<string>>();
 /** One screen rendered by the core. Cached per request, so boards with many cards render each once. */
-export function useScreenHtml(d: { files: Record<string, string>; css: string } | undefined, id: string | undefined, o: { state?: string; theme: Theme; platform?: string }) {
+export function useScreenHtml(d: { files: Record<string, string>; css: string } | undefined, id: string | undefined, o: { state?: string; theme: Theme; platform?: string; proto?: boolean }) {
   const [html, setHtml] = useState<string>();
   const [err, setErr] = useState<string>();
-  const key = d && id ? JSON.stringify([id, o.state ?? 'default', o.theme, o.platform ?? '', d.css.length, Object.keys(d.files).length]) : '';
+  const key = d && id ? JSON.stringify([id, o.state ?? 'default', o.theme, o.platform ?? '', !!o.proto, d.css.length, Object.keys(d.files).length]) : '';
   useEffect(() => {
     if (!d || !id) return;
     let live = true;
     const k = `${key}|${hash(d.files)}`;
-    if (!cache.has(k)) cache.set(k, core<{ html: string }>({ cmd: 'render', files: d.files, id, state: o.state ?? 'default', ...(o.platform ? { platform: o.platform } : {}), theme: o.theme, tokens_css: d.css, frame: false }).then((r) => r.html));
+    if (!cache.has(k)) cache.set(k, core<{ html: string }>({ cmd: o.proto ? 'prototype' : 'render', files: d.files, id, state: o.state ?? 'default', ...(o.platform ? { platform: o.platform } : {}), theme: o.theme, tokens_css: d.css, frame: false, ...(o.proto ? { player: '/proto-player.js' } : {}) }).then((r) => r.html));
     cache.get(k)!.then((h) => { if (live) { setHtml(h); setErr(undefined); } }, (e: Error) => { cache.delete(k); if (live) setErr(e.message); });
     return () => { live = false; };
-  }, [key, d, id, o.state, o.theme, o.platform]);
+  }, [key, d, id, o.state, o.theme, o.platform, o.proto]);
   return { html, err };
 }
 
@@ -46,13 +46,13 @@ function hash(files: Record<string, string>) {
   return h;
 }
 
-/** The screens of a design folder, app screens first (patterns and variants are left out). */
+/** The screens and patterns of a design folder, variants included. */
 export function useScreens(files: Record<string, string> | undefined) {
   const [list, setList] = useState<ScreenInfo[]>();
   useEffect(() => {
     if (!files) return;
     let live = true;
-    core<ScreenInfo[]>({ cmd: 'screens', files }).then((l) => live && setList(l.filter((s) => s.kind === 'screen' && !s.variant_of)), () => live && setList([]));
+    core<ScreenInfo[]>({ cmd: 'screens', files }).then((l) => live && setList(l), () => live && setList([]));
     return () => { live = false; };
   }, [files]);
   return list;
@@ -105,6 +105,17 @@ export function Live({ html, title, width = 390, height = 844, scale, screen, pa
         <iframe ref={frame} title={title} srcDoc={html + NO_BARS} sandbox="allow-same-origin" tabIndex={-1} aria-hidden
           className="pointer-events-none absolute top-0 left-0 origin-top-left border-0" style={{ width, height, transform: `scale(${scale})` }} />
       ) : <div className="dh-shimmer size-full" />}
+    </div>
+  );
+}
+
+/** The screen as a clickable prototype: taps, keys and sheets work. Scripts run in an opaque origin, so the page stays out of reach. */
+export function Proto({ html, title, width = 390, height = 844, scale }: { html?: string | undefined; title: string; width?: number; height?: number; scale: number }) {
+  return (
+    <div className="relative overflow-hidden" style={{ width: width * scale, height: height * scale }}>
+      {html
+        ? <iframe title={title} srcDoc={html} sandbox="allow-scripts" className="absolute top-0 left-0 origin-top-left border-0" style={{ width, height, transform: `scale(${scale})` }} />
+        : <div className="dh-shimmer size-full" />}
     </div>
   );
 }

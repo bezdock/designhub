@@ -68,6 +68,8 @@ export function App() {
   const [twinMode, setTwinMode] = useState<TwinMode>('words');
   const [side, setSide] = useState<SideMode>('words');
   const [role, setRole] = useState<string>();
+  /** an icon or flow picked by name: they have no space of their own, so the dock holds them */
+  const [loose, setLoose] = useState<string>();
   const [asking, setAsking] = useState(false);
   const [note, setNote] = useState('');
   const [menu, setMenu] = useState(false);
@@ -129,24 +131,34 @@ export function App() {
   const l = entry?.loaded;
   const head = useDesignFiles(l?.head.files);
   const base = useDesignFiles(l?.base?.files);
-  const screens = useScreens(head?.files);
+  const allScreens = useScreens(head?.files);
+  const screens = useMemo(() => allScreens?.filter((s) => s.kind === 'screen' && !s.variant_of), [allScreens]);
   const trees = useTrees(head?.files, useMemo(() => (screens ?? []).map((s) => s.id), [screens]));
-  const pending = useMemo(() => (l?.pending ?? []).filter((i) => !i.variantOf).toSorted((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind)), [l]);
+  const pending = useMemo(() => {
+    const changed = (i: ReviewItem) => Number(!(l?.base && l.base.files[i.path] !== l.head.files[i.path]));
+    return (l?.pending ?? []).filter((i) => !i.variantOf).toSorted((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind) || changed(a) - changed(b));
+  }, [l]);
   const appIds = useMemo(() => (screens ?? []).filter((s) => s.platforms.some((p) => p !== 'web')).map((s) => s.id), [screens]);
 
   // the item the dock acts on: whatever the current space shows
   const contracts = useMemo(() => (l?.design.contracts ?? []).filter((c) => c.data && !c.inherited), [l]);
   const [focusOverride, setFocusOverride] = useState<string>();
   useEffect(() => { setFocusOverride(undefined); }, [route.screen, entryKey]);
+  // the board opens on the screen this pull request changed, then on any app screen waiting
+  const appScreen = (i: ReviewItem) => i.kind === 'screen' && !!screens?.some((x) => x.id === i.name);
   const focus = route.screen ?? focusOverride
-    ?? pending.find((i) => i.kind === 'screen')?.name
+    ?? pending.find((i) => appScreen(i) && l?.base && l.base.files[i.path] !== l.head.files[i.path])?.name
+    ?? pending.find(appScreen)?.name
     ?? screens?.find((s) => s.entry)?.id ?? screens?.[0]?.id;
   const compName = route.name ?? pending.find((i) => i.kind === 'component')?.name ?? contracts[0]?.name;
-  const item = route.view === 'screens' ? pending.find((i) => i.kind === 'screen' && i.name === focus)
+  const looseId = loose ?? (route.view === 'brand' && route.name ? l?.pending.find((i) => i.kind === 'icon' && i.name === route.name)?.id : undefined);
+  const looseItem = looseId ? l?.pending.find((i) => i.id === looseId && (i.kind === 'icon' ? route.view === 'brand' : i.kind === 'flow' && route.view === 'screens' && !route.screen)) : undefined;
+  const item = looseItem ?? (route.view === 'screens' ? (l?.pending ?? []).find((i) => i.kind === 'screen' && i.name === focus)
     : route.view === 'components' ? pending.find((i) => i.kind === 'component' && i.name === compName)
       : route.view === 'tokens' ? pending.find((i) => (i.kind === 'token' && role && i.token === `color.${role}`)) ?? pending.find((i) => i.kind === 'tokens' || i.kind === 'token')
-        : undefined;
-  const position = item ? `${pending.indexOf(item) + 1} of ${pending.length}` : undefined;
+        : undefined);
+  const at = item ? pending.findIndex((i) => i.id === item.id || i.name === item.variantOf) : -1;
+  const position = at >= 0 ? `${at + 1} of ${pending.length}` : undefined;
   const queued = Object.values(queue);
   const isQueued = (it?: ReviewItem) => !!(it && entry && queue[qid(entry.key, it.id)]);
 
@@ -172,12 +184,15 @@ export function App() {
   /** j and k: the next item waiting, in the space it lives in. */
   const move = useCallback((d: number) => {
     if (!pending.length) return;
-    const i = item ? pending.indexOf(item) : -1;
+    const i = item ? pending.findIndex((x) => x.id === item.id || x.name === item.variantOf) : -1;
     const n = pending[Math.min(pending.length - 1, Math.max(0, i + d))]!;
     if (n.kind === 'screen') {
+      setLoose(undefined);
       if (route.screen) go({ view: 'screens', screen: n.name });
       else { go({ view: 'screens' }); setFocusOverride(n.name); }
-    } else go(n.kind === 'component' ? { view: 'components', name: n.name } : { view: 'tokens' });
+    } else if (n.kind === 'icon' || n.kind === 'flow') { go({ view: n.kind === 'icon' ? 'brand' : 'screens' }); setLoose(n.id); return; }
+    else go(n.kind === 'component' ? { view: 'components', name: n.name } : { view: 'tokens' });
+    setLoose(undefined);
   }, [pending, item, go, route.screen]);
 
   /** Queue decisions locally; nothing is written until "Submit review". */
@@ -223,7 +238,25 @@ export function App() {
     }
   }, [source, busy, queued, entries, entryKey, say]);
 
-  const approve = useCallback(() => { if (item) { queueUp(item, { action: 'approve' }); move(1); } }, [item, queueUp, move]);
+  const approve = useCallback(() => {
+    if (!item || !entry) return;
+    // one version of a screen is kept: picking it drops any other pick in its group
+    const group = item.variantOf ?? item.name;
+    for (const o of entry.loaded.pending) if (o !== item && o.kind === 'screen' && (o.name === group || o.variantOf === group)) unqueue(entry.key, o.id);
+    queueUp(item, { action: 'approve' });
+    // a phone stays on the screen, so Submit is in reach; a desk moves on to the next item
+    if (!phone && !item.variantOf && !(allScreens ?? []).some((s) => s.variant_of === item.name)) move(1);
+  }, [item, entry, allScreens, queueUp, unqueue, move, phone]);
+  const comment = useCallback((on: string, text: string) => {
+    if (!entry?.loaded.target.writable) return;
+    const id = `comment:${Date.now().toString(36)}`;
+    setQueue((q) => ({ ...q, [qid(entry.key, id)]: { key: entry.key, id, action: 'comment', on, note: text } }));
+    say(`Comment on ${on} queued`);
+  }, [entry, say]);
+  const resolve = useCallback((id: string) => {
+    if (!entry?.loaded.target.writable) return;
+    setQueue((q) => ({ ...q, [qid(entry.key, id)]: { key: entry.key, id, action: 'resolve' } }));
+  }, [entry]);
   const reject = useCallback(() => {
     if (!item || !note.trim()) return;
     queueUp(item, { action: 'reject', note: note.trim() });
@@ -356,7 +389,8 @@ export function App() {
     <ReviewDock name={item?.name} position={position} onAsk={() => setAsking(true)} onApprove={approve} queued={queued.length} onSubmit={() => void submit()} busy={busy} can={!!item && writable && !isQueued(item)} />
   );
   const queuedNames = new Set(queued.filter((x) => x.key === entry.key && x.action === 'approve').map((x) => l.pending.find((i) => i.id === x.id)?.name ?? ''));
-  const info = route.screen ? screens?.find((s) => s.id === route.screen) : undefined;
+  const info = route.screen ? allScreens?.find((s) => s.id === route.screen) : undefined;
+  const group = info ? (allScreens ?? []).filter((s) => s.id === (info.variant_of ?? info.id) || s.variant_of === (info.variant_of ?? info.id)).map((s) => s.id) : [];
 
   if (phone) {
     const phoneReview = {
@@ -382,7 +416,7 @@ export function App() {
                   <Seg label="Beside it" items={SIDE} value={side} onChange={setSide} className="mx-3 mb-3 w-fit" />
                   {route.view === 'components'
                     ? <Matrix design={l.design} files={l.head.files} trees={trees} name={compName ?? ''} onPick={(n) => go({ view: 'components', name: n })} onScreen={openScreen} mode={side} login={login} />
-                    : <BrandBoard design={l.design} files={l.head.files} screens={screens ?? []} trees={trees} onScreen={openScreen} mode={side} />}
+                    : <BrandBoard design={l.design} files={l.head.files} screens={screens ?? []} trees={trees} onScreen={openScreen} mode={side} icon={looseItem?.kind === 'icon' ? looseItem.name : undefined} onIcon={(n) => setLoose(l.pending.find((i) => i.kind === 'icon' && i.name === n)?.id)} />}
                 </div>
               </>
             )}
@@ -398,7 +432,7 @@ export function App() {
   if (route.view === 'screens' && route.screen && info) {
     return (
       <>
-        <TwinBoard info={info} head={head} base={base} login={login} mode={twinMode} onMode={setTwinMode} onBack={() => go({ view: 'screens' })} review={review} />
+        <TwinBoard info={info} head={head} base={base} login={login} mode={twinMode} onMode={setTwinMode} onBack={() => go({ view: 'screens' })} review={review} onComment={comment} versions={group.length > 1 ? { ids: group, onOpen: openScreen } : undefined} />
         {askBox}
         {toasts}
       </>
@@ -420,11 +454,11 @@ export function App() {
         <ThemeToggle />
       </header>
       {route.view === 'screens' && screens && focus && (
-        <Journey loaded={l} screens={screens} focus={focus} queued={queuedNames} login={login} onOpen={openScreen} onAnswer={answer} answered={answered} />
+        <div className="absolute inset-x-0 top-0"><Journey loaded={l} screens={screens} focus={focus} queued={queuedNames} login={login} onOpen={openScreen} onAnswer={answer} answered={answered} onResolve={resolve} resolving={new Set(queued.filter((x) => x.action === 'resolve').map((x) => x.id))} /></div>
       )}
       {route.view === 'components' && <Matrix design={l.design} files={l.head.files} trees={trees} name={compName ?? ''} onPick={(n) => go({ view: 'components', name: n })} onScreen={openScreen} mode={side} login={login} />}
       {route.view === 'tokens' && <Palette design={l.design} files={l.head.files} trees={trees} app={appIds} role={role} onRole={setRole} onScreen={openScreen} mode={side} />}
-      {route.view === 'brand' && <BrandBoard design={l.design} files={l.head.files} screens={screens ?? []} trees={trees} onScreen={openScreen} mode={side} />}
+      {route.view === 'brand' && <BrandBoard design={l.design} files={l.head.files} screens={screens ?? []} trees={trees} onScreen={openScreen} mode={side} icon={looseItem?.kind === 'icon' ? looseItem.name : undefined} onIcon={(n) => setLoose(l.pending.find((i) => i.kind === 'icon' && i.name === n)?.id)} />}
       {(item || queued.length > 0) && (
         <div role="region" aria-label="Review" className={`fixed bottom-5 left-1/2 z-20 flex -translate-x-1/2 items-center gap-2 rounded-xl p-2 whitespace-nowrap ${card}`}>{review}</div>
       )}

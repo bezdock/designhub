@@ -3,7 +3,6 @@ import { core, type ScreenInfo } from '../lib/core';
 import { colorsOf, edgesOf, layout } from '../lib/journey';
 import { resolveCss, themeSets } from '../lib/model';
 import type { Loaded } from '../lib/model';
-import { usePageDark } from '../lib/theme';
 import { commentsOf, type Part, shortDate, type Tree } from '../lib/twin';
 import { card, mono, Pin, Sky, Status } from '../ui/Desk';
 import { type Box, Live, useDesignFiles, useScreenHtml } from './Live';
@@ -46,6 +45,9 @@ interface Props {
   onOpen: (id: string) => void;
   onAnswer: (q: string, pick: number) => void;
   answered: Record<string, number>;
+  /** queue a comment as resolved, once the change answers it */
+  onResolve: (id: string) => void;
+  resolving: Set<string>;
 }
 
 /** Scale the 1440 board to the window. */
@@ -55,9 +57,9 @@ function useStage() {
   return s;
 }
 
-export function Journey({ loaded, screens, focus, queued, login, onOpen, onAnswer, answered }: Props) {
-  const dark = usePageDark();
-  const theme = dark ? 'dark' : 'light';
+export function Journey({ loaded, screens, focus, queued, login, onOpen, onAnswer, answered, onResolve, resolving }: Props) {
+  // the app's screens in its own light theme, whatever the desk's theme, as on the canvas
+  const theme = 'light';
   const head = useDesignFiles(loaded.head.files);
   const base = useDesignFiles(loaded.base?.files);
   const app = useMemo(() => screens.filter((s) => s.kind === 'screen' && !s.variant_of), [screens]);
@@ -203,6 +205,9 @@ export function Journey({ loaded, screens, focus, queued, login, onOpen, onAnswe
                 {comment && <span className="ml-auto text-caption text-desk-muted">{comment.by === login ? 'You' : comment.by}, {shortDate(comment.at)}</span>}</div>
               {comment ? <p className="m-0">{comment.text.split(/(?<=\.)\s/).filter((x) => !/^like /i.test(x)).join(' ').replace(/, like "[^"]+",/, '')}</p> : <p className="m-0 text-desk-muted">{part.words}</p>}
               {part.change && <div className="flex flex-col gap-1 border-t border-desk-rule pt-2.5"><span className="text-caption text-desk-muted">Agent, in this pull request</span><span>{part.change}.</span></div>}
+              {comment && (resolving.has(comment.id)
+                ? <span className="text-caption text-desk-muted">Resolved when you submit</span>
+                : <button type="button" onClick={() => onResolve(comment.id)} className="w-fit text-caption text-desk-muted underline-offset-2 hover:text-desk-ink hover:underline">Resolve comment</button>)}
             </div>
             <Inspect part={part} tree={trees[focus]} onOpen={() => onOpen(focus)} />
           </div>

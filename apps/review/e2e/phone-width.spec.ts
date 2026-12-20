@@ -42,23 +42,13 @@ for (const width of [320, 360, 390]) {
       });
     }
 
-    test('every review item fits', async ({ page }) => {
-      await page.goto('/app?demo');
-      await expect(page.getByRole('option').first()).toBeVisible();
-      const n = await page.getByRole('option').count();
-      expect(n).toBeGreaterThan(0);
-      const bad: string[] = [];
-      for (let i = 0; i < n; i++) {
-        await page.goto('/app?demo');
-        const row = page.getByRole('option').nth(i);
-        await expect(row).toBeVisible();
-        const name = (await row.textContent())?.trim().slice(0, 30);
-        await row.click();
-        await expect(page.getByRole('heading', { level: 2 }).first()).toBeVisible();
+    for (const path of ['/app/screens/ledger?demo', '/app/components?demo', '/app/tokens?demo', '/app/brand?demo', '/app/review?demo']) {
+      test(`${path} fits`, async ({ page }) => {
+        await page.goto(path);
+        await page.waitForLoadState('networkidle');
         await page.waitForTimeout(300);
-        for (const o of await offenders(page)) bad.push(`${name}: ${o}`);
-      }
-      expect(bad).toEqual([]);
-    });
+        expect(await offenders(page)).toEqual([]);
+      });
+    }
   });
 }

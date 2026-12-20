@@ -3,7 +3,7 @@ import type { ScreenInfo } from '../lib/core';
 import { commentsOf, type FileRow, lineDiff, type Part, shortDate, twinOf } from '../lib/twin';
 import { usePageDark } from '../lib/theme';
 import { card, Key, mono, Seg, Status, ThemeToggle } from '../ui/Desk';
-import { type Box, Live, useScreenHtml, useTree } from './Live';
+import { type Box, Live, Proto, useScreenHtml, useTree } from './Live';
 
 export type TwinMode = 'words' | 'file' | 'off';
 export const MODES: { id: TwinMode; label: string }[] = [{ id: 'words', label: 'Plain words' }, { id: 'file', label: 'File' }, { id: 'off', label: 'Screen only' }];
@@ -56,10 +56,14 @@ interface Props {
   review: ReactNode;
   /** "src/screens/Ledger.tsx matches", when the repo's code was checked */
   code?: { path: string; ok: boolean } | undefined;
+  /** queue a review comment on one part: `<screen>#<path>` */
+  onComment: (on: string, note: string) => void;
+  /** other versions of this screen, for the agent's variants */
+  versions?: { ids: string[]; onOpen: (id: string) => void } | undefined;
 }
 
 /** Twin, desktop: the screen beside what it says, each part tied to its spot on the render. */
-export function TwinBoard({ info, head, base, login, mode, onMode, onBack, review, code }: Props) {
+export function TwinBoard({ info, head, base, login, mode, onMode, onBack, review, code, onComment, versions }: Props) {
   const dark = usePageDark();
   const [state, setState] = useState('default');
   const [version, setVersion] = useState<'main' | 'proposed'>('proposed');
@@ -67,6 +71,9 @@ export function TwinBoard({ info, head, base, login, mode, onMode, onBack, revie
   const snap = version === 'main' && base ? base : head;
   const data = useTwin(snap, version === 'main' ? undefined : base, info.id, info.platforms, login);
   const { html } = useScreenHtml(snap, info.id, { state, theme: dark ? 'dark' : 'light' });
+  // Screen only plays the screen: taps, keys and sheets work
+  const { html: proto } = useScreenHtml(mode === 'off' ? snap : undefined, info.id, { state, theme: dark ? 'dark' : 'light', proto: true });
+  const [draft, setDraft] = useState<string>();
   const [boxes, setBoxes] = useState<Record<string, Box>>({});
   const parts = data?.twin.parts ?? [];
   const first = parts.find((p) => p.change) ?? parts[0];
@@ -87,7 +94,7 @@ export function TwinBoard({ info, head, base, login, mode, onMode, onBack, revie
     const out: Record<string, number> = {};
     for (const p of parts) { const el = cards.current[p.path]; if (el) out[p.path] = PANEL.y + 56 + el.offsetTop + el.offsetHeight / 2; }
     setCardY(out);
-  }, [parts, mode]);
+  }, [parts, mode, draft]);
   const rowY = (p: Part) => {
     const i = data?.rows.findIndex((r) => r.part === p.path) ?? -1;
     return PANEL.y + PANEL.head + 10 + Math.max(0, i) * ROW + ROW / 2;
@@ -101,6 +108,7 @@ export function TwinBoard({ info, head, base, login, mode, onMode, onBack, revie
         </button>
         <div className={`flex items-center gap-2.5 px-3.5 py-2 ${card} shadow-none`}>
           <span className="font-mono font-medium">{info.id}</span><Status status={info.status} />
+          {versions && versions.ids.length > 1 && <Seg label="Versions" items={versions.ids.map((id, i) => ({ id, label: `v${i + 1}` }))} value={info.id} onChange={versions.onOpen} className="-my-1.5" />}
           <span className="text-caption text-desk-muted">{info.states.length} {info.states.length === 1 ? 'state' : 'states'}{info.platforms.some((p) => p !== 'web') ? ', phone first' : ''}</span>
         </div>
         <span className="hidden text-desk-muted xl:inline">Twin: every screen beside what it says, tied part to part</span>
@@ -125,6 +133,15 @@ export function TwinBoard({ info, head, base, login, mode, onMode, onBack, revie
                       className="dh-rise flex cursor-pointer flex-col gap-1 rounded-lg px-3.5 py-3 outline-none data-on:bg-desk-raise data-on:shadow-[inset_0_0_0_1.5px_var(--color-desk-signal)]" style={{ animationDelay: `${0.05 * i}s` }}
                       data-on={cur?.path === p.path || undefined}>
                       <PartText p={p} />
+                      {cur?.path === p.path && (draft === undefined
+                        ? <button type="button" onClick={() => setDraft('')} className="mt-1 w-fit text-caption text-desk-muted underline-offset-2 hover:text-desk-ink hover:underline">Comment on this part</button>
+                        : (
+                          <form className="mt-1.5 flex gap-2" onSubmit={(e) => { e.preventDefault(); if (draft.trim()) { onComment(`${info.id}${p.ref.startsWith('#') ? p.ref : `#${p.ref}`}`, draft.trim()); setDraft(undefined); } }}>
+                            <input autoFocus aria-label={`Comment on ${p.title}`} value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => e.key === 'Escape' && setDraft(undefined)}
+                              className="min-w-0 flex-1 rounded-tab border border-desk-rule bg-desk-panel px-2.5 py-1.5 outline-none focus:border-desk-signal" placeholder="What should the agent change here?" />
+                            <button type="submit" disabled={!draft.trim()} className="rounded-tab bg-desk-ink px-3 font-medium text-desk-bg disabled:opacity-50">Queue</button>
+                          </form>
+                        ))}
                     </div>
                   ))}
                 </div>
@@ -158,10 +175,12 @@ export function TwinBoard({ info, head, base, login, mode, onMode, onBack, revie
         </svg>
 
         <div className="dh-rise absolute overflow-hidden rounded-phone shadow-float transition-[left] duration-(--motion-duration-slow) ease-(--motion-ease-out)" style={{ left: rx, top: ry, animationDelay: '.15s' }}>
-          <Live html={html} title={`${info.id}, ${state}`} width={width} scale={scale} screen={info.id} paths={paths} onBoxes={onBoxes} />
-          {parts.map((p) => {
+          {mode === 'off'
+            ? <Proto html={proto} title={`${info.id} prototype`} width={width} scale={scale} />
+            : <Live html={html} title={`${info.id}, ${state}`} width={width} scale={scale} screen={info.id} paths={paths} onBoxes={onBoxes} />}
+          {mode !== 'off' && parts.map((p) => {
             const b = boxes[p.path];
-            const on = mode === 'off' ? !!p.change : p.path === cur?.path;
+            const on = p.path === cur?.path;
             return b ? <span key={p.path} aria-hidden className="absolute box-border rounded-xs border-[1.5px] border-desk-signal transition-opacity duration-(--motion-duration-base)" style={{ left: b.x * scale, top: b.y * scale, width: b.w * scale, height: b.h * scale, opacity: on ? 1 : 0 }} /> : null;
           })}
         </div>
@@ -176,7 +195,7 @@ export function TwinBoard({ info, head, base, login, mode, onMode, onBack, revie
         )}
       </div>
 
-      <div className={`fixed bottom-5 left-1/2 z-20 flex -translate-x-1/2 items-center gap-2 rounded-xl border border-desk-rule bg-desk-panel p-2 whitespace-nowrap shadow-float`}>
+      <div role="region" aria-label="Review" className={`fixed bottom-5 left-1/2 z-20 flex -translate-x-1/2 items-center gap-2 rounded-xl border border-desk-rule bg-desk-panel p-2 whitespace-nowrap shadow-float`}>
         {info.states.length > 1 && <Seg label="State" items={info.states.map((s) => ({ id: s, label: <span className="font-mono text-code">{s}</span> }))} value={state} onChange={setState} />}
         {base && <Seg label="Version" items={[{ id: 'main', label: 'Main' }, { id: 'proposed', label: 'Proposed' }]} value={version} onChange={setVersion} />}
         <Seg label="Width" items={WIDTHS.map((w) => ({ id: String(w), label: w }))} value={String(width)} onChange={(v) => setWidth(Number(v) as (typeof WIDTHS)[number])} />

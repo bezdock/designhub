@@ -76,6 +76,7 @@ export function PhoneScreens({ screens, trees, head, focus, onFocus, onOpen, men
       <div className="relative mt-4 h-122.5" aria-live="polite">
         {path.map((id, i) => <Slide key={id} id={id} head={head} theme={dark ? 'dark' : 'light'} offset={i - cur} hot={i === cur && status(id) === 'in_review'} onOpen={() => (i === cur ? onOpen(id) : pick(i))} />)}
       </div>
+      <div role="region" aria-label="Review">
       <div className="mx-6 mt-4 flex min-h-6 items-center gap-2">
         <span className="font-mono font-medium">{path[cur]}</span><Status status={status(path[cur]!)} />
         <span className="ml-auto text-caption text-desk-muted">{edge ? `after ${edge}` : 'start'}</span>
@@ -85,6 +86,7 @@ export function PhoneScreens({ screens, trees, head, focus, onFocus, onOpen, men
         <button type="button" onClick={onAsk} disabled={!can} className={`${btn} flex-1 bg-desk-panel text-desk-no`}>Ask for changes</button>
         <button type="button" onClick={onApprove} disabled={!can} className={`${btn} flex-1 bg-desk-panel text-desk-ok`}>Approve</button>
         <button type="button" onClick={() => pick(cur + 1)} disabled={cur >= path.length - 1} aria-label="Next screen" className={`${btn} w-12 bg-desk-panel`}>{chev('M9 5l7 7-7 7')}</button>
+      </div>
       </div>
     </div>
   );
@@ -145,7 +147,7 @@ export function PhoneScreen({ info, head, base, login, onBack, mode, onMode, onA
         {b && version === 'proposed' && (
           <>
             <span aria-hidden className="pointer-events-none absolute rounded-md border-[1.5px] border-desk-signal" style={{ left: b.x * s - 3, top: b.y * s - 3, width: b.w * s + 6, height: b.h * s + 6 }} />
-            <span className="absolute rounded-full bg-desk-signal px-1.75 py-0.5 text-caption font-medium text-desk-on-signal" style={{ left: Math.min((b.x + b.w) * s + 8, 242 - 70), top: (b.y + b.h / 2) * s - 10 }}>Text changed</span>
+            <span className="absolute rounded-full bg-desk-signal px-1.75 py-0.5 text-caption font-medium whitespace-nowrap text-desk-on-signal" style={{ left: Math.min((b.x + b.w) * s + 8, 242 - 92), top: (b.y + b.h / 2) * s - 10 }}>Text changed</span>
           </>
         )}
         {changed && version === 'proposed' && <Pin n={1} className="absolute -right-3 top-9 size-6.5" />}
@@ -164,7 +166,7 @@ export function PhoneScreen({ info, head, base, login, onBack, mode, onMode, onA
           </div>
         </div>
       )}
-      <div className="fixed inset-x-0 bottom-0 z-30 flex gap-2 border-t border-desk-rule bg-desk-panel px-4 pt-3 pb-6">
+      <div role="region" aria-label="Review" className="fixed inset-x-0 bottom-0 z-30 flex gap-2 border-t border-desk-rule bg-desk-panel px-4 pt-3 pb-6">
         <button type="button" onClick={onAsk} disabled={!can} className={`${btn} flex-1 text-desk-no`}>Ask for changes</button>
         <button type="button" onClick={onApprove} disabled={!can} className={`${btn} flex-1 text-desk-ok`}>Approve</button>
         <button type="button" onClick={onReview} disabled={!queued} className="flex h-12 items-center rounded-lg bg-desk-ink px-3.5 font-medium text-desk-bg disabled:opacity-50">Submit {queued}</button>

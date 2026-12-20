@@ -26,6 +26,7 @@ export function readRoute(path = location.pathname): AppRoute {
     if (a === 'screen') return { view: 'screens', screen: b };
     if (a === 'component') return { view: 'components', name: b };
     if (a === 'token' || a === 'tokens') return { view: 'tokens' };
+    if (a === 'icon') return { view: 'brand', name: b };
     return { view: 'screens' };
   }
   if (head === 'screens' && a) return { view: 'screens', screen: a };

@@ -1,60 +1,55 @@
 import { expect, test } from '@playwright/test';
 
-test('screens board renders every screen and opens a clickable prototype', async ({ page }) => {
+test('Twin ties each part to the render, and Screen only plays the screen', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
-  await page.goto('/app?demo');
-  await page.getByRole('navigation', { name: 'Views' }).first().getByRole('button', { name: 'Repos' }).click();
-  const board = page.getByRole('list', { name: 'Screens' });
-  await expect(board.getByRole('button', { name: /^Open screen/ })).toHaveCount(8);
-  await expect(board.locator('iframe').first()).toBeVisible();
-  await board.getByRole('button', { name: 'Open screen welcome', exact: true }).click();
-  await expect(page.getByRole('img', { name: 'welcome, light' })).toBeVisible();
-  await page.getByText('Details', { exact: true }).click();
-  await page.getByRole('button', { name: 'Prototype' }).click();
-  const frame = page.frameLocator('iframe[title="welcome prototype"]');
-  await expect(frame.locator('[data-dh="welcome#page/stack-2/start"]')).toBeVisible();
-  await frame.locator('[data-dh="welcome#page/stack-2/start"]').click();
-  await expect(frame.locator('#dh-stage [data-dh="ledgers#page"]')).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Checks' })).toBeVisible();
+  await page.goto('/app/screens/ledger?demo');
+  const panel = page.getByRole('region', { name: 'In plain words' });
+  await expect(panel.getByText('Balance', { exact: true })).toBeVisible();
+  await expect(panel.getByText(/Now it says "Ben and Chloe owe you"/)).toBeVisible();
+  // a tether per part, drawn to where the part landed on the render
+  await expect(page.locator('path.dh-tie')).toHaveCount(4);
+  await page.getByRole('group', { name: 'Beside the screen' }).getByRole('button', { name: 'File' }).click();
+  const file = page.getByRole('region', { name: 'The file' });
+  await expect(file.getByText('design/screens/ledger.screen')).toBeVisible();
+  await expect(file.locator('.line-through')).toContainText('"You are owed"');
+  // the dock switches state
+  await page.getByRole('group', { name: 'State' }).getByRole('button', { name: 'empty' }).click();
+  await expect(page.frameLocator('iframe[title="ledger, empty"]').getByText('Nothing owed yet')).toBeVisible();
+  await page.getByRole('group', { name: 'Beside the screen' }).getByRole('button', { name: 'Screen only' }).click();
+  const frame = page.frameLocator('iframe[title="ledger prototype"]');
+  await expect(frame.locator('[data-dh="ledger#page"]').first()).toBeVisible();
   expect(errors).toEqual([]);
 });
 
-test('variants and comments show on the screen', async ({ page }) => {
-  await page.goto('/app?demo');
-  await page.getByRole('navigation', { name: 'Views' }).first().getByRole('button', { name: 'Repos' }).click();
-  await page.getByRole('button', { name: 'Open screen landing', exact: true }).click();
+test('variants: keeping one version drops the other pick', async ({ page }) => {
+  await page.goto('/app/screens/landing?demo');
   const versions = page.getByRole('group', { name: 'Versions' });
   await versions.getByRole('button', { name: 'v2' }).click();
-  await page.getByRole('button', { name: 'Use v2' }).click();
-  await expect(page.getByRole('button', { name: 'Keeping v2' })).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Review' })).toContainText('1 approval');
-  // picking the other version swaps the pick instead of keeping both
+  await expect(page).toHaveURL(/\/app\/screens\/landing\.[\w-]+\?demo$/);
+  await page.keyboard.press('a');
+  await expect(page.getByRole('region', { name: 'Review' })).toContainText('1 queued');
   await versions.getByRole('button', { name: 'v1' }).click();
-  await page.getByRole('button', { name: 'Use v1' }).click();
-  await expect(page.getByRole('region', { name: 'Review' })).toContainText('1 approval');
-  await page.getByRole('button', { name: 'Back to screens' }).click();
-  await page.getByRole('button', { name: 'Open screen ledger', exact: true }).click();
-  await expect(page.getByRole('region', { name: 'Comments' }).getByRole('listitem')).not.toHaveCount(0);
+  await page.keyboard.press('a');
+  await expect(page.getByRole('region', { name: 'Review' })).toContainText('1 queued');
 });
 
-test('a reviewer comments on a screen and resolves another; both land in one commit', async ({ page }) => {
-  await page.goto('/app?demo');
-  await page.getByRole('navigation', { name: 'Views' }).first().getByRole('button', { name: 'Repos' }).click();
-  await page.getByRole('button', { name: 'Open screen ledger', exact: true }).click();
-  const comments = page.getByRole('region', { name: 'Comments' });
-  await expect(page.locator('#dh-more')).toHaveAttribute('open', '');
-  await comments.getByLabel('On').fill('ledger#balance');
-  await comments.getByLabel('Comment').fill('Name who owes you next to the figure.');
-  await comments.getByRole('button', { name: 'Add comment' }).click();
-  await expect(comments.getByText('queued')).toBeVisible();
-  await comments.getByRole('button', { name: 'Resolve' }).first().click();
-  await expect(page.getByRole('region', { name: 'Review' })).toContainText('2 comment');
-  await page.getByRole('button', { name: 'Submit review' }).click();
+test('a reviewer comments on a part and resolves another; both land in one commit', async ({ page }) => {
+  await page.goto('/app/screens/ledger?demo');
+  const panel = page.getByRole('region', { name: 'In plain words' });
+  await panel.getByText('Balance', { exact: true }).hover();
+  await panel.getByRole('button', { name: 'Comment on this part' }).click();
+  await panel.getByLabel('Comment on Balance').fill('Name who owes you next to the figure.');
+  await panel.getByRole('button', { name: 'Queue' }).click();
+  await expect(page.getByRole('region', { name: 'Review' })).toContainText('1 queued');
+  await page.getByRole('button', { name: 'All screens' }).click();
+  await page.getByRole('button', { name: 'Resolve comment' }).click();
+  await expect(page.getByText('Resolved when you submit')).toBeVisible();
+  await page.getByRole('region', { name: 'Review' }).getByRole('button', { name: 'Submit review' }).click();
   await expect(page.getByTestId('log')).toContainText('Submitted 2 decisions');
   const commits = await page.evaluate(() => (window as unknown as { __designhubDemo: { commits: { paths: string[]; message: string }[] } }).__designhubDemo.commits);
   expect(commits).toHaveLength(1);
-  expect(commits[0]!.paths).toEqual(expect.arrayContaining(['design/comments/c-0004.md', 'design/comments/c-0001.md']));
-  expect(commits[0]!.message).toContain('Commented: c-0004 on ledger#balance');
+  expect(commits[0]!.paths).toEqual(expect.arrayContaining(['design/comments/c-0001.md']));
+  expect(commits[0]!.message).toMatch(/Commented: c-\d+ on ledger#/);
 });

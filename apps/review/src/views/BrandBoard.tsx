@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import type { ScreenInfo } from '../lib/core';
 import { type Design, resolveCss, themeSets } from '../lib/model';
 import type { Tree } from '../lib/twin';
-import { card, mono } from '../ui/Desk';
+import { card, mono, Status } from '../ui/Desk';
 import { SafeSvg } from '../ui/SafeSvg';
 import type { SideMode } from './Matrix';
 
@@ -32,10 +32,13 @@ interface Props {
   trees: Record<string, Tree>;
   onScreen: (id: string) => void;
   mode: SideMode;
+  /** the icon the dock acts on, and picking one */
+  icon?: string | undefined;
+  onIcon: (name: string) => void;
 }
 
 /** Brand: brand.md and brief.md in plain words beside a specimen set in the repo's own tokens. */
-export function BrandBoard({ design, files, screens, trees, onScreen, mode }: Props) {
+export function BrandBoard({ design, files, screens, trees, onScreen, mode, icon: picked, onIcon }: Props) {
   const md = files['design/brand.md'] ?? '';
   const b = useMemo(() => brandOf(md), [md]);
   const brief = files['design/brief.md'] ?? '';
@@ -128,6 +131,24 @@ export function BrandBoard({ design, files, screens, trees, onScreen, mode }: Pr
               {q.answer ? <span className="text-desk-ok">{q.answer}</span> : <span className="text-desk-signal-text">Waiting on you.{q.suggested ? ` Suggested: ${q.suggested.replace(/^Yes, /, '').replace(/ a Settled section at the end$/, ' Settled')}` : ''}</span>}
             </div>
           ))}
+        </div>
+      )}
+      {design.icons.length > 0 && (
+        <div className={`${box} flex-[1_1_100%]`} style={{ animationDelay: '.3s' }}>
+          <span className={label}>Icons, {design.icons.length}</span>
+          <div className="flex flex-wrap gap-2">
+            {design.icons.map((ic) => {
+              const st = ic.meta?.designhub?.status ?? 'approved';
+              return (
+                <button key={ic.name} type="button" onClick={() => onIcon(ic.name)} aria-pressed={picked === ic.name} title={ic.name}
+                  className={`flex w-24 flex-col items-center gap-1.5 rounded-tab border px-2 py-2.5 ${picked === ic.name ? 'border-desk-signal bg-desk-raise' : 'border-desk-rule'}`}>
+                  <SafeSvg svg={ic.svg} size={24} />
+                  <span className="max-w-full truncate font-mono text-code">{ic.name}</span>
+                  {st !== 'approved' && <Status status={st} />}
+                </button>
+              );
+            })}
+          </div>
         </div>
       )}
     </div>
