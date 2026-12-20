@@ -73,7 +73,7 @@ export function PhoneScreens({ screens, trees, head, focus, onFocus, onOpen, men
           </button>
         ))}
       </div>
-      <div className="relative mt-4 h-122.5" aria-live="polite">
+      <div className="relative mx-px mt-4 h-122.5 overflow-hidden" aria-live="polite">
         {path.map((id, i) => <Slide key={id} id={id} head={head} theme={dark ? 'dark' : 'light'} offset={i - cur} hot={i === cur && status(id) === 'in_review'} onOpen={() => (i === cur ? onOpen(id) : pick(i))} />)}
       </div>
       <div role="region" aria-label="Review">
@@ -96,7 +96,7 @@ function Slide({ id, head, theme, offset, hot, onOpen }: { id: string; head: Sna
   const { html } = useScreenHtml(head, Math.abs(offset) <= 1 ? id : undefined, { theme });
   return (
     <button type="button" onClick={onOpen} aria-label={offset ? `Go to ${id}` : `Open ${id}`} tabIndex={Math.abs(offset) > 1 ? -1 : 0}
-      className={`absolute top-0 overflow-hidden rounded-2xl transition-[left,transform,opacity] duration-(--motion-duration-slow) ease-(--motion-ease-out) ${hot ? 'shadow-[0_0_0_2px_var(--color-desk-signal),var(--shadow-float)]' : 'shadow-float'}`}
+      className={`absolute top-1 overflow-hidden rounded-2xl transition-[left,transform,opacity] duration-(--motion-duration-slow) ease-(--motion-ease-out) ${hot ? 'shadow-[0_0_0_2px_var(--color-desk-signal),var(--shadow-float)]' : 'shadow-float'}`}
       style={{ left: `calc(50% - 113px + ${offset * 248}px)`, opacity: offset ? 0.5 : 1, transform: `scale(${offset ? 0.9 : 1})` }}>
       <Live html={html} title={id} scale={226 / 390} height={845} />
     </button>
