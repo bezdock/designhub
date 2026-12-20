@@ -4,6 +4,7 @@ import { ThemeSwitch } from '../ui/ThemeSwitch';
 import { Out, Say, Screen, Tool, User } from './Cli';
 import gen from './generate.json';
 import { useNear } from '../lib/near';
+import { Cloud } from './Cloud';
 import { Mesh } from './Mesh';
 import { Split, useRenders } from './Rendered';
 import story from './story.json';
@@ -410,6 +411,8 @@ export function Landing({ signedIn = false }: { signedIn?: boolean }) {
           <span className="text-ink-muted">Works with</span>
           {['Claude Code', 'Cursor', 'Codex CLI', 'Gemini CLI'].map((x) => <span key={x} className="font-medium text-ink">{x}</span>)}
         </section>
+
+        <Cloud h2={h2} />
 
         <section id="how" className="scroll-mt-20 pt-16 md:pt-28">
           <h2 className={h2}>No new place to keep things.</h2>

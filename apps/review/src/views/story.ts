@@ -1,4 +1,4 @@
-import { checkCode, codeContext, contrast, formatViolation, parseDesign } from '@designhub/format/core';
+import { buildManifest, checkCode, codeContext, contrast, formatViolation, parseDesign } from '@designhub/format/core';
 import { fixtureFiles } from '../lib/demo';
 import { hex, resolveCss, themeSets } from '../lib/model';
 import { LINE, PAGE, TOKEN } from './story-consts';
@@ -30,5 +30,16 @@ export function computeStory() {
       return { fg, bg, lc: Math.round(Math.abs(c.lc)), wcag: Number(c.wcag.toFixed(1)) };
     }),
   }));
-  return JSON.parse(JSON.stringify({ guard, themes }));
+  // the callouts on the design/ cloud, one per layer, read from the sample's files
+  const files = design.files;
+  const status = (path: string) => /^\s*status (\w+)/m.exec(files[path] ?? '')?.[1] ?? '';
+  const flow = design.flows.find((f) => f.name === 'onboarding')?.data;
+  const cloud = [
+    { kind: 'Token', name: TOKEN, value: themes.find((t) => t.theme === 'light')!.primary, layer: 0 },
+    { kind: 'Icon', name: 'design/icons', value: `${design.icons.length} SVGs`, layer: 1 },
+    { kind: 'Component', name: 'button', value: String(buildManifest(design).components.button), layer: 2 },
+    { kind: 'Screen', name: 'ledger.screen', value: status('design/screens/ledger.screen'), layer: 3 },
+    { kind: 'Flow', name: 'onboarding', value: `${flow?.nodes.length ?? 0} screens`, layer: 4 },
+  ];
+  return JSON.parse(JSON.stringify({ guard, themes, cloud }));
 }

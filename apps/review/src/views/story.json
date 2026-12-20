@@ -66,5 +66,37 @@
         }
       ]
     }
+  ],
+  "cloud": [
+    {
+      "kind": "Token",
+      "name": "color.action.primary",
+      "value": "oklch(48% 0.1 165)",
+      "layer": 0
+    },
+    {
+      "kind": "Icon",
+      "name": "design/icons",
+      "value": "7 SVGs",
+      "layer": 1
+    },
+    {
+      "kind": "Component",
+      "name": "button",
+      "value": "approved",
+      "layer": 2
+    },
+    {
+      "kind": "Screen",
+      "name": "ledger.screen",
+      "value": "in_review",
+      "layer": 3
+    },
+    {
+      "kind": "Flow",
+      "name": "onboarding",
+      "value": "3 screens",
+      "layer": 4
+    }
   ]
 }
