@@ -64,7 +64,7 @@ describe('designhub-native on the sample', () => {
   });
 
   it('records comments and questions for agents', () => {
-    expect(ok('comments')).toContain('c-0001 [open] ledger#balance by akhiakl');
+    expect(ok('comments')).toContain('c-0001 [open] ledger#balance by reviewer');
     ok('comments', 'done', 'c-0001', '--fix', 'abc1234', 'Named who owes you');
     const c = readFileSync(join(root, 'design/comments/c-0001.md'), 'utf8');
     expect(c).toMatch(/status: addressed\n/);

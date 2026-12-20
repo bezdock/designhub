@@ -48,7 +48,7 @@ export function App() {
   // undefined while the session is being checked; null when signed out
   const [source, setSource] = useState<Source | null | undefined>(() => {
     if (isDemo()) {
-      const demo = new DemoSource({ imported: readImport(location.hash) });
+      const demo = new DemoSource({ imported: readImport(location.hash), all: new URLSearchParams(location.search).get('demo') === 'all' });
       (window as unknown as { __designhubDemo: DemoSource }).__designhubDemo = demo;
       return demo;
     }
@@ -135,23 +135,27 @@ export function App() {
   const allScreens = useScreens(head?.files);
   const screens = useMemo(() => allScreens?.filter((s) => s.kind === 'screen' && !s.variant_of), [allScreens]);
   const trees = useTrees(head?.files, useMemo(() => (screens ?? []).map((s) => s.id), [screens]));
-  const pending = useMemo(() => {
-    const changed = (i: ReviewItem) => Number(!(l?.base && l.base.files[i.path] !== l.head.files[i.path]));
-    return (l?.pending ?? []).filter((i) => !i.variantOf).toSorted((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind) || changed(a) - changed(b));
-  }, [l]);
   const appIds = useMemo(() => {
     const app = (screens ?? []).filter((s) => s.platforms.some((p) => p !== 'web'));
     return journeyOrder(app, edgesOf(trees, app));
   }, [screens, trees]);
 
+  // waiting items by kind; screens in the order a person meets them, then anything changed before anything only re-proposed
+  const pending = useMemo(() => {
+    const changed = (i: ReviewItem) => Number(!(l?.base && l.base.files[i.path] !== l.head.files[i.path]));
+    const step = (i: ReviewItem) => { const k = appIds.indexOf(i.name); return i.kind === 'screen' && k >= 0 ? k : appIds.length; };
+    return (l?.pending ?? []).filter((i) => !i.variantOf).toSorted((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind) || step(a) - step(b) || changed(a) - changed(b));
+  }, [l, appIds]);
   // the item the dock acts on: whatever the current space shows
   const contracts = useMemo(() => (l?.design.contracts ?? []).filter((c) => c.data && !c.inherited), [l]);
   const [focusOverride, setFocusOverride] = useState<string>();
   useEffect(() => { setFocusOverride(undefined); }, [route.screen, entryKey]);
   // the board opens on the screen this pull request changed, then on any app screen waiting
+  // a change to the screen itself, not only its status line
+  const reworked = (a?: string, b?: string) => (a ?? '').replace(/^\s*status .*$/m, '') !== (b ?? '').replace(/^\s*status .*$/m, '');
   const appScreen = (i: ReviewItem) => i.kind === 'screen' && !!screens?.some((x) => x.id === i.name);
   const focus = route.screen ?? focusOverride
-    ?? pending.find((i) => appScreen(i) && l?.base && l.base.files[i.path] !== l.head.files[i.path])?.name
+    ?? pending.find((i) => appScreen(i) && l?.base && reworked(l.base.files[i.path], l.head.files[i.path]))?.name
     ?? pending.find(appScreen)?.name
     ?? screens?.find((s) => s.entry)?.id ?? screens?.[0]?.id;
   const compName = route.name ?? pending.find((i) => i.kind === 'component')?.name ?? contracts[0]?.name;

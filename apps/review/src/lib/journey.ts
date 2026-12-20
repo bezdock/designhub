@@ -84,12 +84,17 @@ export function colorsOf(n: TreeNode, contracts: Record<string, { tokens?: Recor
   return [...new Set(out)];
 }
 
-/** App screens in the order a person meets them: breadth first from the entry, then any the taps never reach. */
+/** App screens in the order a person meets them: down the main path first (taps that go before sheets), then the side trips, then any the taps never reach. */
 export function journeyOrder(screens: ScreenInfo[], edges: Edge[]): string[] {
   const entry = screens.find((s) => s.entry) ?? screens[0];
   if (!entry) return [];
   const ids = new Set(screens.map((s) => s.id));
-  const out = [entry.id];
-  for (let i = 0; i < out.length; i++) for (const e of edges) if (e.from === out[i] && ids.has(e.to) && !out.includes(e.to)) out.push(e.to);
+  const out: string[] = [];
+  const walk = (id: string) => {
+    if (out.includes(id) || !ids.has(id)) return;
+    out.push(id);
+    for (const e of edges.filter((x) => x.from === id).toSorted((a, b) => Number(a.sheet) - Number(b.sheet))) walk(e.to);
+  };
+  walk(entry.id);
   return [...out, ...screens.map((s) => s.id).filter((id) => !out.includes(id))];
 }

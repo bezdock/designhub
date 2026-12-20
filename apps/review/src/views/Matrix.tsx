@@ -97,7 +97,7 @@ export function Matrix({ design, files, trees, name, onPick, onScreen, mode, log
         })}
       </div>
 
-      <div className="dh-rise flex max-w-80 flex-[1_1_280px] flex-col gap-2.5 max-md:max-w-none" style={{ animationDelay: '.16s' }}>
+      <div className="dh-rise flex min-w-0 max-w-80 flex-[1_1_280px] flex-col gap-2.5 max-md:max-w-full" style={{ animationDelay: '.16s' }}>
         {mode === 'words' ? (
           <>
             <div className={`flex flex-col gap-2.5 p-3.5 ${card}`}>
@@ -134,7 +134,7 @@ function ContractFile({ path, text, uses }: { path: string; text: string; uses: 
   useLayoutEffect(() => { box.current?.querySelector('[data-on]')?.scrollIntoView({ block: 'nearest' }); }, [text, uses]);
   return (
     <div className={`flex max-h-[calc(100dvh-7rem)] flex-col overflow-hidden ${card}`}>
-      <div className="flex h-11 shrink-0 items-center border-b border-desk-rule px-3.5"><span className={mono}>{path}</span><span className="ml-auto text-caption text-desk-muted">{keys.size} lines style this cell</span></div>
+      <div className="flex h-11 shrink-0 items-center gap-3 border-b border-desk-rule px-3.5"><span className={`min-w-0 truncate ${mono}`}>{path}</span><span className="ml-auto shrink-0 text-caption whitespace-nowrap text-desk-muted">{keys.size} {keys.size === 1 ? 'line styles' : 'lines style'} this cell</span></div>
       <div ref={box} className="overflow-auto py-2.5">
         {lines.map((l, i) => {
           const on = [...keys].some((k) => l.trimStart().startsWith(k));

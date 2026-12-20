@@ -124,3 +124,6 @@
 /* the desk boards set text at the font's own line height; only blocks of prose ask for more with leading-* */
 .dh-desk :is(.text-micro, .text-kbd, .text-caption, .text-code, .text-body-sm, .text-body, .text-body-lg, .text-action, .text-title-sm, .text-name):not([class*="leading-"]),
 .dh-desk.text-body-sm { line-height: normal; }
+
+/* nothing on the desk may widen the page: wide files scroll inside their own box */
+.dh-desk { overflow-x: clip; }

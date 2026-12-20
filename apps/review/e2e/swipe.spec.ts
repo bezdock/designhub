@@ -43,10 +43,10 @@ test('swipe moves between screens, and the sheet pulls up and down', async ({ pa
 });
 
 test('swipe on a component name goes to the next one', async ({ page }) => {
-  await page.goto('/app/components/badge?demo');
+  await page.goto('/app/components/button?demo');
   const h = page.getByRole('heading', { level: 1 });
-  await expect(h).toHaveText('badge');
+  await expect(h).toHaveText('button');
   const b = (await h.boundingBox())!;
   await swipe(page, 360, b.y + b.height / 2, 120, b.y + b.height / 2);
-  await expect(h).toHaveText('button');
+  await expect(h).toHaveText('card');
 });

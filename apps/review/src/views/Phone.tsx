@@ -43,6 +43,19 @@ function Top({ children, onBack }: { children: ReactNode; onBack?: () => void })
   );
 }
 
+/** The phone's visible height, kept current as browser bars come and go. */
+function useViewH() {
+  const [h, setH] = useState(() => (typeof window === 'undefined' ? 844 : window.innerHeight));
+  useEffect(() => {
+    const on = () => setH(window.visualViewport?.height ?? window.innerHeight);
+    on();
+    window.visualViewport?.addEventListener('resize', on);
+    window.addEventListener('resize', on);
+    return () => { window.visualViewport?.removeEventListener('resize', on); window.removeEventListener('resize', on); };
+  }, []);
+  return h;
+}
+
 /** Screens on a phone: the journey as a stepper, one screen at a time, and the decision under it. */
 export function PhoneScreens({ screens, trees, head, focus, onFocus, onOpen, menu, queuedNames, onAsk, onApprove, can }: {
   screens: ScreenInfo[]; trees: Record<string, Tree>; head: Snap; focus: string; onFocus: (id: string) => void; onOpen: (id: string) => void; menu: ReactNode; queuedNames: Set<string>;
@@ -61,6 +74,9 @@ export function PhoneScreens({ screens, trees, head, focus, onFocus, onOpen, men
   const info = (id: string) => screens.find((s) => s.id === id);
   const status = (id: string) => (queuedNames.has(id) ? 'queued' : info(id)?.status ?? 'draft');
   const swipe = useSwipe('x', { left: () => pick(cur + 1), right: () => pick(cur - 1) });
+  // the slide takes what is left after the stepper, the decision and the tab bar, so nothing hides under them
+  const slideH = Math.max(260, Math.min(490, useViewH() - 330));
+  const scale = slideH / 845;
   const edge = cur ? edges.find((e) => e.from === path[cur - 1] && e.to === path[cur])?.label : undefined;
   return (
     <div className="relative min-h-dvh overflow-hidden pb-28">
@@ -75,8 +91,8 @@ export function PhoneScreens({ screens, trees, head, focus, onFocus, onOpen, men
           </button>
         ))}
       </div>
-      <div className="relative mx-px mt-4 h-122.5 overflow-hidden" aria-live="polite" {...swipe.props}>
-        {path.map((id, i) => <Slide key={id} id={id} head={head} theme={dark ? 'dark' : 'light'} offset={i - cur} drag={swipe.drag} hot={i === cur && status(id) === 'in_review'} onOpen={() => (i === cur ? onOpen(id) : pick(i))} />)}
+      <div {...swipe.props} style={{ ...swipe.props.style, height: slideH + 8 }} className="relative mx-px mt-4 overflow-hidden" aria-live="polite">
+        {path.map((id, i) => <Slide key={id} id={id} head={head} theme={dark ? 'dark' : 'light'} offset={i - cur} drag={swipe.drag} scale={scale} hot={i === cur && status(id) === 'in_review'} onOpen={() => (i === cur ? onOpen(id) : pick(i))} />)}
       </div>
       <div role="region" aria-label="Review">
       <div className="mx-6 mt-4 flex min-h-6 items-center gap-2">
@@ -94,13 +110,14 @@ export function PhoneScreens({ screens, trees, head, focus, onFocus, onOpen, men
   );
 }
 
-function Slide({ id, head, theme, offset, drag, hot, onOpen }: { id: string; head: Snap; theme: 'light' | 'dark'; offset: number; drag: number; hot: boolean; onOpen: () => void }) {
+function Slide({ id, head, theme, offset, drag, scale, hot, onOpen }: { id: string; head: Snap; theme: 'light' | 'dark'; offset: number; drag: number; scale: number; hot: boolean; onOpen: () => void }) {
+  const w = 390 * scale;
   const { html } = useScreenHtml(head, Math.abs(offset) <= 1 ? id : undefined, { theme });
   return (
     <button type="button" onClick={onOpen} aria-label={offset ? `Go to ${id}` : `Open ${id}`} tabIndex={Math.abs(offset) > 1 ? -1 : 0}
       className={`absolute top-1 overflow-hidden rounded-2xl ${drag ? '' : 'transition-[left,transform,opacity] duration-(--motion-duration-slow) ease-(--motion-ease-out)'} ${hot ? 'shadow-[0_0_0_2px_var(--color-desk-signal),var(--shadow-float)]' : 'shadow-float'}`}
-      style={{ left: `calc(50% - 113px + ${offset * 248 + drag}px)`, opacity: offset ? 0.5 : 1, transform: `scale(${offset ? 0.9 : 1})` }}>
-      <Live html={html} title={id} scale={226 / 390} height={845} />
+      style={{ left: `calc(50% - ${w / 2}px + ${offset * (w + 22) + drag}px)`, opacity: offset ? 0.5 : 1, transform: `scale(${offset ? 0.9 : 1})` }}>
+      <Live html={html} title={id} scale={scale} height={845} />
     </button>
   );
 }
@@ -130,7 +147,8 @@ export function PhoneScreen({ info, head, base, login, onBack, onStep, mode, onM
   const side = useSwipe('x', { left: () => onStep(1), right: () => onStep(-1) });
   const pullUp = useSwipe('y', { up: () => setSheet(true) });
   const pullDown = useSwipe('y', { down: () => setSheet(false) });
-  const s = 242 / 390;
+  // fit the render between the controls on top and the decision bar, on short phones too
+  const s = Math.max(0.42, Math.min(242 / 390, (useViewH() - 300) / 843));
   const b = changed ? boxes[changed.path] : undefined;
   const note = version === 'main'
     ? 'Main shows the screen before this pull request. Switch to Proposed for the change.'
@@ -155,7 +173,7 @@ export function PhoneScreen({ info, head, base, login, onBack, onStep, mode, onM
         {b && version === 'proposed' && (
           <>
             <span aria-hidden className="pointer-events-none absolute rounded-md border-[1.5px] border-desk-signal" style={{ left: b.x * s - 3, top: b.y * s - 3, width: b.w * s + 6, height: b.h * s + 6 }} />
-            <span className="absolute rounded-full bg-desk-signal px-1.75 py-0.5 text-caption font-medium whitespace-nowrap text-desk-on-signal" style={{ left: Math.min((b.x + b.w) * s + 8, 242 - 92), top: (b.y + b.h / 2) * s - 10 }}>Text changed</span>
+            <span className="absolute rounded-full bg-desk-signal px-1.75 py-0.5 text-caption font-medium whitespace-nowrap text-desk-on-signal" style={{ left: Math.min((b.x + b.w) * s + 8, 390 * s - 92), top: (b.y + b.h / 2) * s - 10 }}>Text changed</span>
           </>
         )}
         {changed && version === 'proposed' && <Pin n={1} className="absolute -right-3 top-9 size-6.5" />}

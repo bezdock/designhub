@@ -13,7 +13,7 @@ test('Twin ties each part to the render, and Screen only plays the screen', asyn
   await page.getByRole('group', { name: 'Beside the screen' }).getByRole('button', { name: 'File' }).click();
   const file = page.getByRole('region', { name: 'The file' });
   await expect(file.getByText('design/screens/ledger.screen')).toBeVisible();
-  await expect(file.locator('.line-through')).toContainText('"You are owed"');
+  await expect(file.locator('.line-through').filter({ hasText: 'You are owed' })).toBeVisible();
   // the dock switches state
   await page.getByRole('group', { name: 'State' }).getByRole('button', { name: 'empty' }).click();
   await expect(page.frameLocator('iframe[title="ledger, empty"]').getByText('Nothing owed yet')).toBeVisible();
@@ -24,10 +24,10 @@ test('Twin ties each part to the render, and Screen only plays the screen', asyn
 });
 
 test('variants: keeping one version drops the other pick', async ({ page }) => {
-  await page.goto('/app/screens/landing?demo');
+  await page.goto('/app/screens/landing?demo=all');
   const versions = page.getByRole('group', { name: 'Versions' });
   await versions.getByRole('button', { name: 'v2' }).click();
-  await expect(page).toHaveURL(/\/app\/screens\/landing\.[\w-]+\?demo$/);
+  await expect(page).toHaveURL(/\/app\/screens\/landing\.[\w-]+\?demo=all$/);
   await page.keyboard.press('a');
   await expect(page.getByRole('region', { name: 'Review' })).toContainText('1 queued');
   await versions.getByRole('button', { name: 'v1' }).click();

@@ -72,11 +72,12 @@ export const Pin = ({ n, className = '' }: { n: number | string; className?: str
 
 /** The spaces of a repo, as tabs on desktop and a tab bar on phones. */
 export type Space = 'screens' | 'components' | 'tokens' | 'brand';
+// tab icons read as the thing itself: a phone screen, a block of parts, a swatch fan, a letterform
 const SPACES: { id: Space; label: string; icon: ReactNode }[] = [
-  { id: 'screens', label: 'Screens', icon: <><rect x="3" y="4" width="7" height="16" rx="2" /><rect x="14" y="4" width="7" height="16" rx="2" /></> },
-  { id: 'components', label: 'Components', icon: <rect x="4" y="8" width="16" height="8" rx="3" /> },
-  { id: 'tokens', label: 'Tokens', icon: <><circle cx="8" cy="8" r="4" /><circle cx="16" cy="16" r="4" /></> },
-  { id: 'brand', label: 'Brand', icon: <path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z" /> },
+  { id: 'screens', label: 'Screens', icon: <><rect x="6.5" y="2.75" width="11" height="18.5" rx="2.5" /><path d="M10.5 5.75h3M10 18h4" /></> },
+  { id: 'components', label: 'Components', icon: <><rect x="3.75" y="3.75" width="7" height="7" rx="1.5" /><rect x="13.25" y="3.75" width="7" height="7" rx="3.5" /><rect x="3.75" y="13.25" width="7" height="7" rx="3.5" /><rect x="13.25" y="13.25" width="7" height="7" rx="1.5" /></> },
+  { id: 'tokens', label: 'Tokens', icon: <><rect x="3.5" y="3.5" width="6.5" height="17" rx="2" /><path d="M10 8.2l4.6-2.7a1.6 1.6 0 0 1 2.2.6l3.4 5.9a1.6 1.6 0 0 1-.6 2.2L10 19.5" /><circle cx="6.75" cy="16.75" r="1" /></> },
+  { id: 'brand', label: 'Brand', icon: <><path d="M5 20L11.2 4.5h1.6L19 20" /><path d="M7.6 14h8.8" /></> },
 ];
 
 export function SpaceTabs({ value, onChange }: { value?: Space; onChange: (s: Space) => void }) {
@@ -96,7 +97,7 @@ export function TabBar({ value, onChange }: { value?: Space; onChange: (s: Space
       {SPACES.map((s) => (
         <button key={s.id} type="button" onClick={() => onChange(s.id)} aria-current={value === s.id ? 'page' : undefined}
           className={`flex flex-1 flex-col items-center gap-1 py-1 text-caption ${value === s.id ? 'font-medium text-desk-ink' : 'text-desk-muted'}`}>
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden>{s.icon}</svg>{s.label}
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={value === s.id ? 2 : 1.6} strokeLinecap="round" strokeLinejoin="round" aria-hidden>{s.icon}</svg>{s.label}
         </button>
       ))}
     </nav>

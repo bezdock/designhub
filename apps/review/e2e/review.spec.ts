@@ -17,14 +17,14 @@ test.beforeEach(async ({ page }) => {
 
 test('the board opens on the screen the pull request changed; j and k walk what is waiting', async ({ page }) => {
   await expect(page.getByRole('button', { name: /ledgerline/ })).toContainText('Pull request 12');
-  await expect(dock(page)).toContainText(/ledger 1 of \d+/);
+  await expect(dock(page)).toContainText('ledger 2 of 6');
   // the comment the change answers, and the agent's own words for it
   await expect(page.getByText('Agent, in this pull request')).toBeVisible();
   await expect(page.getByText(/Now it says "Ben and Chloe owe you"/).first()).toBeVisible();
   await page.keyboard.press('j');
-  await expect(dock(page)).toContainText(/2 of \d+/);
+  await expect(dock(page)).toContainText('3 of 6');
   await page.keyboard.press('k');
-  await expect(dock(page)).toContainText(/ledger 1 of/);
+  await expect(dock(page)).toContainText('ledger 2 of 6');
 });
 
 test('every space and screen has its own address, so Back and shared links work', async ({ page }) => {
@@ -39,8 +39,8 @@ test('every space and screen has its own address, so Back and shared links work'
   await page.goBack();
   await expect(page.getByRole('heading', { level: 1, name: 'card' })).toBeVisible();
   // links from a check run or PR comment name the item
-  await page.goto('/app/review/component/badge?demo');
-  await expect(page.getByRole('heading', { level: 1, name: 'badge' })).toBeVisible();
+  await page.goto('/app/review/component/cta?demo');
+  await expect(page.getByRole('heading', { level: 1, name: 'cta' })).toBeVisible();
   await page.goto('/app/review/screen/ledger?demo');
   await expect(page.getByText('Ledger screen, in plain words')).toBeVisible();
   await expect(page).toHaveURL(/\/app\/screens\/ledger\?demo$/);
@@ -49,27 +49,27 @@ test('every space and screen has its own address, so Back and shared links work'
 });
 
 test('decisions queue until the review is submitted as one commit', async ({ page }) => {
-  await page.goto('/app/components/badge?demo');
-  await expect(dock(page)).toContainText('badge');
-  await expect(page.getByRole('button', { name: 'neutral, default, light' })).toBeVisible();
+  await page.goto('/app/components/cta?demo');
+  await expect(dock(page)).toContainText('cta');
+  await expect(page.getByRole('button', { name: 'solid, default, light' })).toBeVisible();
   await page.keyboard.press('a');
   await expect(dock(page)).toContainText('1 queued');
   expect(await commits(page)).toEqual([]);
-  await page.getByRole('navigation', { name: 'Components' }).getByRole('button', { name: /badge/ }).click();
+  await page.getByRole('navigation', { name: 'Components' }).getByRole('button', { name: /cta/ }).click();
   await page.keyboard.press('u');
   await expect(dock(page)).toContainText('0 queued');
   await page.keyboard.press('a');
   await dock(page).getByRole('button', { name: 'Submit review' }).click();
   await expect(page.getByTestId('log')).toContainText(/Submitted 1 decision · [0-9a-f]{7} on PR #12/);
   const [c] = await commits(page);
-  expect(c!.branch).toBe('agent/ledger-badges');
-  expect(c!.paths).toEqual(expect.arrayContaining(['design/components/badge.contract.json', 'design/manifest.json', 'design/generated/DESIGN.md']));
+  expect(c!.branch).toBe('agent/ledger-owed');
+  expect(c!.paths).toEqual(expect.arrayContaining(['design/components/cta.contract.json', 'design/manifest.json', 'design/generated/DESIGN.md']));
   expect(c!.message).toContain('Reviewed in DesignHub by @reviewer');
 });
 
 test('ask for changes writes a review note without leaving the board', async ({ page }) => {
-  await page.goto('/app/review/icon/minus?demo');
-  await expect(dock(page)).toContainText('minus');
+  await page.goto('/app/review/icon/book?demo=all');
+  await expect(dock(page)).toContainText('book');
   const note = page.getByLabel(/What should the agent change in/);
   // the keys attach once the board has loaded the item
   await expect(async () => {
@@ -82,13 +82,13 @@ test('ask for changes writes a review note without leaving the board', async ({ 
   await page.keyboard.press('s');
   await expect(page.getByTestId('log')).toContainText('Submitted 1 decision');
   const [c] = await commits(page);
-  expect(c!.paths.some((p) => /^design\/reviews\/\d{4}-\d{2}-\d{2}-minus\.md$/.test(p))).toBe(true);
+  expect(c!.paths.some((p) => /^design\/reviews\/\d{4}-\d{2}-\d{2}-book\.md$/.test(p))).toBe(true);
 });
 
 test('the agent question is answered on the board and lands in the same commit', async ({ page }) => {
   const q = page.getByText(/^The agent asks/).locator('..');
-  await q.getByRole('button', { name: /^No, hide them/ }).click();
-  await expect(q.getByRole('button', { name: /^No, hide them/ })).toHaveAttribute('aria-pressed', 'true');
+  await q.getByRole('button', { name: /^Hide them/ }).click();
+  await expect(q.getByRole('button', { name: /^Hide them/ })).toHaveAttribute('aria-pressed', 'true');
   await page.keyboard.press('a');
   await expect(dock(page)).toContainText('2 queued');
   await page.keyboard.press('s');
@@ -112,7 +112,7 @@ test('components, tokens and brand show their words or their file', async ({ pag
   await expect(page.getByText('color.danger', { exact: true })).toBeVisible();
   await spaces(page).getByRole('button', { name: 'Brand' }).click();
   await expect(page.getByText(/, \d+ entries$/)).toBeVisible();
-  await expect(page.getByRole('button', { name: 'minus' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'plus' })).toBeVisible();
 });
 
 test('the theme follows the system until the switch is used', async ({ page }) => {

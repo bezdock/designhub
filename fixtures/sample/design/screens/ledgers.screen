@@ -6,7 +6,7 @@ screen ledgers route=/ledgers platform=web,ios,android title="Ledgers"
 
 #page stack
   nav-bar style=large title="Ledgers"
-    #new button variant=ghost size=sm icon=plus "New ledger"
+    #new button variant=ghost size=sm "+ New ledger"
       on click -> open sheet new-ledger with=motion.transition.sheet
   #list list each=ledgers
     list-row label={.name} meta={.members} amount={.balance}

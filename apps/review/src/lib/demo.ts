@@ -27,40 +27,35 @@ function shortSha(s: string) {
 
 const j = (v: unknown) => `${JSON.stringify(v, null, 2)}\n`;
 
-/** A pull request an agent might open: the balance label named per review, new badge, card fixed per review, a moss tweak, a new icon. */
+/** What main holds in the demo: the sample with every proposal and draft already approved, so the pull request is the only thing waiting. */
+function demoBase(files: Record<string, string>): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const [p, t] of Object.entries(files)) {
+    out[p] = t.replace(/^(\s*status) (?:in_review|draft) by=\S+/m, '$1 approved by=reviewer')
+      .replace(/"status": "(?:in_review|draft)",(\s*)"by": "[^"]*"/g, '"status": "approved",$1"by": "reviewer"')
+      .replace(/"status": ?"(?:in_review|draft)"/g, '"status": "approved"')
+      .replace(/^status: (?:in_review|draft)$/m, 'status: approved');
+  }
+  return out;
+}
+
+/** The six items the agent's pull request puts up for review: five app screens and the cta, with the balance label named per the review comment. */
+const PROPOSED = ['welcome', 'ledger', 'add-entry', 'settings', 'new-ledger'];
+
 function demoHead(base: Record<string, string>): Record<string, string> {
   const files = { ...base };
+  for (const id of PROPOSED) {
+    const p = `design/screens/${id}.screen`;
+    files[p] = files[p]!.replace(/^(\s*status) \S+ by=\S+/m, '$1 in_review by=agent');
+  }
   files['design/screens/ledger.screen'] = files['design/screens/ledger.screen']!.replace('color.text.muted "You are owed"', 'color.text.muted {.owed}');
   const ledger = JSON.parse(files['design/fixtures/ledger.json']!);
   ledger.default.owed = 'Ben and Chloe owe you';
   ledger.empty.owed = 'Nothing owed yet';
   files['design/fixtures/ledger.json'] = j(ledger);
-  const card = JSON.parse(files['design/components/card.contract.json']!);
-  card.tokens['root.border'] = '{color.border.default}';
-  card.$extensions.designhub = { status: 'in_review', by: 'agent', note: card.$extensions.designhub.note };
-  files['design/components/card.contract.json'] = j(card);
-  files['design/components/badge.contract.json'] = j({
-    name: 'badge',
-    description: 'Short status label on a ledger row.',
-    anatomy: ['root', 'label'],
-    props: { tone: ['neutral', 'danger'] },
-    states: ['default'],
-    tokens: {
-      'root.bg': '{color.surface.raised}', 'neutral.label.fg': '{color.text.muted}', 'danger.label.fg': '{color.danger}',
-      'label.type': '{type.label.md}', 'root.radius': '{radius.control}', 'root.padding-x': '{space.inset.control}',
-    },
-    rules: ['Text only, no icons', 'Never more than one badge per row'],
-    $extensions: { designhub: { status: 'in_review', by: 'agent' } },
-  });
-  const color = JSON.parse(files['design/tokens/color.tokens.json']!);
-  color.color.moss['600'] = {
-    $value: { colorSpace: 'oklch', components: [0.46, 0.105, 162] },
-    $description: 'Slightly deeper so white labels clear APCA 75.',
-    $extensions: { designhub: { status: 'in_review', by: 'agent' } },
-  };
-  files['design/tokens/color.tokens.json'] = j(color);
-  files['design/icons/minus.svg'] =
-    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><metadata>{"designhub":{"status":"in_review","by":"agent"},"tags":["collapse","remove"]}</metadata><path d="M5 12h14"/></svg>\n';
+  const cta = JSON.parse(files['design/components/cta.contract.json']!);
+  cta.$extensions.designhub = { ...cta.$extensions.designhub, status: 'in_review', by: 'agent' };
+  files['design/components/cta.contract.json'] = j(cta);
   return files;
 }
 
@@ -76,20 +71,24 @@ export class DemoSource implements Source {
   private seq = 0;
   private heads: Record<string, string> = {};
 
-  /** `imported`: a token file handed over from one of the free tools; it joins the sample pull request. */
-  constructor(opts: { imported?: Record<string, unknown> } = {}) {
+  /**
+   * `imported`: a token file handed over from one of the free tools; it joins the sample pull request.
+   * `all`: main keeps every proposal the sample has in review (variants, icons, tokens), for trying those flows.
+   */
+  constructor(opts: { imported?: Record<string, unknown>; all?: boolean } = {}) {
     const { files, paths } = fixtureFiles();
     this.paths = paths;
-    const head = demoHead(files);
+    const main = opts.all ? files : demoBase(files);
+    const head = demoHead(main);
     if (opts.imported) head[IMPORT_PATH] = `${JSON.stringify(asImportedFile(opts.imported), null, 2)}\n`;
-    this.branches = { main: files, 'agent/ledger-badges': head };
+    this.branches = { main, 'agent/ledger-owed': head };
   }
 
   async user() { return { login: 'reviewer' }; }
   async repos() { return [this.repo]; }
   async targets(): Promise<Target[]> {
     return [
-      { repo: this.repo, kind: 'pr', ref: 'agent/ledger-badges', number: 12, title: 'Name who owes you, add a badge, fix the card border', baseRef: 'main', writable: true, updatedAt: new Date(Date.now() - 12 * 60000).toISOString() },
+      { repo: this.repo, kind: 'pr', ref: 'agent/ledger-owed', number: 12, title: 'Name who owes you, and the screens around it', baseRef: 'main', writable: true, updatedAt: new Date(Date.now() - 12 * 60000).toISOString() },
       { repo: this.repo, kind: 'branch', ref: 'main', title: 'main', writable: true },
     ];
   }

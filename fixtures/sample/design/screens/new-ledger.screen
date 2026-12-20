@@ -4,7 +4,8 @@ screen new-ledger kind=sheet platform=web,ios,android title="New ledger"
 
 #sheet stack gap=space.4 pad=space.6
   text as=h2 type.heading.md color.text.default "New ledger"
-  input label="Name" placeholder="Flat 4B"
+  input label="Name" placeholder="Flat 4B" value="Lisbon trip"
+  input label="Members" placeholder="Names, separated by commas" value="Ana, Dev"
   #create button variant=primary "Create ledger"
     on click -> go ledger with=motion.transition.push
   #cancel button variant=ghost "Cancel"

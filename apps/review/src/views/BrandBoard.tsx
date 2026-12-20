@@ -6,6 +6,7 @@ import { card, mono, Status } from '../ui/Desk';
 import { SafeSvg } from '../ui/SafeSvg';
 import type { SideMode } from './Matrix';
 import { screenData } from './Twin';
+import { usePageDark } from '../lib/theme';
 
 /** brand.md as sections: "## Voice" -> lines. The H1 and first paragraph are the name and tagline. */
 function brandOf(md: string) {
@@ -54,8 +55,10 @@ export function BrandBoard({ design, files, screens, trees, onScreen, mode, icon
     const rec = pick('recommended');
     return { q: opts[0] ?? '', answer: answer !== undefined ? options[answer] : undefined, suggested: rec !== undefined ? options[rec] : undefined };
   });
-  const light = useMemo(() => (themeSets(design).find((s) => s.theme === 'light') ?? themeSets(design)[0])!.set, [design]);
-  const tok = (n: string) => resolveCss(light, n)?.css;
+  // the specimen is printed in the theme the page is in, like the canvas
+  const dark = usePageDark();
+  const set = useMemo(() => { const all = themeSets(design); return (all.find((s) => s.theme === (dark ? 'dark' : 'light')) ?? all[0])!.set; }, [design, dark]);
+  const tok = (n: string) => resolveCss(set, n)?.css;
   // the specimen's icon: the one on the app's selected home tab
   const home = Object.values(trees).flatMap((t) => t.nodes).find((n) => n.kind === 'tab' && n.args.includes('selected'))?.args.find((a) => a.startsWith('icon='))?.slice(5);
   const icon = design.icons.find((i) => i.name === home) ?? design.icons[0];
@@ -79,7 +82,7 @@ export function BrandBoard({ design, files, screens, trees, onScreen, mode, icon
   return (
     <div className="flex flex-wrap items-stretch gap-5 px-4 pt-2 pb-10">
       <div className="dh-rise relative min-h-85 flex-[2_1_520px] overflow-hidden rounded-board shadow-float" style={{ background: tok('color.surface.default'), color: tok('color.text.default'), fontFamily: font }}>
-        <div aria-hidden className="absolute inset-0 flex flex-col justify-evenly">{Array.from({ length: 7 }, (_, i) => <span key={i} className="dh-ruled h-px" style={{ background: tok('color.border.default'), animationDelay: `${0.1 + i * 0.06}s` }} />)}</div>
+        <div aria-hidden className="absolute inset-0 flex flex-col justify-evenly">{Array.from({ length: 7 }, (_, i) => <span key={i} className="dh-ruled h-px" style={{ background: `color-mix(in oklab, ${tok('color.border.default')}, ${tok('color.surface.default')} 55%)`, animationDelay: `${0.1 + i * 0.06}s` }} />)}</div>
         <div className="relative flex h-full flex-col gap-4.5 p-9">
           <div className="flex items-center gap-3.5">
             <span className="flex size-14 items-center justify-center rounded-mark" style={{ background: tok('color.action.primary'), color: tok('color.surface.default') }}>{icon && <SafeSvg svg={icon.svg} size={28} />}</span>
@@ -118,8 +121,8 @@ export function BrandBoard({ design, files, screens, trees, onScreen, mode, icon
           </div>
         </>
       ) : (
-        <div className={`${box.replace("flex-[1_1_338px]", "flex-[2_1_620px]")} gap-0 p-0`} style={{ animationDelay: '.08s' }}>
-          <div className="flex h-11 items-center border-b border-desk-rule px-3.5"><span className={mono}>design/brand.md</span><span className="ml-auto text-caption text-desk-muted">Approved by you, read by every agent</span></div>
+        <div className={`${box.replace("flex-[1_1_338px]", "flex-[2_1_620px]")} min-w-0 max-w-full gap-0 p-0`} style={{ animationDelay: '.08s' }}>
+          <div className="flex h-11 items-center gap-3 border-b border-desk-rule px-3.5"><span className={`min-w-0 truncate ${mono}`}>design/brand.md</span><span className="ml-auto truncate text-caption text-desk-muted">Approved by you, read by every agent</span></div>
           <div className="overflow-auto py-2.5">{md.replace(/\n$/, '').split('\n').map((l, i) => <div key={i} className="flex h-5.5 min-w-max items-center"><span className={`w-9 shrink-0 pr-2.5 text-right text-desk-muted ${mono}`}>{i + 1}</span><span className={`whitespace-pre ${mono} ${l.startsWith('#') ? 'font-medium' : ''}`}>{l}</span></div>)}</div>
         </div>
       )}
@@ -149,12 +152,12 @@ export function BrandBoard({ design, files, screens, trees, onScreen, mode, icon
       {design.icons.length > 0 && (
         <div className={box.replace("flex-[1_1_338px]", "basis-full")} style={{ animationDelay: '.3s' }}>
           <span className={label}>Icons, {design.icons.length}</span>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-2 max-md:grid max-md:grid-cols-[repeat(auto-fill,minmax(5.5rem,1fr))]">
             {design.icons.map((ic) => {
               const st = ic.meta?.designhub?.status ?? 'approved';
               return (
                 <button key={ic.name} type="button" onClick={() => onIcon(ic.name)} aria-pressed={picked === ic.name} title={ic.name}
-                  className={`flex w-24 flex-col items-center gap-1.5 rounded-tab border px-2 py-2.5 ${picked === ic.name ? 'border-desk-signal bg-desk-raise' : 'border-desk-rule'}`}>
+                  className={`flex w-24 flex-col items-center gap-1.5 rounded-tab border px-2 py-2.5 max-md:w-auto ${picked === ic.name ? 'border-desk-signal bg-desk-raise' : 'border-desk-rule'}`}>
                   <SafeSvg svg={ic.svg} size={24} />
                   <span className="max-w-full truncate font-mono text-code">{ic.name}</span>
                   {st !== 'approved' && <Status status={st} />}
