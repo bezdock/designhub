@@ -3,57 +3,37 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { DemoSource } from './lib/demo';
 import { readImport } from './lib/importLink';
 import { GitHubSource } from './lib/github';
-import { blocking, changeOf, itemViolations, load, type Loaded } from './lib/model';
+import { blocking, itemViolations, load, type Loaded } from './lib/model';
 import type { DecisionInput } from './lib/review';
-import { readRoute, routePath, type View } from './lib/route';
+import { type AppRoute, readRoute, routePath, type View } from './lib/route';
+import { edgesOf, journeyOrder } from './lib/journey';
 import { getSession, isDemo, signOut, takeAuthError } from './lib/session';
 import { repoKey, type Source, type Target, targetKey } from './lib/source';
 import { Button } from './ui/Button';
-import { ItemRow } from './ui/ItemRow';
-import { Icon, type IconName, Mark } from './ui/Icon';
-import { Kbd } from './ui/Kbd';
-import { Catalog, type CatalogView } from './views/Catalog';
-import { Screens } from './views/Screens';
-import { MiniPhones } from './views/Proposal';
-import { Code } from './views/Code';
-import { Detail } from './views/Detail';
-import { Thumb } from './views/previews';
+import { card, SpaceTabs, type Space, TabBar, Seg, ThemeToggle, Sky } from './ui/Desk';
+import { Icon, Mark } from './ui/Icon';
+import { BrandBoard } from './views/BrandBoard';
+import { Journey, useTrees } from './views/Journey';
+import { useDesignFiles, useScreens } from './views/Live';
+import { Matrix, type SideMode } from './views/Matrix';
+import { Palette } from './views/Palette';
+import { PhoneReview, PhoneScreen, PhoneScreens, PhoneTokens, usePhone } from './views/Phone';
 import { SignIn } from './views/SignIn';
-import { Repos } from './views/Repos';
 import { Start } from './views/Start';
-import { ThemeSwitch } from './ui/ThemeSwitch';
 import { type LoadStep, LoadingInbox } from './views/Shell';
-
-const NAV: { id: View; label: string; key: string; icon: IconName }[] = [
-  { id: 'inbox', label: 'Inbox', key: '1', icon: 'inbox' },
-  { id: 'repos', label: 'Repos', key: '2', icon: 'repos' },
-  { id: 'tokens', label: 'Tokens', key: '3', icon: 'tokens' },
-  { id: 'code', label: 'Code', key: '4', icon: 'code' },
-  { id: 'start', label: 'Setup', key: '5', icon: 'start' },
-];
-const LABEL: Record<View, string> = { inbox: 'Inbox', repos: 'Repos', screens: 'Screens', tokens: 'Tokens', icons: 'Icons', components: 'Components', flows: 'Flows', code: 'Code', start: 'Setup' };
-/** Screens, components, icons and flows are parts of a repo: they open under Repos. */
-const IN_REPOS: View[] = ['repos', 'screens', 'components', 'icons', 'flows'];
-const navOf = (v: View): View => (IN_REPOS.includes(v) ? 'repos' : v);
+import { ReviewDock, TwinBoard, type TwinMode } from './views/Twin';
 
 interface Entry { key: string; loaded: Loaded }
-/** Screens lead the inbox, as on the canvas: they are what a reviewer looks at first. */
-const screensFirst = (a: { kind: string }, b: { kind: string }) => Number(a.kind !== 'screen') - Number(b.kind !== 'screen');
-
-/** "2 approved, 1 change": only the kinds that are queued, short enough for one line. */
-function tally(q: { action: string }[]) {
-  const n = (f: (a: string) => boolean) => q.filter((x) => f(x.action)).length;
-  const parts: [number, string, string][] = [[n((a) => a === 'approve'), 'approval', 'approvals'], [n((a) => a === 'reject'), 'change', 'changes'], [n((a) => a === 'comment' || a === 'resolve'), 'comment', 'comments']];
-  return parts.filter(([c]) => c).map(([c, one, many]) => `${c} ${c === 1 ? one : many}`).join(', ');
-}
 
 /** A decision waiting for "Submit review". Keyed by `${entry key}|${item id}`. */
 type Queue = Record<string, DecisionInput & { key: string }>;
 const qid = (key: string, id: string) => `${key}|${id}`;
-const itemAction = (a?: string) => (a === 'approve' || a === 'reject' ? a : undefined);
 interface LogLine { id: number; text: string; error?: boolean }
 
 const fullKey = (t: Target) => `${repoKey(t.repo)}#${targetKey(t)}`;
+const SIDE: { id: SideMode; label: string }[] = [{ id: 'words', label: 'Plain words' }, { id: 'file', label: 'File' }];
+/** Screens lead, as on the canvas: they are what a reviewer looks at first. */
+const ORDER: ReviewItem['kind'][] = ['screen', 'component', 'tokens', 'token', 'icon', 'flow'];
 
 async function loadTarget(source: Source, t: Target): Promise<Loaded> {
   const [head, base] = await Promise.all([
@@ -68,7 +48,7 @@ export function App() {
   // undefined while the session is being checked; null when signed out
   const [source, setSource] = useState<Source | null | undefined>(() => {
     if (isDemo()) {
-      const demo = new DemoSource({ imported: readImport(location.hash) });
+      const demo = new DemoSource({ imported: readImport(location.hash), all: new URLSearchParams(location.search).get('demo') === 'all' });
       (window as unknown as { __designhubDemo: DemoSource }).__designhubDemo = demo;
       return demo;
     }
@@ -84,20 +64,21 @@ export function App() {
   const [entries, setEntries] = useState<Entry[]>([]);
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading');
   const [error, setError] = useState<string>();
-  const [initial] = useState(() => readRoute());
-  const [view, setView] = useState<View>(initial.view);
-  const [screen, setScreen] = useState(initial.screen);
-  const [filter, setFilter] = useState('all');
-  const [sel, setSel] = useState<{ key: string; id: string }>();
-  const [catalogKey, setCatalogKey] = useState<string>();
-  const [tokTheme, setTokTheme] = useState<'light' | 'dark'>('light');
-  const [rejecting, setRejecting] = useState(false);
-  const [open, setOpen] = useState(false);
-  const [signingIn] = useState(() => new URLSearchParams(location.search).has('signin'));
+  const [route, setRoute] = useState<AppRoute>(() => readRoute());
+  const [entryKey, setEntryKey] = useState<string>();
+  const [twinMode, setTwinMode] = useState<TwinMode>('words');
+  const [side, setSide] = useState<SideMode>('words');
+  const [role, setRole] = useState<string>();
+  /** an icon or flow picked by name: they have no space of their own, so the dock holds them */
+  const [loose, setLoose] = useState<string>();
+  const [asking, setAsking] = useState(false);
   const [note, setNote] = useState('');
+  const [menu, setMenu] = useState(false);
+  const [signingIn] = useState(() => new URLSearchParams(location.search).has('signin'));
   const [busy, setBusy] = useState(false);
   const [log, setLog] = useState<LogLine[]>([]);
   const [steps, setSteps] = useState<LoadStep[]>([]);
+  const phone = usePhone();
   const say = useCallback((text: string, err = false) => {
     const id = Date.now() + Math.random();
     setLog((l) => [...l.slice(-2), { id, text, ...(err ? { error: true } : {}) }]);
@@ -135,15 +116,9 @@ export function App() {
         // deep link from a check run or PR comment: ?repo=owner/name&pr=12
         const q = new URLSearchParams(location.search);
         const want = loaded.find((x) => [repoKey(x.loaded.target.repo), `${x.loaded.target.repo.owner}/${x.loaded.target.repo.repo}`].includes(q.get('repo') ?? '') && String(x.loaded.target.number) === q.get('pr'));
-        // a shared /app/review/<item> link opens that item
-        const ref = (i: ReviewItem) => `${i.kind}/${i.name}`;
-        const linked = initial.item ? loaded.map((x) => ({ x, it: x.loaded.pending.find((i) => ref(i) === initial.item) })).find((m) => m.it) : undefined;
-        if (linked?.it) { setSel({ key: linked.x.key, id: linked.it.id }); setOpen(true); }
-        else if (want) {
-          setCatalogKey(want.key);
-          const first = want.loaded.pending[0];
-          if (first) { setSel({ key: want.key, id: first.id }); setOpen(true); }
-        }
+        // otherwise the first pull request with something waiting, then anything waiting, then the first repo
+        const first = want ?? loaded.find((x) => x.loaded.target.kind === 'pr' && x.loaded.pending.length) ?? loaded.find((x) => x.loaded.pending.length) ?? loaded[0];
+        if (first) setEntryKey(first.key);
       } catch (e) {
         if (!live) return;
         setError((e as Error).message);
@@ -151,89 +126,95 @@ export function App() {
       }
     })();
     return () => { live = false; };
-  }, [source, initial.item]);
+  }, [source]);
 
-  /** Inbox: pending items, PRs first, grouped by repo and target. */
-  const inbox = useMemo(() => {
-    // items still in review on the default branch that an open PR also carries are reviewed on the PR
-    const inPr = new Set(entries.filter((e) => e.loaded.target.kind === 'pr').flatMap((e) => e.loaded.pending.map((i) => `${repoKey(e.loaded.target.repo)}|${i.id}`)));
-    return entries
-      .map((e) => ({ ...e, items: (e.loaded.target.kind === 'pr' ? e.loaded.pending : e.loaded.pending.filter((i) => !inPr.has(`${repoKey(e.loaded.target.repo)}|${i.id}`))).toSorted(screensFirst) }))
-      .filter((e) => e.items.length);
-  }, [entries]);
-  const repoNames = useMemo(() => [...new Set(inbox.map((e) => repoKey(e.loaded.target.repo)))], [inbox]);
-  const shown = useMemo(() => inbox
-    .filter((e) => !filter.startsWith('repo:') || repoKey(e.loaded.target.repo) === filter.slice(5))
-    , [inbox, filter]);
-  const flat = useMemo(() => shown.flatMap((e) => e.items.map((item) => ({ key: e.key, item }))), [shown]);
-  const total = useMemo(() => inbox.reduce((n, e) => n + e.items.length, 0), [inbox]);
-  const [lastIndex, setLastIndex] = useState(0);
-  useEffect(() => {
-    if (!flat.length) { setSel(undefined); setOpen(false); return; }
-    const i = sel ? flat.findIndex((f) => f.key === sel.key && f.item.id === sel.id) : -1;
-    if (i >= 0) { setLastIndex(i); return; }
-    // the selected item was decided: stay at the same position
-    const n = flat[Math.min(lastIndex, flat.length - 1)]!;
-    setSel({ key: n.key, id: n.item.id });
-  }, [flat, sel, lastIndex]);
+  const entry = entries.find((e) => e.key === entryKey) ?? entries[0];
+  const l = entry?.loaded;
+  const head = useDesignFiles(l?.head.files);
+  const base = useDesignFiles(l?.base?.files);
+  const allScreens = useScreens(head?.files);
+  const screens = useMemo(() => allScreens?.filter((s) => s.kind === 'screen' && !s.variant_of), [allScreens]);
+  const trees = useTrees(head?.files, useMemo(() => (screens ?? []).map((s) => s.id), [screens]));
+  const appIds = useMemo(() => {
+    const app = (screens ?? []).filter((s) => s.platforms.some((p) => p !== 'web'));
+    return journeyOrder(app, edgesOf(trees, app));
+  }, [screens, trees]);
 
-  const current = sel ? entries.find((e) => e.key === sel.key) : undefined;
-  const item = current?.loaded.pending.find((i) => i.id === sel?.id);
-  const catalog = entries.find((e) => e.key === (catalogKey ?? current?.key)) ?? entries[0];
+  // waiting items by kind; screens in the order a person meets them, then anything changed before anything only re-proposed
+  const pending = useMemo(() => {
+    const changed = (i: ReviewItem) => Number(!(l?.base && l.base.files[i.path] !== l.head.files[i.path]));
+    const step = (i: ReviewItem) => { const k = appIds.indexOf(i.name); return i.kind === 'screen' && k >= 0 ? k : appIds.length; };
+    return (l?.pending ?? []).filter((i) => !i.variantOf).toSorted((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind) || step(a) - step(b) || changed(a) - changed(b));
+  }, [l, appIds]);
+  // the item the dock acts on: whatever the current space shows
+  const contracts = useMemo(() => (l?.design.contracts ?? []).filter((c) => c.data && !c.inherited), [l]);
+  const [focusOverride, setFocusOverride] = useState<string>();
+  useEffect(() => { setFocusOverride(undefined); }, [route.screen, entryKey]);
+  // the board opens on the screen this pull request changed, then on any app screen waiting
+  // a change to the screen itself, not only its status line
+  const reworked = (a?: string, b?: string) => (a ?? '').replace(/^\s*status .*$/m, '') !== (b ?? '').replace(/^\s*status .*$/m, '');
+  const appScreen = (i: ReviewItem) => i.kind === 'screen' && !!screens?.some((x) => x.id === i.name);
+  const focus = route.screen ?? focusOverride
+    ?? pending.find((i) => appScreen(i) && l?.base && reworked(l.base.files[i.path], l.head.files[i.path]))?.name
+    ?? pending.find(appScreen)?.name
+    ?? screens?.find((s) => s.entry)?.id ?? screens?.[0]?.id;
+  const compName = route.name ?? pending.find((i) => i.kind === 'component')?.name ?? contracts[0]?.name;
+  const looseId = loose ?? (route.view === 'brand' && route.name ? l?.pending.find((i) => i.kind === 'icon' && i.name === route.name)?.id : undefined);
+  const looseItem = looseId ? l?.pending.find((i) => i.id === looseId && (i.kind === 'icon' ? route.view === 'brand' : i.kind === 'flow' && route.view === 'screens' && !route.screen)) : undefined;
+  const item = looseItem ?? (route.view === 'screens' ? (l?.pending ?? []).find((i) => i.kind === 'screen' && i.name === focus)
+    : route.view === 'components' ? pending.find((i) => i.kind === 'component' && i.name === compName)
+      : route.view === 'tokens' ? pending.find((i) => (i.kind === 'token' && role && i.token === `color.${role}`)) ?? pending.find((i) => i.kind === 'tokens' || i.kind === 'token')
+        : undefined);
+  const at = item ? pending.findIndex((i) => i.id === item.id || i.name === item.variantOf) : -1;
+  const position = at >= 0 ? `${at + 1} of ${pending.length}` : undefined;
+  const queued = Object.values(queue);
+  const isQueued = (it?: ReviewItem) => !!(it && entry && queue[qid(entry.key, it.id)]);
 
-  // The address follows the view: Back, reload and shared links land in the same place. Moving between items replaces the entry.
-  const path = routePath(view === 'inbox' ? { view, ...(open && item ? { item: `${item.kind}/${item.name}` } : {}) } : { view, ...(view === 'screens' && screen ? { screen } : {}) });
+  // the address follows the route: Back, reload and shared links land in the same place
+  const path = routePath(route);
   useEffect(() => {
     if (state !== 'ready' || location.pathname === path) return;
-    const sameView = readRoute().view === view && !!readRoute().item === (view === 'inbox' && open);
-    history[sameView ? 'replaceState' : 'pushState'](null, '', path + location.search);
-  }, [path, view, open, state]);
+    history.pushState(null, '', path + location.search);
+  }, [path, state]);
   useEffect(() => {
-    const onPop = () => {
-      const r = readRoute();
-      setView(r.view);
-      setScreen(r.screen);
-      setOpen(!!r.item);
-      if (r.item) { const f = flat.find((x) => `${x.item.kind}/${x.item.name}` === r.item); if (f) setSel({ key: f.key, id: f.item.id }); }
-    };
+    const onPop = () => setRoute(readRoute());
     addEventListener('popstate', onPop);
     return () => removeEventListener('popstate', onPop);
-  }, [flat]);
-  const label = LABEL[view];
+  }, []);
   useEffect(() => {
-    const name = view === 'inbox' && open && item ? item.name : view === 'screens' ? screen : undefined;
-    document.title = `${name ? `${name} · ` : ''}${label} · DesignHub`;
-  }, [view, open, item, screen, label]);
-  const go = useCallback((v: View) => { setView(v); setOpen(false); if (v === 'screens') setScreen(undefined); }, []);
-
+    const what = route.screen ?? (route.view === 'components' ? compName : undefined);
+    const label = { screens: 'Screens', components: 'Components', tokens: 'Tokens', brand: 'Brand', review: 'Your review', start: 'Setup' }[route.view];
+    document.title = `${what ? `${what} · ` : ''}${label} · DesignHub`;
+  }, [route, compName]);
+  const go = useCallback((r: AppRoute) => { setRoute(r); setAsking(false); setMenu(false); }, []);
+  const space = (s: Space) => go({ view: s });
+  const openScreen = useCallback((id: string) => go({ view: 'screens', screen: id }), [go]);
+  /** j and k: the next item waiting, in the space it lives in. */
   const move = useCallback((d: number) => {
-    if (!flat.length) return;
-    const i = flat.findIndex((f) => f.key === sel?.key && f.item.id === sel?.id);
-    const n = flat[Math.min(flat.length - 1, Math.max(0, i + d))]!;
-    setSel({ key: n.key, id: n.item.id });
-    setRejecting(false);
-    requestAnimationFrame(() => document.querySelector(`[data-id="${CSS.escape(n.item.id)}"]`)?.scrollIntoView({ block: 'nearest' }));
-  }, [flat, sel]);
+    if (!pending.length) return;
+    const i = item ? pending.findIndex((x) => x.id === item.id || x.name === item.variantOf) : -1;
+    const n = pending[Math.min(pending.length - 1, Math.max(0, i + d))]!;
+    if (n.kind === 'screen') {
+      setLoose(undefined);
+      if (route.screen) go({ view: 'screens', screen: n.name });
+      else { go({ view: 'screens' }); setFocusOverride(n.name); }
+    } else if (n.kind === 'icon' || n.kind === 'flow') { go({ view: n.kind === 'icon' ? 'brand' : 'screens' }); setLoose(n.id); return; }
+    else go(n.kind === 'component' ? { view: 'components', name: n.name } : { view: 'tokens' });
+    setLoose(undefined);
+  }, [pending, item, go, route.screen]);
 
   /** Queue decisions locally; nothing is written until "Submit review". */
-  const queueUp = useCallback((entry: Entry, items: ReviewItem[], decision: { action: 'approve' } | { action: 'reject'; note: string }) => {
-    const l = entry.loaded;
-    const ok = decision.action === 'reject' ? items : items.filter((i) => !blocking(itemViolations(l, i)).length);
-    if (!ok.length || !l.target.writable) return;
-    setQueue((q) => {
-      const next = { ...q };
-      for (const it of ok) next[qid(entry.key, it.id)] = { key: entry.key, id: it.id, action: decision.action, ...(decision.action === 'reject' ? { note: decision.note } : {}) };
-      return next;
-    });
-  }, []);
-  /** Comments and resolutions queue with the decisions and land in the same commit, as the signed-in user. */
-  const queueNote = useCallback((entry: Entry, d: { action: 'comment'; on: string; note: string } | { action: 'resolve'; id: string }) => {
-    if (!entry.loaded.target.writable) return;
-    const id = d.action === 'comment' ? `comment:${Date.now().toString(36)}` : d.id;
-    setQueue((q) => ({ ...q, [qid(entry.key, id)]: { key: entry.key, id, ...d } }));
-  }, []);
+  const queueUp = useCallback((it: ReviewItem, decision: { action: 'approve' } | { action: 'reject'; note: string }) => {
+    if (!entry || !entry.loaded.target.writable) return;
+    if (decision.action === 'approve' && blocking(itemViolations(entry.loaded, it)).length) { say(`${it.name} has failing checks: fix them before approving`, true); return; }
+    setQueue((q) => ({ ...q, [qid(entry.key, it.id)]: { key: entry.key, id: it.id, action: decision.action, ...(decision.action === 'reject' ? { note: decision.note } : {}) } }));
+  }, [entry, say]);
+  const answer = useCallback((id: string, pick: number) => {
+    if (!entry?.loaded.target.writable) return;
+    setQueue((q) => ({ ...q, [qid(entry.key, id)]: { key: entry.key, id, action: 'answer', note: String(pick) } }));
+  }, [entry]);
+  const answered = useMemo(() => Object.fromEntries(queued.filter((x) => x.action === 'answer' && x.key === entry?.key).map((x) => [x.id, Number(x.note)])), [queued, entry]);
   const unqueue = useCallback((key: string, id: string) => setQueue((q) => { const n = { ...q }; delete n[qid(key, id)]; return n; }), []);
-  const queued = Object.values(queue);
 
   /** One commit per pull request with every queued decision for it. */
   const submit = useCallback(async () => {
@@ -241,70 +222,73 @@ export function App() {
     setBusy(true);
     try {
       for (const key of [...new Set(queued.map((x) => x.key))]) {
-        const entry = entries.find((e) => e.key === key);
+        const e = entries.find((x) => x.key === key);
         const decisions = queued.filter((x) => x.key === key).map(({ key: _k, ...d }) => d);
-        if (!entry) continue;
-        const l = entry.loaded;
+        if (!e) continue;
+        const t0 = e.loaded.target;
         try {
-          const res = await source.submit(l.target, l.head.sha ?? '', decisions);
-          const target = res.target ?? { ...l.target, headSha: res.sha };
+          const res = await source.submit(t0, e.loaded.head.sha ?? '', decisions);
+          const target = res.target ?? { ...t0, headSha: res.sha };
           const next: Entry = { key: fullKey(target), loaded: await loadTarget(source, target) };
-          // a decision on the default branch opens a PR, which takes that branch's place in the inbox
-          setEntries((es) => es.map((e) => (e.key === key ? next : e)));
+          // a decision on the default branch opens a PR, which takes that branch's place
+          setEntries((es) => es.map((x) => (x.key === key ? next : x)));
+          if (entryKey === key) setEntryKey(next.key);
           setQueue((q) => Object.fromEntries(Object.entries(q).filter(([, v]) => v.key !== key)));
           const where = target.kind === 'pr' ? `PR #${target.number}` : target.ref;
           const check = res.check && res.check !== 'demo' ? ` · check: ${res.check.replace('_', ' ')}` : '';
           say(`Submitted ${decisions.length} decision${decisions.length === 1 ? '' : 's'} · ${res.sha.slice(0, 7)} on ${where}${res.target ? ' (new PR)' : ''}${check}`);
-        } catch (e) {
-          say(`${targetLabel(l.target)}: ${(e as Error).message}`, true);
+        } catch (err) {
+          say(`${targetLabel(t0)}: ${(err as Error).message}`, true);
         }
       }
     } finally {
       setBusy(false);
     }
-  }, [source, busy, queued, entries, say]);
+  }, [source, busy, queued, entries, entryKey, say]);
 
-  /** Keep one screen of a variant group: queue its approval and drop any other pick in the group. */
-  const pick = useCallback((entry: Entry, name: string) => {
-    const it = entry.loaded.pending.find((i) => i.name === name);
-    if (!it) return;
-    const group = it.variantOf ?? it.name;
-    for (const o of entry.loaded.pending) if (o !== it && (o.name === group || o.variantOf === group)) unqueue(entry.key, o.id);
-    queueUp(entry, [it], { action: 'approve' });
-  }, [queueUp, unqueue]);
-  const approve = useCallback(() => { if (current && item) { queueUp(current, [item], { action: 'approve' }); move(1); } }, [current, item, queueUp, move]);
+  const approve = useCallback(() => {
+    if (!item || !entry) return;
+    // one version of a screen is kept: picking it drops any other pick in its group
+    const group = item.variantOf ?? item.name;
+    for (const o of entry.loaded.pending) if (o !== item && o.kind === 'screen' && (o.name === group || o.variantOf === group)) unqueue(entry.key, o.id);
+    queueUp(item, { action: 'approve' });
+    // a phone stays on the screen, so Submit is in reach; a desk moves on to the next item
+    if (!phone && !item.variantOf && !(allScreens ?? []).some((s) => s.variant_of === item.name)) move(1);
+  }, [item, entry, allScreens, queueUp, unqueue, move, phone]);
+  const comment = useCallback((on: string, text: string) => {
+    if (!entry?.loaded.target.writable) return;
+    const id = `comment:${Date.now().toString(36)}`;
+    setQueue((q) => ({ ...q, [qid(entry.key, id)]: { key: entry.key, id, action: 'comment', on, note: text } }));
+    say(`Comment on ${on} queued`);
+  }, [entry, say]);
+  const resolve = useCallback((id: string) => {
+    if (!entry?.loaded.target.writable) return;
+    setQueue((q) => ({ ...q, [qid(entry.key, id)]: { key: entry.key, id, action: 'resolve' } }));
+  }, [entry]);
   const reject = useCallback(() => {
-    if (!current || !item || !note.trim()) return;
-    queueUp(current, [item], { action: 'reject', note });
-    setRejecting(false);
+    if (!item || !note.trim()) return;
+    queueUp(item, { action: 'reject', note: note.trim() });
+    setAsking(false);
     setNote('');
     move(1);
-  }, [current, item, note, queueUp, move]);
-  const approveAll = useCallback(() => {
-    const e = shown.find((x) => x.key === current?.key) ?? shown[0];
-    // a screen variant is picked one at a time; approving the screen itself drops its variants
-    if (e) queueUp(e, e.items.filter((i) => !i.variantOf), { action: 'approve' });
-  }, [shown, current, queueUp]);
+  }, [item, note, queueUp, move]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
       if (t.closest('input, textarea, select') || e.metaKey || e.ctrlKey || e.altKey) return;
-      const v = NAV.find((x) => x.key === e.key);
-      if (v) { go(v.id); return; }
-      if (view !== 'inbox') return;
-      if (e.key === 'j' || e.key === 'ArrowDown') { e.preventDefault(); move(1); }
-      else if (e.key === 'k' || e.key === 'ArrowUp') { e.preventDefault(); move(-1); }
+      if (e.key === 'j') { e.preventDefault(); move(1); }
+      else if (e.key === 'k') { e.preventDefault(); move(-1); }
       else if (e.key === 'a') approve();
-      else if (e.key === 'A') approveAll();
-      else if (e.key === 'u' && current && item) unqueue(current.key, item.id);
+      else if (e.key === 'u' && entry && item) unqueue(entry.key, item.id);
       else if (e.key === 's') { e.preventDefault(); void submit(); }
-      else if (e.key === 'r' && item) { e.preventDefault(); setRejecting(true); }
-      else if (e.key === 'Escape') { if (rejecting) setRejecting(false); else setOpen(false); }
+      else if (e.key === 'r' && item) { e.preventDefault(); setAsking(true); }
+      else if (e.key === 'Escape') { if (asking) setAsking(false); else if (menu) setMenu(false); else if (route.screen) go({ view: 'screens' }); }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [view, go, move, approve, approveAll, unqueue, submit, current, item, rejecting]);
+  }, [move, approve, unqueue, submit, entry, item, asking, menu, route.screen, go]);
+
 
   if (source === undefined) return <LoadingInbox />;
   if (!source) {
@@ -312,211 +296,184 @@ export function App() {
     if (!signingIn && !authError) { void signOut().then(() => location.assign('?signin')); return null; }
     return <SignIn {...(authError ? { error: authError } : {})} />;
   }
-
-  const repoCount = new Set(entries.map((e) => repoKey(e.loaded.target.repo))).size;
-  const position = flat.findIndex((f) => f.key === sel?.key && f.item.id === sel?.id);
-  const nav = navOf(view);
-  const waiting = new Map<string, number>();
-  for (const e of inbox) waiting.set(repoKey(e.loaded.target.repo), (waiting.get(repoKey(e.loaded.target.repo)) ?? 0) + e.items.length);
-  const screensView = catalog && <Screens loaded={catalog.loaded} open={screen} onOpen={(id) => { setView('screens'); setScreen(id); }} onPick={(name) => pick(catalog, name)} picked={catalog.loaded.pending.filter((i) => queue[qid(catalog.key, i.id)]?.action === 'approve').map((i) => i.name)} queued={queued.filter((x) => x.key === catalog.key)} onNote={(d) => queueNote(catalog, d)} onUnqueue={(id) => unqueue(catalog.key, id)} />;
-  const bar = 'sticky top-0 z-20 flex min-h-14 shrink-0 items-center gap-2.5 border-b border-line bg-canvas/90 px-4 backdrop-blur-md md:min-h-16 md:px-9';
-  const repoChips = [...entries.reduce((m, e) => { const r = repoKey(e.loaded.target.repo); if (!m.has(r) || e.loaded.target.kind !== 'pr') m.set(r, e.key); return m; }, new Map<string, string>())];
-  const flush = 'min-w-0 flex-1 px-4 pb-36 md:px-9 md:pb-14';
-  const page = `${flush} pt-5 md:pt-6`;
-  const title = 'text-title text-ink';
-  const chips: [string, string, number][] = [
-    ['all', 'All', total],
-        ...repoNames.map((r): [string, string, number] => [`repo:${r}`, r, waiting.get(r) ?? 0]),
-  ];
-  const account = login && (
-    <div className="flex items-center gap-2.5 p-2.5 text-body-sm">
-      <span aria-hidden className="inline-flex size-7.5 shrink-0 items-center justify-center rounded-full bg-ink text-body-sm font-bold text-canvas uppercase">{login.slice(0, 1)}</span>
-      <span className="min-w-0 flex-1 truncate text-ink" title={`Signed in as @${login}`}>{login}<span className="block text-caption text-ink-muted">{source.mode === 'demo' ? 'Demo' : 'GitHub'}</span></span>
-      {source.mode === 'github' && (
-        <button type="button" aria-label="Sign out" title="Sign out" onClick={() => { void signOut().then(() => location.assign('/')); }}
-          className="inline-flex size-9 shrink-0 items-center justify-center rounded-control text-ink-muted hover:bg-sunken hover:text-ink"><Icon name="out" /></button>
-      )}
-    </div>
-  );
-
-  return (
-    <div className="min-h-dvh min-w-0 md:grid md:h-dvh md:grid-cols-[14.5rem_minmax(0,1fr)]">
-      <nav aria-label="Views" className="hidden min-h-0 flex-col gap-0.5 border-r border-line bg-canvas/50 px-3.5 py-4.5 md:flex">
-        <span className="flex items-center gap-2.25 px-2.5 py-1.5 text-title-sm text-ink"><Mark size={22} />DesignHub</span>
-        <span className="px-2.5 pb-4.5 font-mono text-kbd text-ink-muted">{state === 'loading' && !repoCount ? '\u00a0' : repoCount ? `${repoCount} ${repoCount === 1 ? 'repo' : 'repos'} connected` : 'No repos connected'}</span>
-        {NAV.map((v) => (
-          <button key={v.id} type="button" onClick={() => go(v.id)} aria-current={nav === v.id ? 'page' : undefined} title={`${v.label} (${v.key})`}
-            className={`flex h-10 items-center gap-2.5 rounded-panel px-2.5 text-body transition-colors duration-(--motion-duration-fast) ${nav === v.id ? 'bg-ink font-semibold text-canvas' : 'text-ink-muted hover:bg-ink/6 hover:text-ink'}`}>
-            <Icon name={v.icon} size={18} />{v.label}
-          </button>
-        ))}
-        <div className="mt-auto grid gap-1 pt-4">
-          <ThemeSwitch className="w-fit" />
-          {account}
-        </div>
-      </nav>
-      <div className="flex min-h-dvh min-w-0 flex-col md:min-h-0 md:overflow-y-auto">
-
-      {state === 'loading' && <LoadingInbox {...(source.mode === 'github' ? { steps } : {})} />}
-      {state === 'error' && (
-        <div className="mx-auto w-full max-w-md px-4 py-12" role="alert">
-          <h1 className="text-title-sm text-ink">Could not load design folders</h1>
-          <p className="mt-1 text-body text-status-deprecated">{error}</p>
-          {source.mode === 'github' && <Button className="mt-4" onClick={() => { void signOut().then(() => location.assign('?signin')); }}>Sign in again</Button>}
-        </div>
-      )}
-
-      {state === 'ready' && view === 'inbox' && (
-        <>
-          <header className={bar}>
-            <h1 className={title}>Inbox</h1>
-            {total > 0 && <span className="ml-2 inline-flex h-6 items-center gap-1.5 rounded-full border border-line px-2.25 text-caption font-medium text-ink"><span aria-hidden className="size-1.75 rounded-full bg-accent" />{total} waiting</span>}
-            {total > 0 && (
-              <p className="ml-auto hidden items-center gap-3.5 text-caption text-ink-muted pointer-fine:md:flex">
-                <span><Kbd>j</Kbd> <Kbd>k</Kbd> move</span><span><Kbd>a</Kbd> approve</span><span><Kbd>r</Kbd> changes</span>
-              </p>
-            )}
-          </header>
-          <div className={flush}>
-            {inbox.length > 0 && (
-              <div role="group" aria-label="Filter" className="-mx-4 mt-3.5 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] md:mx-0 md:mt-4.5 md:px-0 md:pb-0">
-                {chips.map(([id, l, n]) => (
-                  <button key={id} type="button" aria-pressed={filter === id} onClick={() => setFilter(id)} title={`${n} waiting`}
-                    className={`inline-flex h-9 shrink-0 items-center rounded-full border px-3 text-body-sm font-semibold transition-colors duration-(--motion-duration-fast) ${filter === id ? 'border-ink bg-ink text-canvas' : 'border-line text-ink hover:bg-ink/6'}`}>
-                    {l}
-                  </button>
-                ))}
-              </div>
-            )}
-            {!entries.length && source.mode === 'github' && (
-              <div className="px-4 py-12 text-center">
-                <p className="text-body font-medium text-ink">No repos with a design/ folder yet</p>
-                <p className="mt-1 text-body-sm text-ink-muted">
-                  {installUrl ? <><a className="underline hover:text-ink" href={installUrl}>Install the DesignHub GitHub App</a> on the repos that have one, then reload. </> : 'Install this DesignHub GitHub App on the repos that have one, then reload. '}
-                  No design system yet? <a className="underline hover:text-ink" href="/docs/getting-started">Let Claude propose one</a>.
-                </p>
-              </div>
-            )}
-            {!inbox.length && !!entries.length && (
-              <div className="px-4 py-12 text-center">
-                <span className="mx-auto inline-flex size-12 items-center justify-center rounded-full border border-line bg-raised text-status-approved shadow-md shadow-edge"><Icon name="check" /></span>
-                <p className="mt-3 text-body font-medium text-ink">All caught up</p>
-                <p className="mt-1 text-body-sm text-ink-muted">When agents propose design changes, they show up here.</p>
-              </div>
-            )}
-            {shown.length > 0 && (
-              <div className="grid md:grid-cols-[minmax(0,22.5rem)_minmax(0,1fr)] md:items-start md:gap-9">
-                <aside aria-label="Pending review" className="order-2 mt-3.5 min-w-0 md:sticky md:top-21 md:order-1 md:mt-5.5 md:max-h-[calc(100dvh-6rem)] md:overflow-y-auto md:rounded-sheet md:[scrollbar-width:none]">
-                  <div className="rounded-sheet border border-line bg-panel/75 p-1.5 shadow-lg shadow-edge backdrop-blur-xl">
-                    {shown.map((e, n) => (
-                      <div key={e.key} className={n ? 'border-t border-line' : ''}>
-                        <ul role="listbox" aria-label={targetLabel(e.loaded.target)} className="grid">
-                          {e.items.map((it) => (
-                            <ItemRow key={it.id} item={it} selected={sel?.key === e.key && sel.id === it.id} change={changeOf(e.loaded, it)} queued={itemAction(queue[qid(e.key, it.id)]?.action)}
-                              errors={blocking(itemViolations(e.loaded, it)).length} where={`${repoKey(e.loaded.target.repo)}${e.loaded.target.kind === 'pr' ? `#${e.loaded.target.number}` : ''}`} thumb={it.kind === 'screen' && !it.path.startsWith('design/patterns/') ? <MiniPhones loaded={e.loaded} id={it.name} /> : <Thumb design={e.loaded.design} item={it} size="lg" />} onSelect={() => { setSel({ key: e.key, id: it.id }); setRejecting(false); setOpen(true); }} />
-                          ))}
-                        </ul>
-                        {!e.loaded.target.writable && <p className="px-2.5 py-2 text-caption text-ink-muted">From a fork: review on GitHub instead.</p>}
-                      </div>
-                    ))}
-                  </div>
-                </aside>
-                <main className="order-1 min-w-0 md:order-2">
-                  {current && item ? (
-                    <Detail loaded={current.loaded} item={item} busy={busy} rejecting={rejecting} note={note} setNote={setNote} queued={itemAction(queue[qid(current.key, item.id)]?.action)} onUndo={() => unqueue(current.key, item.id)}
-                      position={position} total={flat.length}
-                      onApprove={approve} onStartReject={() => setRejecting(true)} onReject={reject} onCancel={() => setRejecting(false)} />
-                  ) : null}
-                </main>
-              </div>
-            )}
-          </div>
-        </>
-      )}
-
-      {view === 'start' && (
-        <Start page={flush} head={(aside) => <header className={bar}><h1 className={title}>Setup</h1>{aside}</header>}>
-          <div className="mt-8 grid gap-4 border-t border-line pt-5 md:hidden">
-            <ThemeSwitch className="w-fit" />
-            {account}
-          </div>
-        </Start>
-      )}
-
-      {state === 'ready' && view === 'screens' && screen && catalog && (
-        <main className={page}>
-          {screensView}
-        </main>
-      )}
-
-      {state === 'ready' && view !== 'inbox' && view !== 'start' && !(view === 'screens' && screen) && catalog && (
-        <>
-          <header className={bar}>
-            <h1 className={title}>{LABEL[nav]}</h1>
-            {nav === 'repos' && <Button className="ml-auto" onClick={() => go('start')}>Add repo</Button>}
-            {nav === 'tokens' && (
-              <div role="group" aria-label="Show tokens in" className="ml-auto inline-flex gap-1 rounded-row border border-line bg-sunken p-1">
-                {(['light', 'dark'] as const).map((x) => <button key={x} type="button" aria-pressed={tokTheme === x} onClick={() => setTokTheme(x)} className={`h-9 rounded-control px-3 text-body-sm font-semibold capitalize ${tokTheme === x ? 'bg-raised text-ink shadow-sm shadow-edge' : 'text-ink-muted hover:text-ink'}`}>{x}</button>)}
-              </div>
-            )}
-          </header>
-          <main className={nav === 'repos' ? page : flush}>
-            <div className="mx-auto max-w-6xl">
-              {nav === 'tokens' && (
-                <div role="group" aria-label="Repo" className="-mx-4 mt-3.5 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] md:mx-0 md:px-0">
-                  {repoChips.map(([r, key]) => (
-                    <button key={r} type="button" aria-pressed={repoKey(catalog.loaded.target.repo) === r} onClick={() => setCatalogKey(key)}
-                      className={`inline-flex h-8.5 shrink-0 items-center rounded-full border px-3.5 text-body-sm ${repoKey(catalog.loaded.target.repo) === r ? 'border-ink bg-ink text-canvas' : 'border-line text-ink hover:bg-ink/6'}`}>{r}</button>
-                  ))}
-                </div>
-              )}
-              {nav === 'repos' ? (
-                <Repos entries={entries} waiting={waiting} waitingIn={new Map(inbox.map((e) => [e.key, e.items.length]))} current={catalog.key} onPick={setCatalogKey} part={view} onPart={go}>
-                  {view === 'repos' || view === 'screens'
-                    ? screensView
-                    : <Catalog loaded={catalog.loaded} view={view as CatalogView} />}
-                </Repos>
-              ) : nav === 'code' ? <Code loaded={catalog.loaded} /> : <Catalog loaded={catalog.loaded} view="tokens" theme={tokTheme} />}
-            </div>
-          </main>
-        </>
-      )}
-
-      <nav aria-label="Views" className="fixed inset-x-0 bottom-0 z-20 grid h-19 grid-cols-5 items-center border-t border-line bg-canvas/95 px-1.5 pt-1.5 pb-[max(1rem,env(safe-area-inset-bottom))] backdrop-blur-md md:hidden">
-        {NAV.map((v) => <Tab key={v.id} icon={v.icon} label={v.label} on={nav === v.id} onClick={() => { go(v.id); window.scrollTo({ top: 0 }); }} />)}
-      </nav>
-
-      {queued.length > 0 && (view === 'inbox' || view === 'screens') && (
-        <div role="region" aria-label="Review" className="fixed inset-x-3 bottom-[calc(max(0.75rem,env(safe-area-inset-bottom))+4.75rem)] z-30 mx-auto flex max-w-md items-center gap-2 rounded-sheet border border-line bg-raised p-2 pl-4 shadow-lg shadow-edge md:right-6 md:bottom-6 md:left-62">
-          <span className="min-w-0 flex-1 truncate text-body-sm text-ink">{tally(queued)}</span>
-          <Button variant="ghost" onClick={() => setQueue({})} disabled={busy}>Clear</Button>
-          <Button variant="primary" kbd="s" onClick={() => void submit()} loading={busy} disabled={busy}>Submit review</Button>
-        </div>
-      )}
-
-      <ol aria-live="polite" data-testid="log" className="pointer-events-none fixed inset-x-4 bottom-24 z-40 grid justify-items-center gap-2 md:inset-x-auto md:right-6 md:bottom-6 md:justify-items-end">
-        {log.map((l) => (
-          <li key={l.id} className={`pointer-events-auto flex w-full max-w-sm items-start gap-2 rounded-panel border bg-raised px-4 py-3 text-body-sm shadow-lg shadow-edge ${l.error ? 'border-reject text-status-deprecated' : 'border-line text-ink'}`}>
-            <Icon name={l.error ? 'x' : 'check'} size={16} className={`mt-0.5 ${l.error ? '' : 'text-status-approved'}`} />{l.text}
-          </li>
-        ))}
-      </ol>
+  if (state === 'loading') return <LoadingInbox {...(source.mode === 'github' ? { steps } : {})} />;
+  if (state === 'error') {
+    return (
+      <div className="mx-auto w-full max-w-md px-4 py-12" role="alert">
+        <h1 className="text-title-sm text-ink">Could not load design folders</h1>
+        <p className="mt-1 text-body text-status-deprecated">{error}</p>
+        {source.mode === 'github' && <Button className="mt-4" onClick={() => { void signOut().then(() => location.assign('?signin')); }}>Sign in again</Button>}
       </div>
+    );
+  }
+
+  const writable = !!l?.target.writable;
+  const prWords = l ? (l.target.kind === 'pr' ? `Pull request ${l.target.number}` : l.target.ref) : '';
+  const repoName = l ? l.target.repo.repo : '';
+  const toasts = (
+    <ol aria-live="polite" data-testid="log" className="pointer-events-none fixed inset-x-4 bottom-24 z-50 grid justify-items-center gap-2 md:inset-x-auto md:top-20 md:right-6 md:bottom-auto md:justify-items-end">
+      {log.map((x) => (
+        <li key={x.id} className={`pointer-events-auto flex w-full max-w-sm items-start gap-2 px-4 py-3 text-body-sm ${card} ${x.error ? 'text-desk-no' : 'text-desk-ink'}`}>
+          <Icon name={x.error ? 'x' : 'check'} size={16} className={`mt-0.5 ${x.error ? '' : 'text-desk-ok'}`} />{x.text}
+        </li>
+      ))}
+    </ol>
+  );
+
+  /** The repo pill: which repo and pull request, and behind it the others, Setup and sign out. */
+  const pill = (short: boolean) => (
+    <div className="relative">
+      <button type="button" aria-expanded={menu} aria-haspopup="menu" onClick={() => setMenu((m) => !m)}
+        className={`flex items-center gap-2.5 px-3.5 py-2.5 ${short ? '' : `${card.replace('rounded-row', 'rounded-lg')} shadow-none`}`}>
+        <Mark size={20} /><span className="font-semibold">{repoName || 'DesignHub'}</span>
+        <span className="text-desk-muted">{short ? prWords.replace('Pull request', 'PR') : `${prWords}${route.view === 'screens' && l?.target.kind === 'pr' && !route.screen ? `, by ${pending.some((i) => i.by !== 'agent') ? 'you and the agent' : 'the agent'}` : ''}`}</span>
+      </button>
+      {menu && (
+        <div role="menu" className={`absolute top-full left-0 z-40 mt-2 flex w-80 flex-col gap-0.5 p-1.5 ${card}`}>
+          <span className="px-2.5 pt-1.5 pb-1 text-caption text-desk-muted">Repos and pull requests</span>
+          {entries.map((e) => {
+            const n = e.loaded.pending.length;
+            return (
+              <button key={e.key} role="menuitemradio" aria-checked={e.key === entry?.key} type="button" onClick={() => { setEntryKey(e.key); go({ view: 'screens' }); }}
+                className={`flex items-center justify-between gap-3 rounded-tab px-2.5 py-2 text-left ${e.key === entry?.key ? 'bg-desk-raise' : 'hover:bg-desk-raise'}`}>
+                <span className="min-w-0 truncate"><span className="font-medium">{e.loaded.target.repo.repo}</span> <span className="text-desk-muted">{targetLabel(e.loaded.target)}</span></span>
+                {n > 0 && <span className="shrink-0 text-caption text-desk-signal-text">{n} waiting</span>}
+              </button>
+            );
+          })}
+          <span aria-hidden className="my-1 h-px bg-desk-rule" />
+          {route.screen && <button role="menuitem" type="button" onClick={() => go({ view: 'screens' })} className="rounded-tab px-2.5 py-2 text-left hover:bg-desk-raise">All screens <span className="text-desk-muted">(esc)</span></button>}
+          <button role="menuitem" type="button" onClick={() => go({ view: 'start' })} className="rounded-tab px-2.5 py-2 text-left hover:bg-desk-raise">Setup: add a repo</button>
+          {source.mode === 'github' && <button role="menuitem" type="button" onClick={() => { void signOut().then(() => location.assign('/')); }} className="rounded-tab px-2.5 py-2 text-left text-desk-muted hover:bg-desk-raise">Sign out{login ? ` @${login}` : ''}</button>}
+        </div>
+      )}
+    </div>
+  );
+
+  if (route.view === 'start') {
+    return (
+      <div className="min-h-dvh bg-canvas">
+        <Start page="min-w-0 flex-1 px-4 pb-14 pt-5 md:px-9" head={(aside) => (
+          <header className="sticky top-0 z-20 flex min-h-14 items-center gap-2.5 border-b border-line bg-canvas/90 px-4 backdrop-blur-md md:px-9">
+            <button type="button" onClick={() => go({ view: 'screens' })} className="flex items-center gap-1.5 text-body-sm text-ink-muted hover:text-ink"><Icon name="back" size={16} />Back</button>
+            <h1 className="text-title text-ink">Setup</h1>{aside}
+          </header>
+        )}>
+          {!entries.length && source.mode === 'github' && installUrl && (
+            <p className="mt-6 text-body-sm text-ink-muted"><a className="underline hover:text-ink" href={installUrl}>Install the DesignHub GitHub App</a> on the repos that have a design/ folder, then reload.</p>
+          )}
+        </Start>
+      </div>
+    );
+  }
+
+  if (!entry || !l || !head) {
+    return (
+      <div className="dh-desk flex min-h-dvh flex-col items-center justify-center gap-3 bg-desk-bg px-4 text-center text-desk-ink">
+        <Mark size={28} />
+        <p className="text-body font-medium">No repos with a design/ folder yet</p>
+        <p className="max-w-md text-body-sm text-desk-muted">
+          {installUrl ? <><a className="underline" href={installUrl}>Install the DesignHub GitHub App</a> on the repos that have one, then reload. </> : 'Install the DesignHub GitHub App on the repos that have one, then reload. '}
+          No design system yet? <a className="underline" href="/docs/getting-started">Let Claude propose one</a>.
+        </p>
+        <Button onClick={() => go({ view: 'start' })}>Setup</Button>
+      </div>
+    );
+  }
+
+  const askBox = asking && item && (
+    <form onSubmit={(e) => { e.preventDefault(); reject(); }} className={`fixed bottom-24 left-1/2 z-40 flex w-[min(30rem,calc(100vw-2rem))] -translate-x-1/2 flex-col gap-2 p-3 text-body-sm text-desk-ink ${card}`}>
+      <label htmlFor="ask" className="text-desk-muted">What should the agent change in <span className="font-mono text-desk-ink">{item.name}</span>?</label>
+      <textarea id="ask" autoFocus value={note} onChange={(e) => setNote(e.target.value)} rows={3} className="resize-none rounded-tab border border-desk-rule bg-desk-raise p-2.5 outline-none focus:border-desk-signal"
+        onKeyDown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) reject(); if (e.key === 'Escape') setAsking(false); }} />
+      <div className="flex justify-end gap-2">
+        <button type="button" onClick={() => setAsking(false)} className="h-9 rounded-button px-3 text-desk-muted">Cancel</button>
+        <button type="submit" disabled={!note.trim()} className="h-9 rounded-button bg-desk-ink px-3.5 font-medium text-desk-bg disabled:opacity-50">Queue</button>
+      </div>
+    </form>
+  );
+  const review = (compact = false) => (
+    <ReviewDock compact={compact} name={item?.name} position={position} onAsk={() => setAsking(true)} onApprove={approve} queued={queued.length} onSubmit={() => void submit()} busy={busy} can={!!item && writable && !isQueued(item)} />
+  );
+  const queuedNames = new Set(queued.filter((x) => x.key === entry.key && x.action === 'approve').map((x) => l.pending.find((i) => i.id === x.id)?.name ?? ''));
+  const info = route.screen ? allScreens?.find((s) => s.id === route.screen) : undefined;
+  const group = info ? (allScreens ?? []).filter((s) => s.id === (info.variant_of ?? info.id) || s.variant_of === (info.variant_of ?? info.id)).map((s) => s.id) : [];
+
+  if (phone) {
+    const phoneReview = {
+      onAsk: () => setAsking(true), onApprove: approve, can: !!item && writable && !isQueued(item), queued: queued.length, onReview: () => go({ view: 'review' }),
+    };
+    return (
+      <div className="dh-desk min-h-dvh bg-desk-bg text-body-sm text-desk-ink">
+        {route.view === 'review' ? (
+          <PhoneReview head={head} items={queued.filter((x) => x.key === entry.key).map((x) => ({ d: x, item: l.pending.find((i) => i.id === x.id) }))} screens={screens ?? []} pr={prWords}
+            onBack={() => history.length > 1 ? history.back() : go({ view: 'screens' })} onUndo={(id) => unqueue(entry.key, id)} onSubmit={() => void submit()} busy={busy} />
+        ) : info ? (
+          <PhoneScreen info={info} head={head} base={base} login={login} onBack={() => go({ view: 'screens' })} onStep={(d) => { const i = appIds.indexOf(info.id); const n = i < 0 ? undefined : appIds[i + d]; if (n) go({ view: 'screens', screen: n }); }} mode={twinMode} onMode={setTwinMode} {...phoneReview} />
+        ) : (
+          <>
+            {route.view === 'screens' && screens && focus && (
+              <PhoneScreens screens={screens} queuedNames={queuedNames} trees={trees} head={head} focus={focus} onFocus={setFocusOverride} onOpen={openScreen} menu={pill(true)} {...phoneReview} />
+            )}
+            {route.view === 'tokens' && <PhoneTokens design={l.design} trees={trees} app={appIds} role={role} onRole={setRole} onScreen={openScreen} />}
+            {(route.view === 'components' || route.view === 'brand') && (
+              <>
+                <header className="flex items-center gap-2 p-3">{pill(true)}<div className="flex-1" /><ThemeToggle big /></header>
+                <div className="px-1 pb-28">
+                  <Seg label="Beside it" items={SIDE} value={side} onChange={setSide} className="mx-3 mb-3 w-fit" />
+                  {route.view === 'components'
+                    ? <Matrix design={l.design} files={l.head.files} trees={trees} name={compName ?? ''} onPick={(n) => go({ view: 'components', name: n })} onScreen={openScreen} mode={side} login={login} />
+                    : <BrandBoard design={l.design} files={l.head.files} screens={screens ?? []} trees={trees} onScreen={openScreen} mode={side} icon={looseItem?.kind === 'icon' ? looseItem.name : undefined} onIcon={(n) => setLoose(l.pending.find((i) => i.kind === 'icon' && i.name === n)?.id)} />}
+                </div>
+              </>
+            )}
+            <TabBar value={route.view as Space} onChange={space} />
+          </>
+        )}
+        {askBox}
+        {toasts}
+      </div>
+    );
+  }
+
+  if (route.view === 'screens' && route.screen && info) {
+    return (
+      <>
+        <TwinBoard info={info} head={head} base={base} login={login} mode={twinMode} onMode={setTwinMode} pill={pill(false)} review={review(true)} onComment={comment} versions={group.length > 1 ? { ids: group, onOpen: openScreen } : undefined} />
+        {askBox}
+        {toasts}
+      </>
+    );
+  }
+
+  const hint = { screens: 'Laid out by the app\'s own taps', components: 'Every state, in both themes, from the contract', tokens: 'Pick a role to see everything it reaches', brand: `From brand.md and brief.md${/^status:\s*approved/m.test(l.head.files['design/brand.md'] ?? '') ? ', approved' : ''}`, review: '', start: '' }[route.view];
+  const sideSeg = route.view !== 'screens' && <Seg label="Beside it" items={SIDE} value={side} onChange={setSide} />;
+
+  return (
+    <div className="dh-desk relative min-h-dvh overflow-x-hidden bg-desk-bg text-body-sm text-desk-ink">
+      {route.view === 'screens' && <Sky />}
+      <header className="relative z-30 flex flex-wrap items-center gap-2.5 p-4">
+        {pill(false)}
+        <SpaceTabs value={route.view as Space} onChange={space} />
+        <div className="flex-1" />
+        <span className="hidden text-desk-muted lg:inline">{hint}</span>
+        {sideSeg}
+        <ThemeToggle />
+      </header>
+      {route.view === 'screens' && screens && focus && (
+        <div className="absolute inset-x-0 top-0"><Journey loaded={l} screens={screens} focus={focus} queued={queuedNames} login={login} onOpen={openScreen} onAnswer={answer} answered={answered} onResolve={resolve} resolving={new Set(queued.filter((x) => x.action === 'resolve').map((x) => x.id))} /></div>
+      )}
+      {route.view === 'components' && <Matrix design={l.design} files={l.head.files} trees={trees} name={compName ?? ''} onPick={(n) => go({ view: 'components', name: n })} onScreen={openScreen} mode={side} login={login} />}
+      {route.view === 'tokens' && <Palette design={l.design} files={l.head.files} trees={trees} app={appIds} role={role} onRole={setRole} onScreen={openScreen} mode={side} />}
+      {route.view === 'brand' && <BrandBoard design={l.design} files={l.head.files} screens={screens ?? []} trees={trees} onScreen={openScreen} mode={side} icon={looseItem?.kind === 'icon' ? looseItem.name : undefined} onIcon={(n) => setLoose(l.pending.find((i) => i.kind === 'icon' && i.name === n)?.id)} />}
+      {(item || queued.length > 0) && (
+        <div role="region" aria-label="Review" className={`fixed bottom-5 left-1/2 z-20 flex -translate-x-1/2 items-center gap-2 rounded-xl p-2 whitespace-nowrap ${card}`}>{review()}</div>
+      )}
+      {askBox}
+      {toasts}
     </div>
   );
 }
-
-/** A phone tab: the icon sits in a pill that fills when the tab is current. */
-function Tab({ icon, label, on, onClick, expanded }: { icon: IconName; label: string; on: boolean; onClick: () => void; expanded?: boolean }) {
-  return (
-    <button type="button" onClick={onClick} aria-current={on ? 'page' : undefined} {...(expanded !== undefined ? { 'aria-expanded': expanded } : {})}
-      className={`relative flex min-h-13 min-w-0 flex-col items-center justify-center gap-0.75 text-micro leading-none ${on ? 'font-bold text-ink' : 'text-ink-muted'}`}>
-      <span className={`inline-flex h-7 w-11 items-center justify-center rounded-panel transition-colors duration-(--motion-duration-fast) ${on ? 'bg-ink text-canvas shadow-sm shadow-edge' : ''}`}><Icon name={icon} size={20} /></span>
-      <span className="max-w-full truncate">{label}</span>
-    </button>
-  );
-}
-
 
 function targetLabel(t: Target) {
   return t.kind === 'pr' ? `#${t.number} ${t.title ?? t.ref}` : `${t.ref} (default branch)`;

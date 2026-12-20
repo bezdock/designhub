@@ -360,6 +360,7 @@ impl Cx<'_> {
         let mut label: Option<String> = None;
         let mut icon: Option<String> = None;
         let mut placeholder = String::new();
+        let mut value = String::new();
         for t in args {
             match t {
                 Tok::Word(w) if !w.contains('.') => {
@@ -379,6 +380,8 @@ impl Cx<'_> {
                         icon = v.word().map(String::from);
                     } else if k == "placeholder" {
                         placeholder = self.tok_text(v, row).unwrap_or_default();
+                    } else if k == "value" && role == "textbox" {
+                        value = self.tok_text(v, row).unwrap_or_default();
                     } else if parts.contains(k) || k == "label" {
                         content.insert(k.clone(), self.tok_text(v, row).unwrap_or_default());
                     }
@@ -410,7 +413,12 @@ impl Cx<'_> {
         for p in parts.iter().filter(|p| p.as_str() != "root" && p.as_str() != "icon") {
             if textbox && (p == "field" || p == "input") {
                 let lbl = content.get(&label_part).cloned().unwrap_or_default();
-                stack.push_str(&format!("<input class=\"p-{p}\" placeholder=\"{}\" aria-label=\"{}\" data-dh-part=\"{p}\">", esc(&placeholder), esc(&lbl)));
+                let val = if value.is_empty() { String::new() } else { format!(" value=\"{}\"", esc(&value)) };
+                stack.push_str(&format!(
+                    "<input class=\"p-{p}\" placeholder=\"{}\"{val} aria-label=\"{}\" data-dh-part=\"{p}\">",
+                    esc(&placeholder),
+                    esc(&lbl)
+                ));
                 continue;
             }
             let Some(text) = content.get(p) else { continue };

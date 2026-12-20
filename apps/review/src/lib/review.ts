@@ -4,9 +4,22 @@ import type { Snapshot, Target } from './source';
 
 /**
  * approve/reject: a review item by id. comment: a new comment (id is a client key, `on` the anchor, note the text).
- * resolve: close comment `id` (c-0001). Comments let teammates and agents talk about a design in the repo itself.
+ * resolve: close comment `id` (c-0001). answer: pick option `note` (0-based) of open question `id` (q-002).
+ * Comments and answers let teammates and agents talk about a design in the repo itself.
  */
-export interface DecisionInput { id: string; action: 'approve' | 'reject' | 'comment' | 'resolve'; note?: string; on?: string }
+export interface DecisionInput { id: string; action: 'approve' | 'reject' | 'comment' | 'resolve' | 'answer'; note?: string; on?: string }
+
+/** Mark an open design/questions/<id>.md answered with option `pick`, as the agent's question file expects. */
+function answerQuestion(files: Record<string, string>, id: string, pick: number): Record<string, string> {
+  if (!/^q-\d+$/.test(id)) throw new Error(`${id} is not a question id`);
+  const p = `design/questions/${id}.md`;
+  const src = files[p];
+  if (src === undefined) throw new Error(`${id} is no longer in this branch; reload`);
+  if (!/^status:[ \t]*open[ \t]*$/m.test(src)) throw new Error(`${id} is already answered`);
+  const options = src.replace(/^---[\s\S]*?---\n/, '').split('\n').filter((l) => l.startsWith('- ')).length;
+  if (!Number.isInteger(pick) || pick < 0 || pick >= options) throw new Error(`${id} has no option ${pick}`);
+  return { ...files, [p]: src.replace(/^status:.*$/m, 'status: answered').replace(/^answer:.*$/m, `answer: ${pick}`) };
+}
 
 export interface SubmitResult {
   sha: string;
@@ -51,7 +64,15 @@ export function prepareReview(head: Snapshot, decisions: DecisionInput[], login:
   const rejected: ReviewItem[] = [];
   const commented: string[] = [];
   const resolved: string[] = [];
+  const answered: string[] = [];
   for (const d of decisions) {
+    if (d.action === 'answer') {
+      if (seen.has(d.id)) throw new ReviewError(400, `${d.id} decided twice`);
+      seen.add(d.id);
+      try { files = answerQuestion(files, d.id, Number(d.note)); } catch (e) { throw new ReviewError(400, (e as Error).message); }
+      answered.push(d.id);
+      continue;
+    }
     if (d.action === 'comment' || d.action === 'resolve') {
       if (seen.has(d.id)) throw new ReviewError(400, `${d.id} decided twice`);
       seen.add(d.id);
@@ -93,7 +114,7 @@ export function prepareReview(head: Snapshot, decisions: DecisionInput[], login:
   }
   const changes = decisionChanges(head.files, files);
   const label = (i: ReviewItem) => `${i.kind} ${i.token ?? i.name}`;
-  const counts = [approved.length ? `approve ${approved.length}` : '', rejected.length ? `reject ${rejected.length}` : '', commented.length ? `comment ${commented.length}` : '', resolved.length ? `resolve ${resolved.length}` : ''].filter(Boolean).join(', ');
+  const counts = [approved.length ? `approve ${approved.length}` : '', rejected.length ? `reject ${rejected.length}` : '', commented.length ? `comment ${commented.length}` : '', resolved.length ? `resolve ${resolved.length}` : '', answered.length ? `answer ${answered.length}` : ''].filter(Boolean).join(', ');
   const message = [
     `design: review, ${counts}`,
     '',
@@ -101,6 +122,7 @@ export function prepareReview(head: Snapshot, decisions: DecisionInput[], login:
     ...rejected.map((i) => `Rejected: ${label(i)}`),
     ...commented.map((c) => `Commented: ${c}`),
     ...resolved.map((c) => `Resolved: ${c}`),
+    ...answered.map((q) => `Answered: ${q}`),
     '',
     `Reviewed in DesignHub by @${login}.`,
   ].join('\n');

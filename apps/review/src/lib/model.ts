@@ -33,26 +33,6 @@ export function itemViolations(l: Loaded, item: ReviewItem): Violation[] {
 }
 export const blocking = (vs: Violation[]) => vs.filter((v) => v.severity === 'error');
 
-export type Change = 'added' | 'changed' | undefined;
-/** How an item differs from the PR base. */
-export function changeOf(l: Loaded, item: ReviewItem): Change {
-  if (!l.base) return undefined;
-  const before = l.base.files[item.path];
-  if (before === undefined) return 'added';
-  if (item.token) {
-    const a = tokenRaw(l.baseDesign!, item.path, item.token);
-    const b = tokenRaw(l.design, item.path, item.token);
-    return a === undefined ? 'added' : a !== b ? 'changed' : undefined;
-  }
-  return before !== l.head.files[item.path] ? 'changed' : undefined;
-}
-
-function tokenRaw(d: Design, path: string, name: string): string | undefined {
-  const f = d.tokenFiles.find((x) => x.path === path);
-  const t = f && flattenFile(f).find((x) => x.name === name);
-  return t ? JSON.stringify(t.value) : undefined;
-}
-
 /* ---------- values for previews ---------- */
 
 export interface Resolved { type?: TokenType; value: unknown; css: string; text: string }
@@ -67,7 +47,7 @@ export function resolveCss(set: TokenSet, name: string): Resolved | undefined {
   }
 }
 
-export function cssOf(type: TokenType | undefined, v: unknown): string {
+function cssOf(type: TokenType | undefined, v: unknown): string {
   if (type === 'typography') {
     const t = v as Record<string, unknown>;
     return `${String(t.fontWeight)} ${formatValue('dimension', t.fontSize)}/${String(t.lineHeight)} ${formatValue('fontFamily', t.fontFamily)}`;

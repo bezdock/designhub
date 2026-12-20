@@ -10,6 +10,8 @@ A well-kept paper ledger: ruled lines, ink on warm paper, one green stamp for "s
 
 ## Voice
 Plain, exact, unhurried. Numbers first, adjectives last. Never cheerful about money.
+- Say: Ben and Chloe owe you €42.50.
+- Not: Great news, money is coming your way!
 
 ## Do
 - Tabular figures for every amount.
