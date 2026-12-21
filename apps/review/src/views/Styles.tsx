@@ -125,7 +125,7 @@ function Colour({ design, all, roles, set, preview }: { design: Design; all: Fla
             <div className="flex overflow-hidden rounded-xl" style={{ width: `${(steps.length / most) * 100}%` }}>
               {steps.map((s) => {
                 const light = Number(s.step) <= 300;
-                return <div key={s.step} className="flex h-[66px] min-w-0 flex-1 flex-col justify-end gap-0.5 px-2.5 pb-2" style={{ background: s.css, color: light ? '#0E1014' : '#F5F6F7' }}>
+                return <div key={s.step} className="flex h-[66px] min-w-0 flex-1 flex-col justify-end gap-0.5 px-2.5 pb-2" style={{ background: s.css, color: light ? steps[0]!.css : steps.at(-1)!.css }}>
                   <span className="text-caption font-semibold">{s.step}</span><span className={`truncate text-micro opacity-80 ${mono}`}>{s.hex}</span>
                 </div>;
               })}
@@ -228,18 +228,18 @@ function Type({ all, set, trees, screens, files }: { all: Flat[]; set: TokenSet;
       <div className="rounded-2xl px-5 py-2" style={{ background: bg, color: ink }}>
         {rows.map((r) => (
           <div key={r.el} className="grid grid-cols-[64px_minmax(0,1fr)] items-center gap-x-4 border-b py-3 last:border-0 md:grid-cols-[64px_minmax(0,1fr)_280px]" style={{ borderColor: `color-mix(in oklch, ${ink} 10%, transparent)` }}>
-            <span className="w-fit rounded-md border px-1.5 font-mono text-[12px]" style={{ borderColor: `color-mix(in oklch, ${ink} 18%, transparent)`, color: muted }}>{r.el}</span>
+            <span className="w-fit rounded-md border px-1.5 font-mono text-code" style={{ borderColor: `color-mix(in oklch, ${ink} 18%, transparent)`, color: muted }}>{r.el}</span>
             <span className={`min-w-0 ${r.el === 'p' ? '' : 'truncate'}`} style={{ font: r.el === 'code' ? `${r.weight} ${r.size}px/${r.lh} ${monoF}` : r.css, ...(r.caps ? { letterSpacing: '0.08em' } : {}), fontVariantNumeric: r.el === 'code' ? 'tabular-nums' : undefined }}>{sample(r)}</span>
-            <span className="flex flex-wrap items-center gap-2 font-mono text-[12px] max-md:col-start-2" style={{ color: muted }}>
+            <span className="flex flex-wrap items-center gap-2 font-mono text-code max-md:col-start-2" style={{ color: muted }}>
               <span style={{ color: ink }}>{r.token}</span>{r.size} / {r.lh}, {r.weight}
-              {r.suggested && <span className="rounded-full border border-dashed px-1.5 text-[11px]" style={{ borderColor: muted }}>suggested</span>}
+              {r.suggested && <span className="rounded-full border border-dashed px-1.5 text-micro" style={{ borderColor: muted }}>suggested</span>}
             </span>
           </div>
         ))}
         <div className="grid grid-cols-[64px_minmax(0,1fr)] items-center gap-x-4 py-3 md:grid-cols-[64px_minmax(0,1fr)_280px]">
-          <span className="w-fit rounded-md border px-1.5 font-mono text-[12px]" style={{ borderColor: `color-mix(in oklch, ${ink} 18%, transparent)`, color: muted }}>span</span>
+          <span className="w-fit rounded-md border px-1.5 font-mono text-code" style={{ borderColor: `color-mix(in oklch, ${ink} 18%, transparent)`, color: muted }}>span</span>
           <span style={{ font: rows.find((x) => x.el === 'p')?.css }}>{texts.find((x) => x.type === 'type.body.sm')?.text ?? 'Inline text'}{fig[0] && <> for <span style={{ font: `400 1em ${monoF}` }}>{fig[0]}</span></>}, <em>inline</em> and <span style={{ color: link, textDecoration: 'underline' }}>linked</span></span>
-          <span className="font-mono text-[12px] max-md:col-start-2" style={{ color: muted }}><span style={{ color: ink }}>inherits</span> its paragraph</span>
+          <span className="font-mono text-code max-md:col-start-2" style={{ color: muted }}><span style={{ color: ink }}>inherits</span> its paragraph</span>
         </div>
       </div>
       <div className="mt-8"><H t="Weights and italics" s="Each weight upright and italic, with the elements that use it." /></div>
@@ -249,7 +249,7 @@ function Type({ all, set, trees, screens, files }: { all: Flat[]; set: TokenSet;
           const sug = !users.length || users.every((r) => r.suggested);
           return (
             <div key={w} className={`flex flex-col gap-1 rounded-2xl border p-4 ${sug ? 'border-dashed border-desk-wire' : 'border-desk-rule'}`} style={{ fontFamily: sans }}>
-              <span className="text-[40px] leading-none" style={{ fontWeight: w }}>Ag <i>Ag</i></span>
+              <span className="text-brand leading-none" style={{ fontWeight: w }}>Ag <i>Ag</i></span>
               <span className="mt-2 font-semibold">{NAMES[w] ?? 'Weight'} {w}</span>
               <span className="text-caption text-desk-muted">{users.length ? users.map((u) => u.el).join(', ') : 'not used yet'}{sug ? ', suggested' : ''}</span>
             </div>
@@ -262,7 +262,7 @@ function Type({ all, set, trees, screens, files }: { all: Flat[]; set: TokenSet;
           const css = resolveCss(set, f.name)?.css ?? '';
           const isMono = f.name.endsWith('mono');
           return <div key={f.name} className="flex flex-col gap-2 rounded-2xl border border-desk-rule p-5">
-            <span className="text-[30px]" style={{ fontFamily: css, fontVariantNumeric: 'tabular-nums' }}>{isMono ? (fig.slice(0, 2).join('  ') || '0123456789') : 'Aa Bb Cc 123'}</span>
+            <span className="text-figure-lg font-normal" style={{ fontFamily: css, fontVariantNumeric: 'tabular-nums' }}>{isMono ? (fig.slice(0, 2).join('  ') || '0123456789') : 'Aa Bb Cc 123'}</span>
             <span className="text-caption text-desk-muted">{css.split(',')[0]!.replace(/"/g, '')}, {f.name}</span>
           </div>;
         })}

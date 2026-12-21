@@ -320,11 +320,11 @@ export function App() {
 
   /** The repo pill: which repo and pull request, and behind it the others, Setup and sign out. */
   const pill = (short: boolean) => (
-    <div className="relative">
+    <div className="relative min-w-0 shrink-0">
       <button type="button" aria-expanded={menu} aria-haspopup="menu" onClick={() => setMenu((m) => !m)}
         className={`flex items-center gap-2.5 px-3.5 py-2.5 ${short ? '' : `${card.replace('rounded-row', 'rounded-lg')} shadow-none`}`}>
         <Mark size={20} /><span className="font-semibold">{repoName || 'DesignHub'}</span>
-        <span className="text-desk-muted">{short ? prWords.replace('Pull request', 'PR') : `${prWords}${route.view === 'screens' && l?.target.kind === 'pr' && !route.screen ? `, by ${pending.some((i) => i.by !== 'agent') ? 'you and the agent' : 'the agent'}` : ''}`}</span>
+        <span className={`text-desk-muted ${short ? 'max-[359px]:hidden' : ''}`}>{short ? prWords.replace('Pull request', 'PR') : `${prWords}${route.view === 'screens' && l?.target.kind === 'pr' && !route.screen ? `, by ${pending.some((i) => i.by !== 'agent') ? 'you and the agent' : 'the agent'}` : ''}`}</span>
       </button>
       {menu && (
         <div role="menu" className={`absolute top-full left-0 z-40 mt-2 flex w-80 flex-col gap-0.5 p-1.5 ${card}`}>
@@ -428,7 +428,7 @@ export function App() {
       onApprove={(its) => its.forEach((it) => queueUp(it, { action: 'approve' }))} onAsk={(it) => { setLoose(it.id); setAsking(true); }} can={writable} phone={phone} top={topBar} />
   );
   const screensBoard = screens && (
-    <ScreensBoard loaded={l} head={head} base={base} screens={screens} trees={trees} focus={route.screen} onFocus={(id) => (id ? openScreen(id) : go({ view: 'screens' }))}
+    <ScreensBoard loaded={l} head={head} base={base} screens={screens} all={allScreens ?? screens} trees={trees} focus={route.screen} onFocus={(id) => (id ? openScreen(id) : go({ view: 'screens' }))}
       queuedNames={queuedNames} login={login} phone={phone} top={topBar} onApprove={approve} onAsk={() => setAsking(true)} can={!!item && writable && !isQueued(item)}
       onComment={comment} onResolve={resolve} resolving={new Set(queued.filter((x) => x.action === 'resolve').map((x) => x.id))} onAnswer={answer} answered={answered}
       mode={twinMode} onMode={setTwinMode} versions={group.length > 1 ? { ids: group, onOpen: openScreen } : undefined} />

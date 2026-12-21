@@ -9,6 +9,8 @@ const offenders = (page: Page) => page.evaluate(() => {
   for (const el of Array.from(document.body.querySelectorAll<HTMLElement>('*'))) {
     const r = el.getBoundingClientRect();
     if (r.width === 0 || r.height === 0 || r.right <= vw + 1) continue;
+    // a board pans: its world runs past the edge by design, clipped by the board itself
+    if (el.closest('[role="application"]')) continue;
     const cs = getComputedStyle(el);
     if (cs.visibility === 'hidden' || cs.position === 'fixed') continue;
     let contained = false;

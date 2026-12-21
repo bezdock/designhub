@@ -11,6 +11,8 @@ const MAX = 2;
 /** One ruled line of the paper, in world units; every fifth is darker and numbered. */
 const LINE = 48;
 const clamp = (k: number) => Math.min(MAX, Math.max(MIN, k));
+/** True while two fingers are on a board, so the item under one finger does not move with them. */
+let pinching = false;
 
 /** Pan and zoom for a board, with a smooth move to any rect. */
 export function useCamera(view: RefObject<HTMLElement | null>) {
@@ -64,13 +66,14 @@ export function Board({ camera, view, tool, children, overlay, onPaper, label, g
     return () => el.removeEventListener('wheel', wheel);
   }, [view, zoomAt, panBy]);
 
+  const pans = useRef(false);
   const down = (e: RPointerEvent) => {
-    const onItem = (e.target as HTMLElement).closest('[data-item]');
-    if (onItem && tool !== 'hand') return;
-    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    // every finger counts toward a pinch; a press that starts on an item is the item's, unless the hand tool is on
+    const onItem = !!(e.target as HTMLElement).closest('[data-item]') && tool !== 'hand';
+    if (!pts.current.size) { pans.current = !onItem; moved.current = 0; }
+    if (!onItem) (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
     pts.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    moved.current = 0;
-    if (pts.current.size === 2) pinch.current = spread(pts.current);
+    if (pts.current.size === 2) { pinch.current = spread(pts.current); pinching = true; }
   };
   const move = (e: RPointerEvent) => {
     const p = pts.current.get(e.pointerId);
@@ -88,12 +91,13 @@ export function Board({ camera, view, tool, children, overlay, onPaper, label, g
     const dx = e.clientX - p.x, dy = e.clientY - p.y;
     moved.current += Math.abs(dx) + Math.abs(dy);
     pts.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    panBy(dx, dy);
+    if (pans.current) panBy(dx, dy);
   };
   const up = (e: RPointerEvent) => {
     const had = pts.current.delete(e.pointerId);
     if (pts.current.size < 2) pinch.current = 0;
-    if (had && moved.current < 4 && !pts.current.size) onPaper?.();
+    if (!pts.current.size) pinching = false;
+    if (had && pans.current && moved.current < 4 && !pts.current.size) onPaper?.();
   };
 
   const step = LINE * cam.k;
@@ -139,9 +143,9 @@ export function useItemDrag(k: number, onMove: (dx: number, dy: number) => void,
       const dx = e.clientX - p.x, dy = e.clientY - p.y;
       p.d += Math.abs(dx) + Math.abs(dy);
       p.x = e.clientX; p.y = e.clientY;
-      if (p.d > 4) onMove(dx / k, dy / k);
+      if (p.d > 4 && !pinching) onMove(dx / k, dy / k);
     },
-    onPointerUp: (e: RPointerEvent) => { const p = s.current; s.current = null; if (p && p.d <= 4) onTap(e); },
+    onPointerUp: (e: RPointerEvent) => { const p = s.current; s.current = null; if (p && p.d <= 4 && !pinching) onTap(e); },
     onPointerCancel: () => { s.current = null; },
   };
 }

@@ -5,6 +5,12 @@ description: What changed in DesignHub, newest first. New features in the plugin
 
 Subscribe with the [Atom feed](/changelog.xml). Releases of the plugin and CLI are on [GitHub](https://github.com/bezdock/designhub/releases).
 
+## 2026-12-21
+
+- The review app is a board. Screens and Components lay out on one zoomable canvas, ruled like paper, with a list to jump to any screen or component. Open one and its cases spread out in light and dark.
+- Global styles and Brand are pages to scroll through, with brand guidelines: clear space, colour pairs, type and numbers, access and motion.
+- Icons open in place with their sizes, the screens that use them and each colour role, as outline or as a suggested fill.
+
 ## 2026-12-15
 
 - Screens and interactions: `design/screens/*.screen` describes every screen, state and interaction with approved tokens and components. See [Screens and interactions](/docs/screens).

@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-test('Twin ties each part to the render, and Screen only plays the screen', async ({ page }) => {
+test('a screen opens on its cases: what changed in words, the file, each state, and the screen to play with', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
@@ -8,15 +8,17 @@ test('Twin ties each part to the render, and Screen only plays the screen', asyn
   const panel = page.getByRole('region', { name: 'In plain words' });
   await expect(panel.getByText('Balance', { exact: true })).toBeVisible();
   await expect(panel.getByText(/Now it says "Ben and Chloe owe you"/)).toBeVisible();
-  // a tether per part, drawn to where the part landed on the render
-  await expect(page.locator('path.dh-tie')).toHaveCount(4);
+  // the changed part is outlined on the render
+  await expect(page.getByRole('application', { name: 'ledger, its cases' }).getByText('Changed').first()).toBeVisible();
+  await expect(page.getByText('Checks pass')).toBeVisible();
   await page.getByRole('group', { name: 'Beside the screen' }).getByRole('button', { name: 'File' }).click();
   const file = page.getByRole('region', { name: 'The file' });
   await expect(file.getByText('design/screens/ledger.screen')).toBeVisible();
   await expect(file.locator('.line-through').filter({ hasText: 'You are owed' })).toBeVisible();
-  // the dock switches state
-  await page.getByRole('group', { name: 'State' }).getByRole('button', { name: 'empty' }).click();
-  await expect(page.frameLocator('iframe[title="ledger, empty"]').getByText('Nothing owed yet')).toBeVisible();
+  // each state is a case of its own, in light and dark
+  await page.getByRole('navigation', { name: 'Cases' }).getByRole('button', { name: /^Empty/ }).click();
+  await expect(page.frameLocator('iframe[title="ledger, empty, light"]').getByText('Nothing owed yet')).toBeVisible();
+  await expect(page.locator('iframe[title="ledger, empty, dark"]')).toBeAttached();
   await page.getByRole('group', { name: 'Beside the screen' }).getByRole('button', { name: 'Screen only' }).click();
   const frame = page.frameLocator('iframe[title="ledger prototype"]');
   await expect(frame.locator('[data-dh="ledger#page"]').first()).toBeVisible();
@@ -43,9 +45,7 @@ test('a reviewer comments on a part and resolves another; both land in one commi
   await page.getByLabel('Comment on Balance').fill('Name who owes you next to the figure.');
   await page.getByRole('button', { name: 'Queue' }).click();
   await expect(page.getByRole('region', { name: 'Review' })).toContainText('1 queued');
-  await page.getByRole('button', { name: /ledgerline/ }).click();
-  await page.getByRole('menuitem', { name: /All screens/ }).click();
-  await page.getByRole('button', { name: 'Resolve comment' }).click();
+  await panel.getByRole('button', { name: 'Resolve comment' }).click();
   await expect(page.getByText('Resolved when you submit')).toBeVisible();
   await page.getByRole('region', { name: 'Review' }).getByRole('button', { name: 'Submit review' }).click();
   await expect(page.getByTestId('log')).toContainText('Submitted 2 decisions');
@@ -53,4 +53,30 @@ test('a reviewer comments on a part and resolves another; both land in one commi
   expect(commits).toHaveLength(1);
   expect(commits[0]!.paths).toEqual(expect.arrayContaining(['design/comments/c-0001.md']));
   expect(commits[0]!.message).toMatch(/Commented: c-\d+ on ledger#/);
+});
+
+test('the board pans, zooms and fits, and a screen can be dragged aside', async ({ page }) => {
+  await page.goto('/app?demo');
+  const board = page.getByRole('application', { name: 'Screens board' });
+  const zoom = page.getByRole('toolbar', { name: 'Board' });
+  const pct = async () => Number((await zoom.getByText(/%$/).textContent())!.replace('%', ''));
+  await expect(board.getByRole('button', { name: 'Open the welcome screen' })).toBeVisible();
+  await zoom.getByRole('button', { name: 'Fit' }).click();
+  await page.waitForTimeout(400);
+  const start = await pct();
+  await zoom.getByRole('button', { name: 'Zoom in' }).click();
+  await expect.poll(pct).toBeGreaterThan(start);
+  await zoom.getByRole('button', { name: 'Fit' }).click();
+  await expect.poll(pct).toBe(start);
+  const card = board.getByRole('button', { name: 'Open the welcome screen' });
+  const before = (await card.boundingBox())!;
+  await page.mouse.move(before.x + 30, before.y + 30);
+  await page.mouse.down();
+  await page.mouse.move(before.x + 130, before.y + 90, { steps: 8 });
+  await page.mouse.up();
+  await expect.poll(async () => (await card.boundingBox())!.x - before.x).toBeGreaterThan(80);
+  await expect(page).toHaveURL(/\/app\?demo$/);
+  // the side list folds away for the whole board
+  await page.getByRole('button', { name: 'Fold screens' }).click();
+  await expect(page.getByRole('navigation', { name: 'Screens' }).getByRole('button', { name: /^welcome/ })).toBeHidden();
 });

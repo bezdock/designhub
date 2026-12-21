@@ -121,7 +121,7 @@ export function BrandPage({ design, files, base, trees, screens, onScreen, phone
     <Guide title="Brand" where="design / brand.md, brief.md" phone={phone} top={top} preview={preview} onPreview={setPreview}
       lead={`Who ${b.name || 'the app'} is, how it talks and what it never does, read from brand.md and brief.md. Switch any section to File to see the lines it reads.`}
       sections={sections.map((s) => ({ ...s, tone: tones[(s.id === 'goals' ? briefSt : brandSt)?.tone ?? 'muted'] }))}>
-      <div className="dh-rise relative -mt-6 overflow-hidden rounded-[20px] border border-desk-rule" style={{ background: paper, color: ink, ...paperRules }}>
+      <div className="dh-rise relative -mt-6 overflow-hidden rounded-2xl border border-desk-rule" style={{ background: paper, color: ink, ...paperRules }}>
         <span aria-hidden className="absolute inset-y-0 left-6 w-px" style={{ background: `color-mix(in oklch, ${tok('color.danger')} 30%, transparent)` }} />
         <div className={`relative flex flex-col gap-5 ${phone ? 'p-6' : 'px-12 py-10'}`}>
           <Word size={phone ? 44 : 60} />
@@ -148,10 +148,10 @@ export function BrandPage({ design, files, base, trees, screens, onScreen, phone
           <div><H t="App icon" s="The mark on the action colour, at home screen, dock and tab size." />
             <div className="flex items-end gap-5">{[64, 32, 16].map((s) => <span key={s} className="flex flex-col items-center gap-2"><Mark size={s} /><span className="text-micro text-desk-muted">{s}</span></span>)}</div></div>
           {stamp && <div><H t={`${stamp.charAt(0).toUpperCase()}${stamp.slice(1)} stamp`} s="The one moment of colour, from the metaphor." />
-            <div className="flex items-center gap-4"><span className="-rotate-4 rounded-lg border-[2.5px] px-4 py-1.5 text-[22px] font-semibold tracking-[0.14em]" style={{ borderColor: action, color: action, fontFamily: sans }}>{stamp.toUpperCase()}</span><span className="-rotate-4 rounded-md border-2 px-2 py-0.5 text-caption font-semibold tracking-[0.14em]" style={{ borderColor: action, color: action }}>{stamp.toUpperCase()}</span></div></div>}
+            <div className="flex items-center gap-4"><span className="-rotate-4 rounded-lg border-[2.5px] px-4 py-1.5 text-stamp font-semibold tracking-[0.14em]" style={{ borderColor: action, color: action, fontFamily: sans }}>{stamp.toUpperCase()}</span><span className="-rotate-4 rounded-md border-2 px-2 py-0.5 text-caption font-semibold tracking-[0.14em]" style={{ borderColor: action, color: action }}>{stamp.toUpperCase()}</span></div></div>}
         </div>
         <div className="mt-6"><H t="Colour, in proportion" s="Paper and ink carry the page, the action colour is rare, focus is rarer." /></div>
-        <div className="flex h-12 overflow-hidden rounded-xl border border-desk-rule font-mono text-[12px]">
+        <div className="flex h-12 overflow-hidden rounded-xl border border-desk-rule font-mono text-code">
           {[['Paper', paper, ink, 50], ['Ink', ink, paper, 33], ['Action', action, onAction, 12], ['Focus', tok('color.focus'), onAction, 5]].map(([n, bg, fg, w]) => <span key={n as string} className="flex items-end overflow-hidden px-2.5 pb-1.5" style={{ width: `${w}%`, background: bg as string, color: fg as string }}>{(w as number) > 8 ? n : ''}</span>)}
         </div>
         <span className="mt-2 block text-caption text-desk-muted">A guide to how much of a screen each takes, suggested from the Do list. Not a measured rule.</span>
@@ -160,14 +160,14 @@ export function BrandPage({ design, files, base, trees, screens, onScreen, phone
       {block('voice', 'Voice', `How ${b.name || 'the app'} talks, and who it talks to.`, 'design/brand.md', brandSt, <>
         <div className="grid gap-8 md:grid-cols-2">
           <div className="flex flex-col gap-3"><span className="text-caption text-desk-muted">Tone</span>
-            <span className="text-[44px] leading-[1.05] font-semibold tracking-[-0.02em]" style={{ fontFamily: sans }}>{tone.map((w) => <span key={w} className="block">{w.charAt(0).toUpperCase()}{w.slice(1)}.</span>)}</span>
+            <span className="text-brand" style={{ fontFamily: sans }}>{tone.map((w) => <span key={w} className="block">{w.charAt(0).toUpperCase()}{w.slice(1)}.</span>)}</span>
             <span>{toneRest}</span></div>
           <div className="flex flex-col gap-2"><span className="text-caption text-desk-muted">Who reads it</span>
             {[b.audience, ...users.slice(1)].filter(Boolean).map((u) => <span key={u} className="rounded-xl bg-desk-raise p-3.5">{u}</span>)}</div>
         </div>
         {(b.say || b.not) && <div className="mt-6 grid gap-3 md:grid-cols-2">
-          {b.say && <div className="flex flex-col gap-2 rounded-2xl border border-desk-rule p-4"><span className="text-caption font-medium text-desk-ok">Say</span><span className="text-[19px]" style={{ fontFamily: sans }}>{withFigures(b.say, monoF)}</span></div>}
-          {b.not && <div className="flex flex-col gap-2 rounded-2xl border border-dashed border-desk-wire p-4"><span className="text-caption font-medium text-desk-no">Not</span><span className="text-[19px] text-desk-muted line-through" style={{ fontFamily: sans }}>{b.not}</span></div>}
+          {b.say && <div className="flex flex-col gap-2 rounded-2xl border border-desk-rule p-4"><span className="text-caption font-medium text-desk-ok">Say</span><span className="text-title font-normal" style={{ fontFamily: sans }}>{withFigures(b.say, monoF)}</span></div>}
+          {b.not && <div className="flex flex-col gap-2 rounded-2xl border border-dashed border-desk-wire p-4"><span className="text-caption font-medium text-desk-no">Not</span><span className="text-title font-normal text-desk-muted line-through" style={{ fontFamily: sans }}>{b.not}</span></div>}
         </div>}
         {lines.length > 0 && <>
           <div className="mt-6"><H t="In the app today" s="Lines from the screen files, so you can hear the voice where it lives." /></div>
@@ -187,7 +187,7 @@ export function BrandPage({ design, files, base, trees, screens, onScreen, phone
         </div>
         <div className="mt-6"><H t="Don't" s="Never, on any screen or page." /></div>
         <div className="grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-3">
-          {b.donts.map((r) => <Rule key={r} text={r} kind="dont" demo={drawDont(r, { action, onAction })} />)}
+          {b.donts.map((r) => <Rule key={r} text={r} kind="dont" demo={drawDont(r, { action, onAction, focus: tok('color.focus') })} />)}
         </div>
       </>)}
 
@@ -224,7 +224,7 @@ export function BrandPage({ design, files, base, trees, screens, onScreen, phone
               return (
                 <div key={`${fg}${bg}`} className="flex flex-col overflow-hidden rounded-2xl border border-desk-rule">
                   <span className="flex h-16 items-center gap-3 px-4" style={{ background: tok(bg), color: isRing ? tok('color.text.default') : tok(fg), outline: isRing ? `2px solid ${tok(fg)}` : undefined, outlineOffset: -4 }}>
-                    <span className="text-[22px] font-semibold" style={{ fontFamily: sans }}>Aa</span><span className="text-[16px]" style={{ fontFamily: monoF }}>{amounts[0] ?? '42.50'}</span>
+                    <span className="text-name font-semibold" style={{ fontFamily: sans }}>Aa</span><span className="text-title-sm font-normal" style={{ fontFamily: monoF }}>{amounts[0] ?? '42.50'}</span>
                   </span>
                   <span className={`flex flex-col gap-0.5 p-3 ${mono}`}><span>{fg.replace('color.', '')}</span><span className="text-desk-muted">on {bg.replace('color.', '')}</span>
                     <span className={c && !c.ok ? 'text-desk-no' : 'text-desk-ok'}>{c?.wcag ? `${Number(c.wcag).toFixed(1).replace(/\.0$/, '')} to 1${isRing ? ', for rings' : ''}` : 'decorative'}</span></span>
@@ -259,7 +259,7 @@ export function BrandPage({ design, files, base, trees, screens, onScreen, phone
           {goals.map((g) => (
             <div key={g.id} className="flex flex-col gap-2 rounded-2xl border border-desk-rule p-5">
               <span className={`text-desk-muted ${mono}`}>{g.id}</span>
-              <span className="text-[17px] font-semibold">{g.text}</span>
+              <span className="text-title-sm font-semibold">{g.text}</span>
               {g.screens.length > 0 && <span className="flex flex-wrap gap-1.5">{g.screens.map((s) => <button key={s} type="button" onClick={() => onScreen(s)} className={chip}>{s}</button>)}</span>}
             </div>
           ))}
@@ -303,15 +303,16 @@ type Paint = { ink?: string | undefined; muted?: string | undefined; paper?: str
 /** A rule drawn in the app's own tokens, when its words say what to draw. */
 function drawDo(r: string, p: Paint): ReactNode {
   const a = p.amounts?.length ? p.amounts : ['€36.20', '€145.00', '€4.50'];
-  if (/figure|amount|number/i.test(r)) return <span className="flex flex-col items-end text-[15px] leading-6" style={{ fontFamily: p.monoF, color: p.ink }}>{a.slice(0, 3).map((x) => <span key={x}>{x}</span>)}</span>;
-  if (/action/i.test(r)) return <span className="flex w-full max-w-40 flex-col gap-2 text-[13px]"><span className="rounded-md border py-1.5 text-center" style={{ borderColor: p.rule, color: p.ink }}>Secondary</span><span className="rounded-md py-1.5 text-center font-medium" style={{ background: p.action, color: p.onAction }}>Main action</span></span>;
-  if (/focus/i.test(r)) return <span className="w-full max-w-40 rounded-md border px-2.5 py-1.5 text-[13px]" style={{ borderColor: p.rule, color: p.ink, outline: `2px solid ${p.focus}`, outlineOffset: 2, fontFamily: p.monoF }}>{a[0]}</span>;
-  if (/line height|rows|list/i.test(r)) return <span className="flex w-full max-w-44 flex-col text-[13px]" style={{ color: p.ink }}>{a.slice(0, 3).map((x, i) => <span key={x} className="flex justify-between border-b py-1.5" style={{ borderColor: p.rule }}><span>Row {i + 1}</span><span style={{ fontFamily: p.monoF }}>{x}</span></span>)}</span>;
+  if (/figure|amount|number/i.test(r)) return <span className="flex flex-col items-end text-body-lg leading-6" style={{ fontFamily: p.monoF, color: p.ink }}>{a.slice(0, 3).map((x) => <span key={x}>{x}</span>)}</span>;
+  if (/action/i.test(r)) return <span className="flex w-full max-w-40 flex-col gap-2 text-body-sm"><span className="rounded-md border py-1.5 text-center" style={{ borderColor: p.rule, color: p.ink }}>Secondary</span><span className="rounded-md py-1.5 text-center font-medium" style={{ background: p.action, color: p.onAction }}>Main action</span></span>;
+  if (/focus/i.test(r)) return <span className="w-full max-w-40 rounded-md border px-2.5 py-1.5 text-body-sm" style={{ borderColor: p.rule, color: p.ink, outline: `2px solid ${p.focus}`, outlineOffset: 2, fontFamily: p.monoF }}>{a[0]}</span>;
+  if (/line height|rows|list/i.test(r)) return <span className="flex w-full max-w-44 flex-col text-body-sm" style={{ color: p.ink }}>{a.slice(0, 3).map((x, i) => <span key={x} className="flex justify-between border-b py-1.5" style={{ borderColor: p.rule }}><span>Row {i + 1}</span><span style={{ fontFamily: p.monoF }}>{x}</span></span>)}</span>;
   return undefined;
 }
 function drawDont(r: string, p: Paint): ReactNode {
-  if (/gradient|glow|glass/i.test(r)) return <span className="rounded-full px-4 py-2 text-[13px] font-medium" style={{ background: `linear-gradient(90deg, ${p.action}, #8b5cf6)`, color: p.onAction, boxShadow: `0 0 22px ${p.action}` }}>Main action</span>;
-  if (/illustration|coin|piggy|confetti/i.test(r)) return <span className="relative flex size-16 items-center justify-center rounded-full border-2 border-desk-wire text-[22px] text-desk-muted">¤{[0, 1, 2, 3, 4].map((i) => <i key={i} className="absolute size-1.5 rounded-sm bg-desk-signal" style={{ left: `${-30 + i * 28}%`, top: `${(i % 2) * 90 - 20}%` }} />)}</span>;
-  if (/purple|neon/i.test(r)) return <span className="flex gap-2">{['#7c3aed', '#22ff55', '#ff2bd6'].map((c) => <i key={c} className="size-9 rounded-md" style={{ background: c }} />)}</span>;
+  if (/gradient|glow|glass/i.test(r)) return <span className="rounded-full px-4 py-2 text-body-sm font-medium" style={{ background: `linear-gradient(90deg, ${p.action}, ${p.focus})`, color: p.onAction, boxShadow: `0 0 22px ${p.action}` }}>Main action</span>;
+  if (/illustration|coin|piggy|confetti/i.test(r)) return <span className="relative flex size-16 items-center justify-center rounded-full border-2 border-desk-wire text-name text-desk-muted">¤{[0, 1, 2, 3, 4].map((i) => <i key={i} className="absolute size-1.5 rounded-sm bg-desk-signal" style={{ left: `${-30 + i * 28}%`, top: `${(i % 2) * 90 - 20}%` }} />)}</span>;
+  // off-brand on purpose: the action colour pushed to purple and to neon
+  if (/purple|neon/i.test(r)) return <span className="flex gap-2">{['hue-rotate(140deg) saturate(2.5)', 'saturate(3.5) brightness(1.5)', 'hue-rotate(230deg) saturate(3.5) brightness(1.3)'].map((f) => <i key={f} className="size-9 rounded-md" style={{ background: p.action, filter: f }} />)}</span>;
   return undefined;
 }

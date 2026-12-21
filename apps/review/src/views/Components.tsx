@@ -125,7 +125,7 @@ function Overview({ comps, sets, design, trees, screens, head, camera, view, too
       </Board>
       <Chrome top={top} phone={phone}><Hint text={phone ? 'Pinch to zoom, drag to move around. Tap one to open it.' : 'Tap a component to open every variant and state, light and dark.'} /></Chrome>
       {!phone && (
-        <div className="absolute top-[124px] bottom-24 left-12 z-20 flex flex-col">
+        <div className="absolute top-31 bottom-24 left-12 z-20 flex flex-col">
           <SideList title="Components" open={listOpen} onOpen={setListOpen} onPick={(id) => onFocus(id)}
             items={comps.map((x) => ({ id: x.c.name, name: x.c.name, sub: queuedNames.has(x.c.name) ? 'Queued' : statusWord(x.status), n: CASES.length, tone: queuedNames.has(x.c.name) || x.status === 'approved' ? 'ok' : x.status === 'in_review' ? 'signal' : 'muted' }))} />
         </div>
@@ -147,7 +147,7 @@ function CompCard({ at, k, delay, tool, label, sub, onOpen, onMove, children, w 
       <div className="pointer-events-none absolute bottom-full left-0 flex origin-bottom-left items-baseline gap-1.5 pb-2 whitespace-nowrap" style={{ transform: `scale(${1 / k})` }}>
         <span className="font-semibold">{label}</span><span className="text-desk-muted">{sub}</span>
       </div>
-      <div className="relative size-full overflow-hidden rounded-[20px] shadow-float" style={{ background: bg, outline: on ? `${Math.max(3, 3 / k)}px solid var(--color-desk-signal)` : undefined, outlineOffset: Math.max(6, 6 / k) }}>
+      <div className="relative size-full overflow-hidden rounded-2xl shadow-float" style={{ background: bg, outline: on ? `${Math.max(3, 3 / k)}px solid var(--color-desk-signal)` : undefined, outlineOffset: Math.max(6, 6 / k) }}>
         <div className="pointer-events-none absolute inset-0">{children}</div>
       </div>
     </div>
@@ -175,17 +175,19 @@ function CaseBody({ part, x, set, design, head, trees, theme }: { part: Part; x:
   const m = componentMatrix(x.c, set);
   const variants = m.variants.length ? m.variants : [undefined];
   const ink = textColor(set), muted = mutedColor(set);
-  const head1 = (t: string, s: string) => <div className="mb-5 flex items-baseline gap-3 font-[IBM_Plex_Sans,system-ui]"><span className="text-[15px] font-semibold" style={{ color: ink }}>{t}</span><span className="text-[14px]" style={{ color: muted }}>{s}</span></div>;
+  // the case is drawn in the app's own type, not the desk's
+  const body = resolveCss(set, 'type.body.md')?.css, small = resolveCss(set, 'type.body.sm')?.css;
+  const head1 = (t: string, s: string) => <div className="mb-5 flex items-baseline gap-3"><span style={{ color: ink, font: body, fontWeight: 600 }}>{t}</span><span style={{ color: muted, font: small }}>{s}</span></div>;
   const frame = (children: ReactNode) => <div className="flex size-full flex-col justify-center px-10 py-8" style={{ background: surface(set), color: ink }}>{children}</div>;
   if (part === 'matrix') {
     return frame(<>
       {head1('Every variant and state', x.c.description ?? '')}
       <div className="grid items-center gap-x-3 gap-y-4" style={{ gridTemplateColumns: `110px repeat(${m.states.length}, minmax(0, 1fr))` }}>
         <span />
-        {m.states.map((s) => <span key={s} className="text-center font-mono text-[13px]" style={{ color: muted }}>{s}</span>)}
+        {m.states.map((s) => <span key={s} className="text-center font-mono text-code" style={{ color: muted }}>{s}</span>)}
         {variants.map((v) => (
           <Fragment key={v ?? 'base'}>
-            <span className="font-mono text-[13px]" style={{ color: muted }}>{v ?? x.c.name}</span>
+            <span className="font-mono text-code" style={{ color: muted }}>{v ?? x.c.name}</span>
             {m.states.map((s) => <span key={s} className="flex min-h-16 min-w-0 items-center justify-center overflow-hidden"><Cell x={x} set={set} design={design} variant={v} state={s} /></span>)}
           </Fragment>
         ))}
@@ -201,13 +203,13 @@ function CaseBody({ part, x, set, design, head, trees, theme }: { part: Part; x:
         {odd.map((s) => (
           <div key={s} className="flex flex-col gap-3 rounded-2xl border p-5" style={{ borderColor: `color-mix(in oklch, ${ink} 12%, transparent)` }}>
             <span className="flex min-h-20 items-center justify-center"><Cell x={x} set={set} design={design} variant={variants[0]} state={s} /></span>
-            <span className="font-mono text-[13px]" style={{ color: muted }}>{s}</span>
+            <span className="font-mono text-code" style={{ color: muted }}>{s}</span>
           </div>
         ))}
         {long && (
           <div className="flex flex-col gap-3 rounded-2xl border p-5" style={{ borderColor: `color-mix(in oklch, ${ink} 12%, transparent)` }}>
             <span className="flex min-h-20 items-center justify-center"><Cell x={x} set={set} design={design} variant={variants[0]} state="default" text={long} wide /></span>
-            <span className="font-mono text-[13px]" style={{ color: muted }}>a long label wraps</span>
+            <span className="font-mono text-code" style={{ color: muted }}>a long label wraps</span>
           </div>
         )}
         {!odd.length && !long && <span style={{ color: muted }}>The contract lists no error or loading state.</span>}
@@ -226,11 +228,11 @@ function CaseBody({ part, x, set, design, head, trees, theme }: { part: Part; x:
   return frame(<>
     {head1('Rules and tokens', `${x.c.rules?.length ?? 0} rules, ${uses.length} tokens`)}
     <div className="grid grid-cols-2 gap-10">
-      <div className="flex flex-col gap-3 text-[15px]">
+      <div className="flex flex-col gap-3" style={{ font: body }}>
         {(x.c.rules ?? []).map((r) => <span key={r} className="flex gap-2.5"><span aria-hidden className="mt-2.5 size-1 shrink-0 rounded-full" style={{ background: muted }} />{r.endsWith('.') ? r : `${r}.`}</span>)}
         {x.c.a11y?.focusRing && <span className="flex gap-2.5"><span aria-hidden className="mt-2.5 size-1 shrink-0 rounded-full" style={{ background: muted }} />Focus ring uses {x.c.a11y.focusRing.slice(1, -1)}.</span>}
       </div>
-      <div className="grid grid-cols-[90px_1fr] content-start gap-x-3 gap-y-2.5 font-mono text-[13px]">
+      <div className="grid grid-cols-[90px_1fr] content-start gap-x-3 gap-y-2.5 font-mono text-code">
         {uses.map((u) => <Fragment key={u.key}><span style={{ color: muted }}>{PROP[u.prop] ?? u.prop}</span><span>{u.ref}{/^(\d|-)/.test(u.text) ? `, ${u.text}` : ''}</span></Fragment>)}
       </div>
     </div>
@@ -249,7 +251,7 @@ function UseShot({ id, name, head, theme, trees, muted }: { id: string; name: st
         <Live html={html} title={`${id}, where ${name} sits`} scale={s} screen={id} paths={paths} onBoxes={onBoxes} />
         {paths.map((pt) => { const b = boxes[pt]; return b ? <span key={pt} aria-hidden className="absolute rounded-md border-2 border-desk-signal" style={{ left: b.x * s - 3, top: b.y * s - 3, width: b.w * s + 6, height: b.h * s + 6 }} /> : null; })}
       </div>
-      <span className="font-mono text-[13px]" style={{ color: muted }}>{id}</span>
+      <span className="font-mono text-code" style={{ color: muted }}>{id}</span>
     </div>
   );
 }
@@ -322,12 +324,12 @@ function Focus(p: Shared & { cur: Comp }) {
       </Board>
       <Chrome top={top} phone={phone}>{bar}</Chrome>
       {!phone && (
-        <div className="absolute top-[124px] bottom-24 left-12 z-20 flex flex-col">
+        <div className="absolute top-31 bottom-24 left-12 z-20 flex flex-col">
           <SideList title="Cases" open={listOpen} onOpen={setListOpen} value={sel.c} onPick={(id) => pick(id)} items={CASES.map((c, i) => ({ id: c.id, name: c.name, sub: c.when, n: i + 1, tone: i === 0 ? 'signal' : 'muted' }))} />
         </div>
       )}
       {!phone && (
-        <aside aria-label="About this case" className={`absolute top-[124px] right-4 z-20 flex max-h-[calc(100%-210px)] flex-col overflow-hidden ${panel ? 'w-[360px]' : 'w-auto'} ${card.replace('rounded-row', 'rounded-xl')}`}>
+        <aside aria-label="About this case" className={`absolute top-31 right-4 z-20 flex max-h-[calc(100%-210px)] flex-col overflow-hidden ${panel ? 'w-[360px]' : 'w-auto'} ${card.replace('rounded-row', 'rounded-xl')}`}>
           <div className="flex h-12 shrink-0 items-center gap-2 pr-2 pl-4">
             {panel && <><span className="truncate font-semibold">{cur.c.name}, {caseNow.name.toLowerCase()}</span><span className="text-desk-muted capitalize">{sel.theme}</span></>}
             <button type="button" aria-expanded={panel} aria-label={panel ? 'Fold the panel' : 'Show the panel'} onClick={() => setPanel(!panel)} className="ml-auto flex size-8 items-center justify-center rounded-tab text-desk-muted hover:text-desk-ink"><Chev d={panel ? 'M9 6l6 6-6 6' : 'M15 6l-6 6 6 6'} /></button>
@@ -336,7 +338,7 @@ function Focus(p: Shared & { cur: Comp }) {
         </aside>
       )}
       {phone && (
-        <aside aria-label="About this case" className="absolute inset-x-0 bottom-0 z-20 flex h-[310px] flex-col rounded-t-[20px] border-t border-desk-rule bg-desk-panel pt-2 shadow-float">
+        <aside aria-label="About this case" className="absolute inset-x-0 bottom-0 z-20 flex h-[310px] flex-col rounded-t-2xl border-t border-desk-rule bg-desk-panel pt-2 shadow-float">
           <span aria-hidden className="mx-auto mb-2.5 h-1 w-9 rounded-full bg-desk-rule" />
           <div className="mb-3 flex items-center gap-2 px-4"><span className="font-semibold">{cur.c.name}, {caseNow.name.toLowerCase()}</span><span className="text-desk-muted">{sel.theme}</span>
             <span aria-hidden className="ml-auto flex gap-1">{CASES.map((c) => <i key={c.id} className={`block h-1.5 rounded-full ${c.id === sel.c ? 'w-4.5 bg-desk-signal' : 'w-1.5 bg-desk-rule'}`} />)}</span>

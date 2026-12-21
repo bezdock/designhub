@@ -1,5 +1,5 @@
 import { type ReactNode, type RefObject, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { ScreenInfo } from '../lib/core';
+import { type CheckLine, core, type ScreenInfo } from '../lib/core';
 import { boardSpots, type Edge, edgesOf, phoneSpots } from '../lib/journey';
 import type { Loaded } from '../lib/model';
 import { commentsOf, shortDate, type Tree } from '../lib/twin';
@@ -55,6 +55,8 @@ interface Props {
   loaded: Loaded;
   head: Snap; base?: Snap | undefined;
   screens: ScreenInfo[];
+  /** every screen, other versions included: a version opens like any screen */
+  all: ScreenInfo[];
   trees: Record<string, Tree>;
   focus?: string | undefined;
   onFocus: (id?: string) => void;
@@ -78,7 +80,7 @@ export function ScreensBoard(p: Props) {
   const [tool, setTool] = useState<Tool>('select');
   const [listOpen, setListOpen] = useState(!p.phone);
   const edges = useMemo(() => edgesOf(p.trees, p.screens), [p.trees, p.screens]);
-  const info = p.focus ? p.screens.find((s) => s.id === p.focus) : undefined;
+  const info = p.focus ? p.all.find((s) => s.id === p.focus) : undefined;
   const panelW = listOpen && !p.phone ? 290 : 40;
 
   return (
@@ -94,7 +96,7 @@ type Shared = Props & { edges: Edge[]; camera: ReturnType<typeof useCamera>; vie
 
 function Overview({ screens, edges, head, base, loaded, queuedNames, login, onFocus, camera, view, tool, setTool, listOpen, setListOpen, panelW, phone, top }: Shared & { panelW: number }) {
   const spots = useMemo(() => (phone ? phoneSpots(screens, edges) : boardSpots(screens, edges)), [phone, screens, edges]);
-  const COL = phone ? 500 : 790;
+  const COL = phone ? 560 : 790;
   const ROW = phone ? 1120 : 1140;
   const order = useCallback((e: Edge) => { const s = spots.get(e.from); return s ? s.row * 100 + s.col : 1e9; }, [spots]);
   const [moved, setMoved] = useState<Record<string, { x: number; y: number }>>({});
@@ -129,7 +131,7 @@ function Overview({ screens, edges, head, base, loaded, queuedNames, login, onFo
         {screens.map((s, i) => {
           const at = pos(s.id);
           if (!at) return null;
-          return <ScreenCard key={s.id} info={s} at={at} k={k} head={head} base={base} loaded={loaded} login={login} delay={i} n={casesOf(s, screens, edges).length} queued={queuedNames.has(s.id)}
+          return <ScreenCard key={s.id} info={s} at={at} k={k} phone={phone} head={head} base={base} loaded={loaded} login={login} delay={i} n={casesOf(s, screens, edges).length} queued={queuedNames.has(s.id)}
             onChanged={onChanged} onOpen={() => onFocus(s.id)} onMove={(dx, dy) => setMoved((m) => ({ ...m, [s.id]: { x: (m[s.id]?.x ?? 0) + dx, y: (m[s.id]?.y ?? 0) + dy } }))} tool={tool} />;
         })}
         {!phone && tags.map((t) => <Tag key={t.key} x={t.x} y={t.y} k={k}>{t.text}</Tag>)}
@@ -139,7 +141,7 @@ function Overview({ screens, edges, head, base, loaded, queuedNames, login, onFo
         {phone && <Hint text="Pinch to zoom, drag to move around. Tap one to open it." />}
       </Chrome>
       {!phone && (
-        <div className="absolute top-[124px] bottom-24 left-12 z-20 flex flex-col">
+        <div className="absolute top-31 bottom-24 left-12 z-20 flex flex-col">
           <SideList title="Screens" open={listOpen} onOpen={setListOpen} onPick={(id) => onFocus(id)}
             items={list.map((s) => ({ id: s.id, name: s.id, sub: statusWords(s, changes[s.id] ?? 0, queuedNames.has(s.id)), n: casesOf(s, screens, edges).length, tone: tone(s, queuedNames.has(s.id)) }))} />
         </div>
@@ -172,8 +174,8 @@ function useChangedParts(head: Snap, base: Snap | undefined, info: ScreenInfo, l
   return { data, changed };
 }
 
-function ScreenCard({ info, at, k, head, base, loaded, login, delay, n, queued, onChanged, onOpen, onMove, tool }: {
-  info: ScreenInfo; at: { x: number; y: number }; k: number; head: Snap; base?: Snap | undefined; loaded: Loaded; login?: string | undefined; delay: number; n: number; queued: boolean;
+function ScreenCard({ info, at, k, phone, head, base, loaded, login, delay, n, queued, onChanged, onOpen, onMove, tool }: {
+  info: ScreenInfo; at: { x: number; y: number }; k: number; phone: boolean; head: Snap; base?: Snap | undefined; loaded: Loaded; login?: string | undefined; delay: number; n: number; queued: boolean;
   onChanged: (id: string, n: number) => void; onOpen: () => void; onMove: (dx: number, dy: number) => void; tool: Tool;
 }) {
   const { html } = useScreenHtml(head, info.id, { theme: 'light' });
@@ -183,14 +185,14 @@ function ScreenCard({ info, at, k, head, base, loaded, login, delay, n, queued, 
   const onBoxes = useCallback((b: Record<string, Box>) => setBoxes(b), []);
   const comments = useMemo(() => commentsOf(loaded.head.files).filter((c) => c.on.startsWith(`${info.id}#`) && c.status !== 'resolved').length, [loaded.head.files, info.id]);
   const drag = useItemDrag(k, onMove, onOpen);
-  const sub = queued ? 'queued' : info.status === 'draft' ? 'draft' : n > 1 ? `${n} cases` : '';
+  const sub = queued ? 'queued' : info.status === 'draft' ? 'draft' : n > 1 ? (phone ? `${n}` : `${n} cases`) : '';
   return (
     <div data-item className="dh-rise absolute" style={{ left: at.x, top: at.y, width: W, height: H, animationDelay: `${0.04 * delay}s`, cursor: tool === 'hand' ? 'grab' : 'pointer' }} {...(tool === 'hand' ? {} : drag)}>
       <div className="pointer-events-none absolute bottom-full left-0 flex origin-bottom-left items-baseline gap-1.5 pb-2 whitespace-nowrap" style={{ transform: `scale(${1 / k})` }}>
         <span className="font-semibold">{info.id}</span><span className={queued ? 'text-desk-ok' : 'text-desk-muted'}>{sub}</span>
       </div>
       <button type="button" aria-label={`Open the ${info.id} screen`} onClick={(e) => { if (e.detail === 0) onOpen(); }}
-        className="relative block size-full overflow-hidden rounded-[28px] shadow-float">
+        className="relative block size-full overflow-hidden rounded-device shadow-float">
         <Live html={html} title={info.id} scale={1} screen={info.id} paths={changed} onBoxes={onBoxes} />
       </button>
       <Marks boxes={boxes} parts={changed} comments={comments} k={k} />
@@ -223,6 +225,14 @@ function Focus(p: Shared & { info: ScreenInfo }) {
   const questions = useMemo(() => openQuestions(loaded.head.files).filter((q) => q.topic === info.id || q.topic === `${info.id}s` || `${q.topic}s` === info.id), [loaded.head.files, info.id]);
   const snap = version === 'before' && base ? base : head;
   const [part, setPart] = useState<string>();
+  // the core's checks on this screen's file: errors only, warnings stay in the file view
+  const [checks, setChecks] = useState<CheckLine[]>();
+  useEffect(() => {
+    let live = true;
+    core<CheckLine[]>({ cmd: 'check', files: snap.files }).then((c) => live && setChecks(c.filter((x) => x.file === `design/screens/${info.id}.screen` && !x.warn)), () => live && setChecks(undefined));
+    return () => { live = false; };
+  }, [snap, info.id]);
+  const checkWords = checks && <span className={`px-1.5 text-caption ${checks.length ? 'text-desk-no' : 'text-desk-ok'}`}>{checks.length ? `${checks.length} ${checks.length === 1 ? 'check fails' : 'checks fail'}` : 'Checks pass'}</span>;
   // swipe on a phone: sideways for light and dark, up and down for the other cases
   const swipeCase = (d: number) => { const i = cases.indexOf(cur) + d; if (cases[i]) pick(cases[i]!.id); };
 
@@ -236,6 +246,7 @@ function Focus(p: Shared & { info: ScreenInfo }) {
       </label>
       <button type="button" aria-label="Next screen" onClick={() => step(1)} className="flex size-9 items-center justify-center rounded-tab text-desk-muted hover:text-desk-ink"><Chev d="M9 6l6 6-6 6" /></button>
       {!phone && <span className="px-1.5 text-desk-muted">{cases.length} {cases.length === 1 ? 'case' : 'cases'}, light and dark</span>}
+      {!phone && checkWords}
       <button type="button" onClick={p.onApprove} disabled={!p.can} aria-label="Approve" title="Approve (a)" className="flex h-9 items-center gap-1.5 rounded-tab border border-desk-rule px-2.5 font-medium text-desk-ok disabled:opacity-45">
         <Chev d="M5 12l5 5 9-11" />{!phone && (p.queuedNames.has(info.id) ? 'Approved' : 'Approve')}
       </button>
@@ -312,13 +323,13 @@ function Focus(p: Shared & { info: ScreenInfo }) {
         {!phone && <Seg label="Width" items={WIDTHS.map((w) => ({ id: String(w.id), label: <>{w.name} <span className="ml-1 font-mono text-code text-desk-muted">{w.id}</span></> }))} value={String(width)} onChange={(v) => setWidth(Number(v) as Width)} className="p-1.5" />}
       </Chrome>
       {!phone && (
-        <div className="absolute top-[124px] bottom-24 left-12 z-20 flex flex-col">
+        <div className="absolute top-31 bottom-24 left-12 z-20 flex flex-col">
           <SideList title="Cases" open={listOpen} onOpen={setListOpen} value={cur.id} onPick={(id) => pick(id)}
             items={cases.map((c, i) => ({ id: c.id, name: c.name, sub: c.when, n: i + 1, tone: c.screen === info.id && c.state === 'default' && changed.length ? 'signal' : 'muted' }))} />
         </div>
       )}
       {!phone && (
-        <aside aria-label="About this case" className={`absolute top-[124px] right-4 z-20 flex max-h-[calc(100%-210px)] flex-col overflow-hidden ${panel ? 'w-[360px]' : 'w-auto'} ${card.replace('rounded-row', 'rounded-xl')}`}>
+        <aside aria-label="About this case" className={`absolute top-31 right-4 z-20 flex max-h-[calc(100%-210px)] flex-col overflow-hidden ${panel ? 'w-[360px]' : 'w-auto'} ${card.replace('rounded-row', 'rounded-xl')}`}>
           <div className="flex h-12 shrink-0 items-center gap-2 pr-2 pl-4">
             {panel && <><span className="font-semibold">{cur.screen === info.id ? `${info.id}, ${cur.state}` : cur.name}</span><span className="text-desk-muted">{wd.name}, {sel.theme}</span></>}
             <button type="button" aria-expanded={panel} aria-label={panel ? 'Fold the panel' : 'Show the panel'} onClick={() => setPanel(!panel)} className="ml-auto flex size-8 items-center justify-center rounded-tab text-desk-muted hover:text-desk-ink"><Chev d={panel ? 'M9 6l6 6-6 6' : 'M15 6l-6 6 6 6'} /></button>
@@ -327,9 +338,9 @@ function Focus(p: Shared & { info: ScreenInfo }) {
         </aside>
       )}
       {phone && (
-        <aside aria-label="About this case" className="absolute inset-x-0 bottom-0 z-20 flex h-[310px] flex-col rounded-t-[20px] border-t border-desk-rule bg-desk-panel pt-2 shadow-float">
+        <aside aria-label="About this case" className="absolute inset-x-0 bottom-0 z-20 flex h-[310px] flex-col rounded-t-2xl border-t border-desk-rule bg-desk-panel pt-2 shadow-float">
           <span aria-hidden className="mx-auto mb-2.5 h-1 w-9 rounded-full bg-desk-rule" />
-          <div className="mb-3 flex items-center gap-2 px-4"><span className="font-semibold">{cur.screen === info.id ? `${info.id}, ${cur.state}` : cur.name}</span><span className="text-desk-muted">{wd.name}, {sel.theme}</span>
+          <div className="mb-3 flex items-center gap-2 px-4"><span className="font-semibold">{cur.screen === info.id ? `${info.id}, ${cur.state}` : cur.name}</span><span className="text-desk-muted">{wd.name}, {sel.theme}</span>{checkWords}
             <span aria-hidden className="ml-auto flex gap-1">{cases.map((c) => <i key={c.id} className={`block h-1.5 rounded-full ${c.id === cur.id ? 'w-4.5 bg-desk-signal' : 'w-1.5 bg-desk-rule'}`} />)}</span>
           </div>
           {panelBody}
@@ -369,7 +380,7 @@ function CaseCard({ c, theme, x, y, w, h, k, snap, label, on, play, marks, hot, 
   const start = useRef<{ x: number; y: number } | null>(null);
   return (
     <div data-item className="dh-rise absolute" style={{ left: x, top: y, width: w, height: h }}
-      onPointerDown={(e) => { start.current = { x: e.clientX, y: e.clientY }; }}
+      onPointerDown={(e) => { (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId); start.current = { x: e.clientX, y: e.clientY }; }}
       onPointerUp={(e) => {
         const s = start.current; start.current = null;
         if (!s) return;
@@ -380,7 +391,7 @@ function CaseCard({ c, theme, x, y, w, h, k, snap, label, on, play, marks, hot, 
       <div className="pointer-events-none absolute bottom-full left-0 flex origin-bottom-left items-baseline gap-1.5 pb-2 whitespace-nowrap" style={{ transform: `scale(${1 / k})` }}>
         {label && <span className="font-semibold">{label}</span>}<span className="text-desk-muted">{theme}</span>
       </div>
-      <div className="relative size-full overflow-hidden rounded-[28px] shadow-float" style={{ outline: on ? `${Math.max(3, 3 / k)}px solid var(--color-desk-signal)` : undefined, outlineOffset: Math.max(6, 6 / k) }}>
+      <div className="relative size-full overflow-hidden rounded-device shadow-float" style={{ outline: on ? `${Math.max(3, 3 / k)}px solid var(--color-desk-signal)` : undefined, outlineOffset: Math.max(6, 6 / k) }}>
         {play ? <Proto html={proto} title={`${c.screen} prototype`} width={w} height={h} scale={1} />
           : <Live html={html} title={`${c.screen}, ${c.state}, ${theme}`} width={w} height={h} scale={1} screen={c.screen} paths={paths} onBoxes={onBoxes} />}
         {!play && <Marks boxes={boxes} parts={marks} comments={theme === 'light' ? comments : 0} k={k} />}
