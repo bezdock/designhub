@@ -144,3 +144,21 @@
 .dh-pin { animation: dh-pin calc(var(--motion-duration-slow) * 9) var(--motion-ease-out) infinite; }
 @keyframes dh-pin { 0% { box-shadow: 0 0 0 0 color-mix(in oklch, var(--color-desk-signal) 45%, transparent); } 70%, 100% { box-shadow: 0 0 0 10px transparent; } }
 @media (prefers-reduced-motion: reduce) { .dh-trace, .dh-pin { animation: none; } }
+
+/* Global styles: the icon's 24 grid behind an open icon, the fill suggestion, the transition demos */
+.dh-icon-grid {
+  background-image: linear-gradient(to right, var(--color-desk-rule) 1px, transparent 1px), linear-gradient(to bottom, var(--color-desk-rule) 1px, transparent 1px);
+  background-size: calc(100% / 12) calc(100% / 12);
+  background-position: center;
+}
+.dh-glyph-fill :is(path, circle, rect, ellipse, polygon) { fill: currentColor; stroke: var(--color-desk-bg); }
+.dh-demo-push, .dh-demo-pop, .dh-demo-sheet, .dh-demo-fade { animation-iteration-count: infinite; animation-fill-mode: both; }
+.dh-demo-push { animation-name: dh-demo-push; }
+.dh-demo-pop { animation-name: dh-demo-pop; }
+.dh-demo-sheet { animation-name: dh-demo-sheet; }
+.dh-demo-fade { animation-name: dh-demo-fade; }
+@keyframes dh-demo-push { 0% { transform: translateX(70px); opacity: 0; } 35%, 100% { transform: none; opacity: 1; } }
+@keyframes dh-demo-pop { 0% { transform: translateX(-70px); opacity: 0; } 35%, 100% { transform: none; opacity: 1; } }
+@keyframes dh-demo-sheet { 0% { transform: translateY(60px); } 35%, 100% { transform: none; } }
+@keyframes dh-demo-fade { 0% { opacity: 0; } 35%, 100% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .dh-demo-push, .dh-demo-pop, .dh-demo-sheet, .dh-demo-fade { animation: none; } }

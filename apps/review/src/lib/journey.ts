@@ -103,21 +103,6 @@ export function phoneSpots(screens: ScreenInfo[], edges: Edge[], per = 3): Map<s
   return new Map(order.filter((id) => screens.some((s) => s.id === id)).map((id, i) => [id, { col: i % per, row: Math.floor(i / per) }]));
 }
 
-/** Color roles a node paints with: its own token args, and its component's tokens for its variant. */
-export function colorsOf(n: TreeNode, contracts: Record<string, { tokens?: Record<string, string> }>): string[] {
-  const out = n.args.filter((a) => a.startsWith('color.')).map((a) => a.slice(6));
-  const c = contracts[n.kind];
-  if (c?.tokens) {
-    const variant = n.args.find((a) => a.startsWith('variant='))?.slice(8);
-    for (const [k, v] of Object.entries(c.tokens)) {
-      const head = k.split('.')[0]!;
-      const forVariant = head === variant || !['primary', 'secondary', 'ghost', 'danger', 'neutral'].includes(head);
-      if (forVariant && !k.includes('@') && /^\{color\./.test(v)) out.push(v.slice(7, -1));
-    }
-  }
-  return [...new Set(out)];
-}
-
 /** App screens in the order a person meets them: down the main path first (taps that go before sheets), then the side trips, then any the taps never reach. */
 export function journeyOrder(screens: ScreenInfo[], edges: Edge[]): string[] {
   const entry = screens.find((s) => s.entry) ?? screens[0];

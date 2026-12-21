@@ -5,23 +5,23 @@ import { readImport } from './lib/importLink';
 import { GitHubSource } from './lib/github';
 import { blocking, itemViolations, load, type Loaded } from './lib/model';
 import type { DecisionInput } from './lib/review';
-import { type AppRoute, readRoute, routePath, type View } from './lib/route';
+import { type AppRoute, readRoute, routePath } from './lib/route';
 import { edgesOf, journeyOrder } from './lib/journey';
+import { ComponentsBoard, type CompMode } from './views/Components';
+import { StylesPage } from './views/Styles';
+import { BrandPage } from './views/Brand';
 import { getSession, isDemo, signOut, takeAuthError } from './lib/session';
 import { repoKey, type Source, type Target, targetKey } from './lib/source';
 import { Button } from './ui/Button';
-import { bar, card, SpaceSwitch, SpaceTabs, type Space, TabBar, Seg, ThemeToggle } from './ui/Desk';
+import { bar, card, SpaceSwitch, SpaceTabs, type Space, ThemeToggle } from './ui/Desk';
 import { Icon, Mark } from './ui/Icon';
-import { BrandBoard } from './views/BrandBoard';
 import { ScreensBoard } from './views/Screens';
 import { useDesignFiles, useScreens, useTrees } from './views/Live';
-import { Matrix, type SideMode } from './views/Matrix';
-import { Palette } from './views/Palette';
-import { PhoneReview, PhoneTokens, usePhone } from './views/Phone';
+import { PhoneReview, usePhone } from './views/Phone';
 import { SignIn } from './views/SignIn';
 import { Start } from './views/Start';
 import { type LoadStep, LoadingInbox } from './views/Shell';
-import { ReviewDock, TwinBoard, type TwinMode } from './views/Twin';
+import type { TwinMode } from './views/Twin';
 
 interface Entry { key: string; loaded: Loaded }
 
@@ -31,7 +31,6 @@ const qid = (key: string, id: string) => `${key}|${id}`;
 interface LogLine { id: number; text: string; error?: boolean }
 
 const fullKey = (t: Target) => `${repoKey(t.repo)}#${targetKey(t)}`;
-const SIDE: { id: SideMode; label: string }[] = [{ id: 'words', label: 'Plain words' }, { id: 'file', label: 'File' }];
 /** Screens lead, as on the canvas: they are what a reviewer looks at first. */
 const ORDER: ReviewItem['kind'][] = ['screen', 'component', 'tokens', 'token', 'icon', 'flow'];
 
@@ -67,8 +66,7 @@ export function App() {
   const [route, setRoute] = useState<AppRoute>(() => readRoute());
   const [entryKey, setEntryKey] = useState<string>();
   const [twinMode, setTwinMode] = useState<TwinMode>('words');
-  const [side, setSide] = useState<SideMode>('words');
-  const [role, setRole] = useState<string>();
+  const [compMode, setCompMode] = useState<CompMode>('words');
   /** an icon or flow picked by name: they have no space of their own, so the dock holds them */
   const [loose, setLoose] = useState<string>();
   const [asking, setAsking] = useState(false);
@@ -140,6 +138,8 @@ export function App() {
     return journeyOrder(app, edgesOf(trees, app));
   }, [screens, trees]);
 
+  // every screen, a website's landing page first: the order components are met in
+  const flowOrder = useMemo(() => { const all = (screens ?? []).toSorted((x, y) => Number(x.platforms.some((p) => p !== 'web')) - Number(y.platforms.some((p) => p !== 'web'))); return journeyOrder(all, edgesOf(trees, all)); }, [screens, trees]);
   // waiting items by kind; screens in the order a person meets them, then anything changed before anything only re-proposed
   const pending = useMemo(() => {
     const changed = (i: ReviewItem) => Number(!(l?.base && l.base.files[i.path] !== l.head.files[i.path]));
@@ -159,14 +159,12 @@ export function App() {
     ?? pending.find(appScreen)?.name
     ?? screens?.find((s) => s.entry)?.id ?? screens?.[0]?.id;
   const compName = route.name ?? pending.find((i) => i.kind === 'component')?.name ?? contracts[0]?.name;
-  const looseId = loose ?? (route.view === 'brand' && route.name ? l?.pending.find((i) => i.kind === 'icon' && i.name === route.name)?.id : undefined);
-  const looseItem = looseId ? l?.pending.find((i) => i.id === looseId && (i.kind === 'icon' ? route.view === 'brand' : i.kind === 'flow' && route.view === 'screens' && !route.screen)) : undefined;
+  const looseId = loose ?? (route.view === 'tokens' && route.name ? l?.pending.find((i) => i.kind === 'icon' && i.name === route.name)?.id : undefined);
+  const looseItem = looseId ? l?.pending.find((i) => i.id === looseId && (i.kind === 'flow' ? route.view === 'screens' && !route.screen : route.view === 'tokens' && ['icon', 'tokens', 'token'].includes(i.kind))) : undefined;
   const item = looseItem ?? (route.view === 'screens' ? (l?.pending ?? []).find((i) => i.kind === 'screen' && i.name === focus)
     : route.view === 'components' ? pending.find((i) => i.kind === 'component' && i.name === compName)
-      : route.view === 'tokens' ? pending.find((i) => (i.kind === 'token' && role && i.token === `color.${role}`)) ?? pending.find((i) => i.kind === 'tokens' || i.kind === 'token')
+      : route.view === 'tokens' ? pending.find((i) => i.kind === 'tokens' || i.kind === 'token' || i.kind === 'icon')
         : undefined);
-  const at = item ? pending.findIndex((i) => i.id === item.id || i.name === item.variantOf) : -1;
-  const position = at >= 0 ? `${at + 1} of ${pending.length}` : undefined;
   const queued = Object.values(queue);
   const isQueued = (it?: ReviewItem) => !!(it && entry && queue[qid(entry.key, it.id)]);
 
@@ -198,7 +196,7 @@ export function App() {
       setLoose(undefined);
       if (route.screen) go({ view: 'screens', screen: n.name });
       else { go({ view: 'screens' }); setFocusOverride(n.name); }
-    } else if (n.kind === 'icon' || n.kind === 'flow') { go({ view: n.kind === 'icon' ? 'brand' : 'screens' }); setLoose(n.id); return; }
+    } else if (n.kind === 'icon' || n.kind === 'flow') { go({ view: n.kind === 'icon' ? 'tokens' : 'screens' }); setLoose(n.id); return; }
     else go(n.kind === 'component' ? { view: 'components', name: n.name } : { view: 'tokens' });
     setLoose(undefined);
   }, [pending, item, go, route.screen]);
@@ -283,11 +281,11 @@ export function App() {
       else if (e.key === 'u' && entry && item) unqueue(entry.key, item.id);
       else if (e.key === 's') { e.preventDefault(); void submit(); }
       else if (e.key === 'r' && item) { e.preventDefault(); setAsking(true); }
-      else if (e.key === 'Escape') { if (asking) setAsking(false); else if (menu) setMenu(false); else if (route.screen) go({ view: 'screens' }); }
+      else if (e.key === 'Escape') { if (asking) setAsking(false); else if (menu) setMenu(false); else if (route.screen) go({ view: 'screens' }); else if (route.view === 'components' && route.name) go({ view: 'components' }); }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [move, approve, unqueue, submit, entry, item, asking, menu, route.screen, go]);
+  }, [move, approve, unqueue, submit, entry, item, asking, menu, route.screen, route.view, route.name, go]);
 
 
   if (source === undefined) return <LoadingInbox />;
@@ -392,15 +390,13 @@ export function App() {
       </div>
     </form>
   );
-  const review = (compact = false) => (
-    <ReviewDock compact={compact} name={item?.name} position={position} onAsk={() => setAsking(true)} onApprove={approve} queued={queued.length} onSubmit={() => void submit()} busy={busy} can={!!item && writable && !isQueued(item)} />
-  );
+
   const queuedNames = new Set(queued.filter((x) => x.key === entry.key && x.action === 'approve').map((x) => l.pending.find((i) => i.id === x.id)?.name ?? ''));
   const info = route.screen ? allScreens?.find((s) => s.id === route.screen) : undefined;
   const group = info ? (allScreens ?? []).filter((s) => s.id === (info.variant_of ?? info.id) || s.variant_of === (info.variant_of ?? info.id)).map((s) => s.id) : [];
 
   const submitBox = (
-    <div className={`flex items-center gap-1 p-1 ${bar}`}>
+    <div role="region" aria-label="Review" className={`flex items-center gap-1 p-1 ${bar}`}>
       <span className="px-2.5 text-desk-muted">{queued.length ? `${queued.length} queued` : `${pending.length} waiting`}</span>
       <button type="button" onClick={() => void submit()} disabled={!queued.length || busy} title="Submit review (s)"
         className="h-9 rounded-tab bg-desk-ink px-3.5 font-medium text-desk-bg disabled:opacity-60">{busy ? 'Submitting' : 'Submit review'}</button>
@@ -422,6 +418,15 @@ export function App() {
       <ThemeToggle />
     </header>
   );
+  const componentsBoard = (
+    <ComponentsBoard design={l.design} files={l.head.files} head={head} trees={trees} screens={screens ?? []} order={flowOrder} name={route.name}
+      onFocus={(n) => go(n ? { view: 'components', name: n } : { view: 'components' })} onScreen={openScreen} phone={phone} top={topBar}
+      onApprove={approve} onAsk={() => setAsking(true)} can={!!item && writable && !isQueued(item)} queuedNames={queuedNames} mode={compMode} onMode={setCompMode} />
+  );
+  const stylesPage = (
+    <StylesPage design={l.design} files={l.head.files} trees={trees} screens={screens ?? []} pending={l.pending} queued={new Set(queued.filter((x) => x.key === entry.key).map((x) => x.id))}
+      onApprove={(its) => its.forEach((it) => queueUp(it, { action: 'approve' }))} onAsk={(it) => { setLoose(it.id); setAsking(true); }} can={writable} phone={phone} top={topBar} />
+  );
   const screensBoard = screens && (
     <ScreensBoard loaded={l} head={head} base={base} screens={screens} trees={trees} focus={route.screen} onFocus={(id) => (id ? openScreen(id) : go({ view: 'screens' }))}
       queuedNames={queuedNames} login={login} phone={phone} top={topBar} onApprove={approve} onAsk={() => setAsking(true)} can={!!item && writable && !isQueued(item)}
@@ -429,70 +434,25 @@ export function App() {
       mode={twinMode} onMode={setTwinMode} versions={group.length > 1 ? { ids: group, onOpen: openScreen } : undefined} />
   );
 
-  if (phone) {
-    const phoneReview = {
-      onAsk: () => setAsking(true), onApprove: approve, can: !!item && writable && !isQueued(item), queued: queued.length, onReview: () => go({ view: 'review' }),
-    };
-    return (
-      <div className="dh-desk min-h-dvh bg-desk-bg text-body-sm text-desk-ink">
-        {route.view === 'review' ? (
-          <PhoneReview head={head} items={queued.filter((x) => x.key === entry.key).map((x) => ({ d: x, item: l.pending.find((i) => i.id === x.id) }))} screens={screens ?? []} pr={prWords}
-            onBack={() => history.length > 1 ? history.back() : go({ view: 'screens' })} onUndo={(id) => unqueue(entry.key, id)} onSubmit={() => void submit()} busy={busy} />
-        ) : route.view === 'screens' ? screensBoard : (
-          <>
-            {route.view === 'tokens' && <PhoneTokens design={l.design} trees={trees} app={appIds} role={role} onRole={setRole} onScreen={openScreen} />}
-            {(route.view === 'components' || route.view === 'brand') && (
-              <>
-                <header className="flex items-center gap-2 p-3">{pill(true)}<div className="flex-1" /><ThemeToggle big /></header>
-                <div className="px-1 pb-28">
-                  <Seg label="Beside it" items={SIDE} value={side} onChange={setSide} className="mx-3 mb-3 w-fit" />
-                  {route.view === 'components'
-                    ? <Matrix design={l.design} files={l.head.files} trees={trees} name={compName ?? ''} onPick={(n) => go({ view: 'components', name: n })} onScreen={openScreen} mode={side} login={login} />
-                    : <BrandBoard design={l.design} files={l.head.files} screens={screens ?? []} trees={trees} onScreen={openScreen} mode={side} icon={looseItem?.kind === 'icon' ? looseItem.name : undefined} onIcon={(n) => setLoose(l.pending.find((i) => i.kind === 'icon' && i.name === n)?.id)} />}
-                </div>
-              </>
-            )}
-            <TabBar value={route.view as Space} onChange={space} />
-          </>
-        )}
-        {askBox}
-        {toasts}
-      </div>
-    );
-  }
-
-  if (route.view === 'screens') {
-    return (
-      <>
-        {screensBoard}
-        {askBox}
-        {toasts}
-      </>
-    );
-  }
-
-  const hint = { screens: 'Laid out by the app\'s own taps', components: 'Every state, in both themes, from the contract', tokens: 'Pick a role to see everything it reaches', brand: `From brand.md and brief.md${/^status:\s*approved/m.test(l.head.files['design/brand.md'] ?? '') ? ', approved' : ''}`, review: '', start: '' }[route.view];
-  const sideSeg = <Seg label="Beside it" items={SIDE} value={side} onChange={setSide} />;
+  const brandPage = <BrandPage design={l.design} files={l.head.files} base={l.base?.files} trees={trees} screens={screens ?? []} onScreen={openScreen} phone={phone} top={topBar} />;
+  const page = route.view === 'review' && phone ? (
+    <div className="dh-desk min-h-dvh bg-desk-bg text-body-sm text-desk-ink">
+      <PhoneReview head={head} items={queued.filter((x) => x.key === entry.key).map((x) => ({ d: x, item: l.pending.find((i) => i.id === x.id) }))} screens={screens ?? []} pr={prWords}
+        onBack={() => history.length > 1 ? history.back() : go({ view: 'screens' })} onUndo={(id) => unqueue(entry.key, id)} onSubmit={() => void submit()} busy={busy} />
+    </div>
+  ) : route.view === 'components' ? componentsBoard : route.view === 'tokens' ? stylesPage : route.view === 'brand' ? brandPage : screensBoard;
 
   return (
-    <div className="dh-desk relative min-h-dvh overflow-x-hidden bg-desk-bg text-body-sm text-desk-ink">
-      <header className="relative z-30 flex flex-wrap items-center gap-2.5 p-4">
-        {pill(false)}
-        <SpaceTabs value={route.view as Space} onChange={space} />
-        <div className="flex-1" />
-        <span className="hidden text-desk-muted lg:inline">{hint}</span>
-        {sideSeg}
-        <ThemeToggle />
-      </header>
-      {route.view === 'components' && <Matrix design={l.design} files={l.head.files} trees={trees} name={compName ?? ''} onPick={(n) => go({ view: 'components', name: n })} onScreen={openScreen} mode={side} login={login} />}
-      {route.view === 'tokens' && <Palette design={l.design} files={l.head.files} trees={trees} app={appIds} role={role} onRole={setRole} onScreen={openScreen} mode={side} />}
-      {route.view === 'brand' && <BrandBoard design={l.design} files={l.head.files} screens={screens ?? []} trees={trees} onScreen={openScreen} mode={side} icon={looseItem?.kind === 'icon' ? looseItem.name : undefined} onIcon={(n) => setLoose(l.pending.find((i) => i.kind === 'icon' && i.name === n)?.id)} />}
-      {(item || queued.length > 0) && (
-        <div role="region" aria-label="Review" className={`fixed bottom-5 left-1/2 z-20 flex -translate-x-1/2 items-center gap-2 rounded-xl p-2 whitespace-nowrap ${card}`}>{review()}</div>
+    <>
+      {page}
+      {phone && route.view !== 'review' && queued.length > 0 && (
+        <button type="button" onClick={() => go({ view: 'review' })} className={`fixed bottom-4 left-3 z-40 flex h-11 items-center gap-2 rounded-lg px-3.5 font-medium text-desk-ink ${card}`}>
+          {queued.length} queued<span className="text-desk-muted">Review</span>
+        </button>
       )}
       {askBox}
       {toasts}
-    </div>
+    </>
   );
 }
 

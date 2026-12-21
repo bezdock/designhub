@@ -7,21 +7,6 @@ export const bar = 'rounded-lg border border-desk-rule bg-desk-panel';
 export const mono = 'font-mono text-code';
 export const chip = 'rounded-chip border border-desk-rule bg-desk-raise px-2 py-1 font-mono text-code text-desk-ink';
 
-/** Dots and faint lines behind the screens board, as on the canvas. */
-export function Sky({ id = 'dh-sky' }: { id?: string }) {
-  return (
-    <svg aria-hidden className="pointer-events-none absolute inset-0 size-full">
-      <defs>
-        <pattern id={id} width="180" height="140" patternUnits="userSpaceOnUse" className="fill-desk-star stroke-desk-star">
-          <circle cx="18" cy="22" r="1.2" /><circle cx="96" cy="58" r="1" /><circle cx="150" cy="16" r="1.4" /><circle cx="60" cy="112" r="1" /><circle cx="132" cy="96" r="1.2" />
-          <path d="M18 22 L96 58" strokeWidth=".5" opacity=".5" />
-        </pattern>
-      </defs>
-      <rect width="100%" height="100%" fill={`url(#${id})`} />
-    </svg>
-  );
-}
-
 export interface SegItem<T extends string> { id: T; label: ReactNode }
 /** A segmented bar: Plain words / File / Screen only, Main / Proposed, widths. */
 export function Seg<T extends string>({ label, items, value, onChange, className = '', size = 'md', ring = false }: { label: string; items: SegItem<T>[]; value: T; onChange: (v: T) => void; className?: string; size?: 'md' | 'lg'; ring?: boolean }) {

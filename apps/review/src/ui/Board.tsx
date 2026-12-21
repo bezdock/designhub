@@ -9,7 +9,7 @@ export type Tool = 'select' | 'hand' | 'comment';
 const MIN = 0.08;
 const MAX = 2;
 /** One ruled line of the paper, in world units; every fifth is darker and numbered. */
-export const LINE = 48;
+const LINE = 48;
 const clamp = (k: number) => Math.min(MAX, Math.max(MIN, k));
 
 /** Pan and zoom for a board, with a smooth move to any rect. */
@@ -211,4 +211,51 @@ export function SideList<T extends string>({ title, items, value, onPick, open, 
 /** A short line on how to use the board. */
 export function Hint({ text }: { text: string }) {
   return <div className={`px-3.5 py-2 text-desk-muted ${bar}`}>{text}</div>;
+}
+
+/** The header row and anything that hangs under it, above the board. */
+export function Chrome({ top, children, phone }: { top: ReactNode; children?: ReactNode; phone: boolean }) {
+  return (
+    <div className={`pointer-events-none absolute inset-x-0 top-0 z-30 flex flex-col gap-2.5 ${phone ? 'p-3' : 'py-3.5 pr-4 pl-12'} [&>*]:pointer-events-auto`}>
+      {top}
+      {children && <div className="flex flex-wrap items-center gap-2.5 [&>*]:pointer-events-auto">{children}</div>}
+    </div>
+  );
+}
+
+/** Where a wire leaves one card and meets the next: side to side on one row, bottom to top across rows. */
+export function ends(a: { x: number; y: number }, b: { x: number; y: number }, W: number, H: number) {
+  if (Math.abs(a.y - b.y) < H / 2) {
+    const right = b.x > a.x;
+    return [{ x: right ? a.x + W + 14 : a.x - 14, y: a.y + H / 2 }, { x: right ? b.x - 14 : b.x + W + 14, y: b.y + H / 2 }] as const;
+  }
+  const down = b.y > a.y;
+  const dx = Math.max(-W / 3, Math.min(W / 3, (b.x - a.x) / 3));
+  return [{ x: a.x + W / 2 + dx, y: down ? a.y + H + 14 : a.y - 70 }, { x: b.x + W / 2 - dx, y: down ? b.y - 70 : b.y + H + 14 }] as const;
+}
+
+export function Wire({ p, q, k }: { p: { x: number; y: number }; q: { x: number; y: number }; k: number }) {
+  const ang = Math.atan2(q.y - p.y, q.x - p.x);
+  const s = 9 / k;
+  const head = `M${q.x - s * Math.cos(ang - 0.6)} ${q.y - s * Math.sin(ang - 0.6)} L${q.x} ${q.y} L${q.x - s * Math.cos(ang + 0.6)} ${q.y - s * Math.sin(ang + 0.6)}`;
+  return <g className="stroke-desk-wire" fill="none" strokeWidth={1.4 / k} strokeLinecap="round" strokeLinejoin="round"><path className="dh-edge" d={`M${p.x} ${p.y} L${q.x} ${q.y}`} /><path d={head} /></g>;
+}
+
+/** A label on the board that keeps its size whatever the zoom. */
+export function Tag({ x, y, k, children }: { x: number; y: number; k: number; children: ReactNode }) {
+  return <span className="pointer-events-none absolute rounded-full border border-desk-rule bg-desk-bg px-2 py-0.75 text-caption whitespace-nowrap text-desk-muted" style={{ left: x, top: y, transform: `translate(-50%, -50%) scale(${1 / k})` }}>{children}</span>;
+}
+
+/** Labels for wires that keep clear of each other: one that would land on another slides along its own wire. */
+export function placeTags(wires: { key: string; text: string; p: { x: number; y: number }; q: { x: number; y: number } }[], k: number) {
+  const out: { key: string; x: number; y: number; w: number; text: string }[] = [];
+  const h = 28 / k;
+  for (const e of wires) {
+    const w = (e.text.length * 7.4 + 24) / k;
+    const clash = (c: { x: number; y: number }) => out.reduce((n, o) => n + Math.max(0, (o.w + w) / 2 - Math.abs(o.x - c.x)) * Math.max(0, h - Math.abs(o.y - c.y)), 0);
+    const spot = [0.5, 0.35, 0.65, 0.22, 0.78, 0.12, 0.88].map((t) => ({ x: e.p.x + (e.q.x - e.p.x) * t, y: e.p.y + (e.q.y - e.p.y) * t }))
+      .reduce((best, c) => (clash(c) < clash(best) ? c : best));
+    out.push({ key: e.key, ...spot, w, text: e.text });
+  }
+  return out;
 }

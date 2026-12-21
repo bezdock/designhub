@@ -3,7 +3,7 @@ import type { ScreenInfo } from '../lib/core';
 import { boardSpots, type Edge, edgesOf, phoneSpots } from '../lib/journey';
 import type { Loaded } from '../lib/model';
 import { commentsOf, shortDate, type Tree } from '../lib/twin';
-import { Board, Hint, type Rect, SideList, type Tool, Tools, useCamera, useItemDrag } from '../ui/Board';
+import { Board, Chrome, ends, Hint, placeTags, type Rect, SideList, Tag, type Tool, Tools, useCamera, useItemDrag, Wire } from '../ui/Board';
 import { card, Seg } from '../ui/Desk';
 import { type Box, Live, Proto, useScreenHtml } from './Live';
 import { FileRows, MODES, PartText, type TwinMode, useTwin } from './Twin';
@@ -116,27 +116,15 @@ function Overview({ screens, edges, head, base, loaded, queuedNames, login, onFo
   const onChanged = useCallback((id: string, n: number) => setChanges((c) => (c[id] === n ? c : { ...c, [id]: n })), []);
   const k = camera.cam.k;
   // labels keep clear of each other: one that would land on another slides along its own wire
-  const tags = useMemo(() => {
-    const out: { key: string; x: number; y: number; w: number; text: string }[] = [];
-    for (const e of wires) {
-      const a = pos(e.from), b = pos(e.to);
-      if (!a || !b) continue;
-      const [p, q] = ends(a, b);
-      const w = (e.label.length * 7.4 + 24) / k, h = 28 / k;
-      const clash = (c: { x: number; y: number }) => out.reduce((n, o) => n + Math.max(0, (o.w + w) / 2 - Math.abs(o.x - c.x)) * Math.max(0, h - Math.abs(o.y - c.y)), 0);
-      const spot = [0.5, 0.35, 0.65, 0.22, 0.78, 0.12, 0.88].map((t) => ({ x: p.x + (q.x - p.x) * t, y: p.y + (q.y - p.y) * t }))
-        .reduce((best, c) => (clash(c) < clash(best) ? c : best));
-      out.push({ key: `${e.from}>${e.to}`, ...spot, w, text: e.label });
-    }
-    return out;
-  }, [wires, pos, k]);
+  const lines = useMemo(() => wires.flatMap((e) => { const a = pos(e.from), b = pos(e.to); if (!a || !b) return []; const [p, q] = ends(a, b, W, H); return [{ key: `${e.from}>${e.to}`, text: e.label, p, q }]; }), [wires, pos]);
+  const tags = useMemo(() => placeTags(lines, k), [lines, k]);
   const list = useMemo(() => screens.filter((s) => spots.has(s.id)).toSorted((a, b) => { const x = spots.get(a.id)!, y = spots.get(b.id)!; return x.row - y.row || x.col - y.col; }), [screens, spots]);
 
   return (
     <>
       <Board camera={camera} view={view} tool={tool} label="Screens board" gutter={!phone}>
         <svg aria-hidden className="pointer-events-none absolute top-0 left-0 overflow-visible" width="1" height="1">
-          {wires.map((e) => { const a = pos(e.from), b = pos(e.to); return a && b ? <Wire key={`${e.from}>${e.to}`} a={a} b={b} k={k} /> : null; })}
+          {lines.map((l) => <Wire key={l.key} p={l.p} q={l.q} k={k} />)}
         </svg>
         {screens.map((s, i) => {
           const at = pos(s.id);
@@ -161,40 +149,6 @@ function Overview({ screens, edges, head, base, loaded, queuedNames, login, onFo
       </div>
     </>
   );
-}
-
-/** The header row and anything that hangs under it, above the board. */
-function Chrome({ top, children, phone }: { top: ReactNode; children?: ReactNode; phone: boolean }) {
-  return (
-    <div className={`pointer-events-none absolute inset-x-0 top-0 z-30 flex flex-col gap-2.5 ${phone ? 'p-3' : 'py-3.5 pr-4 pl-12'} [&>*]:pointer-events-auto`}>
-      {top}
-      {children && <div className="flex flex-wrap items-center gap-2.5 [&>*]:pointer-events-auto">{children}</div>}
-    </div>
-  );
-}
-
-/** Where a wire leaves one card and meets the next: side to side on one row, bottom to top across rows. */
-function ends(a: { x: number; y: number }, b: { x: number; y: number }) {
-  if (Math.abs(a.y - b.y) < H / 2) {
-    const right = b.x > a.x;
-    return [{ x: right ? a.x + W + 14 : a.x - 14, y: a.y + H / 2 }, { x: right ? b.x - 14 : b.x + W + 14, y: b.y + H / 2 }] as const;
-  }
-  const down = b.y > a.y;
-  const dx = Math.max(-W / 3, Math.min(W / 3, (b.x - a.x) / 3));
-  return [{ x: a.x + W / 2 + dx, y: down ? a.y + H + 14 : a.y - 70 }, { x: b.x + W / 2 - dx, y: down ? b.y - 70 : b.y + H + 14 }] as const;
-}
-
-function Wire({ a, b, k }: { a: { x: number; y: number }; b: { x: number; y: number }; k: number }) {
-  const [p, q] = ends(a, b);
-  const ang = Math.atan2(q.y - p.y, q.x - p.x);
-  const s = 9 / k;
-  const head = `M${q.x - s * Math.cos(ang - 0.6)} ${q.y - s * Math.sin(ang - 0.6)} L${q.x} ${q.y} L${q.x - s * Math.cos(ang + 0.6)} ${q.y - s * Math.sin(ang + 0.6)}`;
-  return <g className="stroke-desk-wire" fill="none" strokeWidth={1.4 / k} strokeLinecap="round" strokeLinejoin="round"><path className="dh-edge" d={`M${p.x} ${p.y} L${q.x} ${q.y}`} /><path d={head} /></g>;
-}
-
-/** A label on the board that keeps its size whatever the zoom. */
-function Tag({ x, y, k, children }: { x: number; y: number; k: number; children: ReactNode }) {
-  return <span className="pointer-events-none absolute rounded-full border border-desk-rule bg-desk-bg px-2 py-0.75 text-caption whitespace-nowrap text-desk-muted" style={{ left: x, top: y, transform: `translate(-50%, -50%) scale(${1 / k})` }}>{children}</span>;
 }
 
 /** Changed parts of a screen: the outline and its tag, drawn over the render. */
