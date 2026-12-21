@@ -127,3 +127,20 @@
 
 /* nothing on the desk may widen the page: wide files scroll inside their own box */
 .dh-desk { overflow-x: clip; }
+
+/* the board's paper: ruled lines, every fifth darker, under everything on Screens and Components */
+.dh-paper {
+  background-color: var(--color-desk-bg);
+  background-image: linear-gradient(to bottom, color-mix(in oklch, var(--color-desk-ink) 7%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in oklch, var(--color-desk-ink) 3.5%, transparent) 1px, transparent 1px);
+  cursor: default;
+}
+.dh-paper[data-tool="hand"] { cursor: grab; }
+.dh-paper[data-tool="hand"]:active { cursor: grabbing; }
+.dh-paper[data-tool="comment"] [data-item] { cursor: crosshair; }
+/* a changed part: its outline traces itself in, the comment pin breathes */
+.dh-trace { animation: dh-trace calc(var(--motion-duration-slow) * 2.8) var(--motion-ease-out) calc(var(--motion-duration-slow) * 1.2) both; }
+@keyframes dh-trace { from { clip-path: inset(0 100% 0 0); } }
+.dh-pin { animation: dh-pin calc(var(--motion-duration-slow) * 9) var(--motion-ease-out) infinite; }
+@keyframes dh-pin { 0% { box-shadow: 0 0 0 0 color-mix(in oklch, var(--color-desk-signal) 45%, transparent); } 70%, 100% { box-shadow: 0 0 0 10px transparent; } }
+@media (prefers-reduced-motion: reduce) { .dh-trace, .dh-pin { animation: none; } }

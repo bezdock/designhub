@@ -76,7 +76,7 @@ export type Space = 'screens' | 'components' | 'tokens' | 'brand';
 const SPACES: { id: Space; label: string; icon: ReactNode }[] = [
   { id: 'screens', label: 'Screens', icon: <><rect x="6.5" y="2.75" width="11" height="18.5" rx="2.5" /><path d="M10.5 5.75h3M10 18h4" /></> },
   { id: 'components', label: 'Components', icon: <><rect x="3.75" y="3.75" width="7" height="7" rx="1.5" /><rect x="13.25" y="3.75" width="7" height="7" rx="3.5" /><rect x="3.75" y="13.25" width="7" height="7" rx="3.5" /><rect x="13.25" y="13.25" width="7" height="7" rx="1.5" /></> },
-  { id: 'tokens', label: 'Tokens', icon: <><rect x="3.5" y="3.5" width="6.5" height="17" rx="2" /><path d="M10 8.2l4.6-2.7a1.6 1.6 0 0 1 2.2.6l3.4 5.9a1.6 1.6 0 0 1-.6 2.2L10 19.5" /><circle cx="6.75" cy="16.75" r="1" /></> },
+  { id: 'tokens', label: 'Global styles', icon: <><rect x="3.5" y="3.5" width="6.5" height="17" rx="2" /><path d="M10 8.2l4.6-2.7a1.6 1.6 0 0 1 2.2.6l3.4 5.9a1.6 1.6 0 0 1-.6 2.2L10 19.5" /><circle cx="6.75" cy="16.75" r="1" /></> },
   { id: 'brand', label: 'Brand', icon: <><path d="M5 20L11.2 4.5h1.6L19 20" /><path d="M7.6 14h8.8" /></> },
 ];
 
@@ -88,6 +88,19 @@ export function SpaceTabs({ value, onChange }: { value?: Space; onChange: (s: Sp
           className={`rounded-tab px-3 py-1.5 transition-colors duration-(--motion-duration-fast) ${value === s.id ? 'bg-desk-raise text-desk-ink shadow-[inset_0_0_0_1px_var(--color-desk-rule)]' : 'text-desk-muted hover:text-desk-ink'}`}>{s.label}</button>
       ))}
     </nav>
+  );
+}
+
+/** On a phone the spaces sit behind one button that names the space you are in. */
+export function SpaceSwitch({ value, onChange }: { value?: Space; onChange: (s: Space) => void }) {
+  const cur = SPACES.find((s) => s.id === value) ?? SPACES[0]!;
+  return (
+    <label className={`relative flex h-11 items-center gap-1.5 px-3.5 font-medium ${bar}`}>
+      {cur.label}<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><path d="M9 6l6 6-6 6" /></svg>
+      <select aria-label="Space" value={cur.id} onChange={(e) => onChange(e.target.value as Space)} className="absolute inset-0 cursor-pointer opacity-0">
+        {SPACES.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
+      </select>
+    </label>
   );
 }
 

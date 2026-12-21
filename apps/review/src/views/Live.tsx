@@ -119,3 +119,17 @@ export function Proto({ html, title, width = 390, height = 844, scale }: { html?
     </div>
   );
 }
+
+/** Every screen's node tree, for edges, x-ray and captions. */
+export function useTrees(files: Record<string, string> | undefined, ids: string[]) {
+  const [trees, setTrees] = useState<Record<string, Tree>>({});
+  const want = ids.join(',');
+  useEffect(() => {
+    if (!files) return;
+    let live = true;
+    void Promise.all(want.split(',').filter(Boolean).map((id) => core<Tree>({ cmd: 'tree', files, id }).then((t) => [id, t] as const, () => undefined)))
+      .then((r) => { if (live) setTrees(Object.fromEntries(r.filter((x): x is readonly [string, Tree] => !!x))); });
+    return () => { live = false; };
+  }, [files, want]);
+  return trees;
+}

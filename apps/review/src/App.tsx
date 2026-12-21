@@ -10,14 +10,14 @@ import { edgesOf, journeyOrder } from './lib/journey';
 import { getSession, isDemo, signOut, takeAuthError } from './lib/session';
 import { repoKey, type Source, type Target, targetKey } from './lib/source';
 import { Button } from './ui/Button';
-import { card, SpaceTabs, type Space, TabBar, Seg, ThemeToggle, Sky } from './ui/Desk';
+import { bar, card, SpaceSwitch, SpaceTabs, type Space, TabBar, Seg, ThemeToggle } from './ui/Desk';
 import { Icon, Mark } from './ui/Icon';
 import { BrandBoard } from './views/BrandBoard';
-import { Journey, useTrees } from './views/Journey';
-import { useDesignFiles, useScreens } from './views/Live';
+import { ScreensBoard } from './views/Screens';
+import { useDesignFiles, useScreens, useTrees } from './views/Live';
 import { Matrix, type SideMode } from './views/Matrix';
 import { Palette } from './views/Palette';
-import { PhoneReview, PhoneScreen, PhoneScreens, PhoneTokens, usePhone } from './views/Phone';
+import { PhoneReview, PhoneTokens, usePhone } from './views/Phone';
 import { SignIn } from './views/SignIn';
 import { Start } from './views/Start';
 import { type LoadStep, LoadingInbox } from './views/Shell';
@@ -399,6 +399,36 @@ export function App() {
   const info = route.screen ? allScreens?.find((s) => s.id === route.screen) : undefined;
   const group = info ? (allScreens ?? []).filter((s) => s.id === (info.variant_of ?? info.id) || s.variant_of === (info.variant_of ?? info.id)).map((s) => s.id) : [];
 
+  const submitBox = (
+    <div className={`flex items-center gap-1 p-1 ${bar}`}>
+      <span className="px-2.5 text-desk-muted">{queued.length ? `${queued.length} queued` : `${pending.length} waiting`}</span>
+      <button type="button" onClick={() => void submit()} disabled={!queued.length || busy} title="Submit review (s)"
+        className="h-9 rounded-tab bg-desk-ink px-3.5 font-medium text-desk-bg disabled:opacity-60">{busy ? 'Submitting' : 'Submit review'}</button>
+    </div>
+  );
+  const topBar = phone ? (
+    <header className="flex items-center gap-2">
+      {pill(true)}
+      <SpaceSwitch value={route.view as Space} onChange={space} />
+      <ThemeToggle big />
+    </header>
+  ) : (
+    <header className="relative flex items-center gap-2.5">
+      {pill(false)}
+      <div className="flex-1" />
+      <div className="absolute left-1/2 -translate-x-1/2 max-xl:static max-xl:translate-x-0"><SpaceTabs value={route.view as Space} onChange={space} /></div>
+      <div className="flex-1 max-xl:hidden" />
+      {submitBox}
+      <ThemeToggle />
+    </header>
+  );
+  const screensBoard = screens && (
+    <ScreensBoard loaded={l} head={head} base={base} screens={screens} trees={trees} focus={route.screen} onFocus={(id) => (id ? openScreen(id) : go({ view: 'screens' }))}
+      queuedNames={queuedNames} login={login} phone={phone} top={topBar} onApprove={approve} onAsk={() => setAsking(true)} can={!!item && writable && !isQueued(item)}
+      onComment={comment} onResolve={resolve} resolving={new Set(queued.filter((x) => x.action === 'resolve').map((x) => x.id))} onAnswer={answer} answered={answered}
+      mode={twinMode} onMode={setTwinMode} versions={group.length > 1 ? { ids: group, onOpen: openScreen } : undefined} />
+  );
+
   if (phone) {
     const phoneReview = {
       onAsk: () => setAsking(true), onApprove: approve, can: !!item && writable && !isQueued(item), queued: queued.length, onReview: () => go({ view: 'review' }),
@@ -408,13 +438,8 @@ export function App() {
         {route.view === 'review' ? (
           <PhoneReview head={head} items={queued.filter((x) => x.key === entry.key).map((x) => ({ d: x, item: l.pending.find((i) => i.id === x.id) }))} screens={screens ?? []} pr={prWords}
             onBack={() => history.length > 1 ? history.back() : go({ view: 'screens' })} onUndo={(id) => unqueue(entry.key, id)} onSubmit={() => void submit()} busy={busy} />
-        ) : info ? (
-          <PhoneScreen info={info} head={head} base={base} login={login} onBack={() => go({ view: 'screens' })} onStep={(d) => { const i = appIds.indexOf(info.id); const n = i < 0 ? undefined : appIds[i + d]; if (n) go({ view: 'screens', screen: n }); }} mode={twinMode} onMode={setTwinMode} {...phoneReview} />
-        ) : (
+        ) : route.view === 'screens' ? screensBoard : (
           <>
-            {route.view === 'screens' && screens && focus && (
-              <PhoneScreens screens={screens} queuedNames={queuedNames} trees={trees} head={head} focus={focus} onFocus={setFocusOverride} onOpen={openScreen} menu={pill(true)} {...phoneReview} />
-            )}
             {route.view === 'tokens' && <PhoneTokens design={l.design} trees={trees} app={appIds} role={role} onRole={setRole} onScreen={openScreen} />}
             {(route.view === 'components' || route.view === 'brand') && (
               <>
@@ -436,10 +461,10 @@ export function App() {
     );
   }
 
-  if (route.view === 'screens' && route.screen && info) {
+  if (route.view === 'screens') {
     return (
       <>
-        <TwinBoard info={info} head={head} base={base} login={login} mode={twinMode} onMode={setTwinMode} pill={pill(false)} review={review(true)} onComment={comment} versions={group.length > 1 ? { ids: group, onOpen: openScreen } : undefined} />
+        {screensBoard}
         {askBox}
         {toasts}
       </>
@@ -447,11 +472,10 @@ export function App() {
   }
 
   const hint = { screens: 'Laid out by the app\'s own taps', components: 'Every state, in both themes, from the contract', tokens: 'Pick a role to see everything it reaches', brand: `From brand.md and brief.md${/^status:\s*approved/m.test(l.head.files['design/brand.md'] ?? '') ? ', approved' : ''}`, review: '', start: '' }[route.view];
-  const sideSeg = route.view !== 'screens' && <Seg label="Beside it" items={SIDE} value={side} onChange={setSide} />;
+  const sideSeg = <Seg label="Beside it" items={SIDE} value={side} onChange={setSide} />;
 
   return (
     <div className="dh-desk relative min-h-dvh overflow-x-hidden bg-desk-bg text-body-sm text-desk-ink">
-      {route.view === 'screens' && <Sky />}
       <header className="relative z-30 flex flex-wrap items-center gap-2.5 p-4">
         {pill(false)}
         <SpaceTabs value={route.view as Space} onChange={space} />
@@ -460,9 +484,6 @@ export function App() {
         {sideSeg}
         <ThemeToggle />
       </header>
-      {route.view === 'screens' && screens && focus && (
-        <div className="absolute inset-x-0 top-0"><Journey loaded={l} screens={screens} focus={focus} queued={queuedNames} login={login} onOpen={openScreen} onAnswer={answer} answered={answered} onResolve={resolve} resolving={new Set(queued.filter((x) => x.action === 'resolve').map((x) => x.id))} /></div>
-      )}
       {route.view === 'components' && <Matrix design={l.design} files={l.head.files} trees={trees} name={compName ?? ''} onPick={(n) => go({ view: 'components', name: n })} onScreen={openScreen} mode={side} login={login} />}
       {route.view === 'tokens' && <Palette design={l.design} files={l.head.files} trees={trees} app={appIds} role={role} onRole={setRole} onScreen={openScreen} mode={side} />}
       {route.view === 'brand' && <BrandBoard design={l.design} files={l.head.files} screens={screens ?? []} trees={trees} onScreen={openScreen} mode={side} icon={looseItem?.kind === 'icon' ? looseItem.name : undefined} onIcon={(n) => setLoose(l.pending.find((i) => i.kind === 'icon' && i.name === n)?.id)} />}
