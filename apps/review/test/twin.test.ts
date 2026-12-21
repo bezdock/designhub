@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { core, type ScreenInfo } from '../src/lib/core';
 import { DemoSource } from '../src/lib/demo';
-import { edgesOf, layout } from '../src/lib/journey';
+import { boardSpots, edgesOf, phoneSpots } from '../src/lib/journey';
 import { prepareReview } from '../src/lib/review';
 import type { Snapshot } from '../src/lib/source';
 import { commentsOf, lineDiff, type Tree, twinOf } from '../src/lib/twin';
@@ -60,14 +60,24 @@ describe('Twin: a screen in plain words', () => {
 describe('journey: screens laid out by their own taps', () => {
   it('edges come from go and open handlers, labelled by what the user taps', () => {
     const edges = edgesOf(trees, screens);
-    expect(edges).toContainEqual(expect.objectContaining({ from: 'ledgers', to: 'ledger', label: 'tap a ledger' }));
-    expect(edges.find((e) => e.from === 'ledger' && e.to === 'add-entry')).toMatchObject({ sheet: true });
+    expect(edges).toContainEqual(expect.objectContaining({ from: 'ledgers', to: 'ledger', label: 'Tap a ledger' }));
+    expect(edges.find((e) => e.from === 'ledger' && e.to === 'add-entry')).toMatchObject({ sheet: true, label: 'Add expense or n' });
+    // a menu opened from a row says every way to open it
+    expect(edges.find((e) => e.from === 'ledger' && e.to === 'entry-actions')).toMatchObject({ menu: true, label: 'Tap, swipe or hold a row' });
+    expect(edges.find((e) => e.from === 'ledgers' && e.to === 'settings')).toMatchObject({ tab: true, label: 'Settings tab' });
   });
-  it('the changed screen sits in the middle, the path to it before, its sheet after', () => {
-    const lay = layout(screens, edgesOf(trees, screens), 'ledger');
-    expect(lay.before).toEqual(['welcome', 'ledgers']);
-    expect(lay.after).toBe('add-entry');
-    expect(lay.rest).not.toContain('ledger');
+  it('the main path runs along the top row, side trips hang under where they start', () => {
+    const spots = boardSpots(screens, edgesOf(trees, screens));
+    const row = (r: number) => [...spots.entries()].filter(([, p]) => p.row === r).toSorted((a, b) => a[1].col - b[1].col).map(([id]) => id);
+    expect(row(0)).toEqual(['welcome', 'ledgers', 'ledger', 'add-entry']);
+    expect(row(1)).toEqual(expect.arrayContaining(['new-ledger', 'settings', 'entry-actions']));
+    // the app's own entry leads, not a website's landing page
+    expect(spots.get('welcome')).toEqual({ col: 0, row: 0 });
+  });
+  it('a phone lays the same screens three to a row, in the order a person meets them', () => {
+    const spots = phoneSpots(screens, edgesOf(trees, screens));
+    expect([...spots.entries()].filter(([, p]) => p.row === 0).map(([id]) => id)).toEqual(['welcome', 'ledgers', 'ledger']);
+    expect(Math.max(...[...spots.values()].map((p) => p.col))).toBe(2);
   });
 });
 

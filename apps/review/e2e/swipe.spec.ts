@@ -11,42 +11,33 @@ async function swipe(page: Page, x0: number, y0: number, x1: number, y1: number)
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
 }
 
-test('swipe steps through the screens on a phone', async ({ page }) => {
-  await page.goto('/app?demo');
-  const current = page.locator('[aria-current="step"]');
-  await expect(current).toBeVisible();
-  const first = await current.getAttribute('aria-label');
-  await swipe(page, 320, 400, 80, 410);
-  await expect(current).not.toHaveAttribute('aria-label', first!);
-  await swipe(page, 80, 400, 320, 410);
-  await expect(current).toHaveAttribute('aria-label', first!);
-});
-
-test('swipe moves between screens, and the sheet pulls up and down', async ({ page }) => {
+test('on a phone, a swipe sideways shows the other theme and a swipe up the next case', async ({ page }) => {
   await page.goto('/app/screens/ledger?demo');
-  await expect(page).toHaveTitle(/^ledger ·/);
-  await expect(page.getByText(/checks? (pass|fail)/i)).toBeVisible();
+  const about = page.getByRole('complementary', { name: 'About this case' });
+  await expect(about).toContainText('ledger, default');
+  await expect(about).toContainText('Phone, light');
+  const card = (await page.locator('iframe[title="ledger, default, light"]').boundingBox())!;
+  const cx = card.x + card.width / 2, cy = card.y + Math.min(card.height, 240) / 2;
   await expect(async () => {
-    await swipe(page, 330, 450, 90, 455);
-    await expect(page).not.toHaveTitle(/^ledger ·/, { timeout: 500 });
+    await swipe(page, cx + 60, cy, cx - 60, cy + 4);
+    await expect(about).toContainText('Phone, dark', { timeout: 500 });
   }).toPass();
-  await swipe(page, 90, 450, 330, 455);
-  await expect(page).toHaveTitle(/^ledger ·/);
-  const note = page.locator('button[aria-expanded]').first();
-  const box = (await note.boundingBox())!;
-  await swipe(page, box.x + 40, box.y + box.height / 2, box.x + 40, box.y - 200);
-  const sheet = page.getByRole('dialog');
-  await expect(sheet).toBeVisible();
-  const handle = (await sheet.getByRole('button', { name: 'Close' }).boundingBox())!;
-  await swipe(page, handle.x + handle.width / 2, handle.y + 10, handle.x + handle.width / 2, handle.y + 260);
-  await expect(sheet).toBeHidden();
+  await expect(async () => {
+    await swipe(page, cx, cy + 60, cx + 4, cy - 60);
+    await expect(about).toContainText('ledger, empty', { timeout: 500 });
+  }).toPass();
 });
 
-test('swipe on a component name goes to the next one', async ({ page }) => {
-  await page.goto('/app/components/button?demo');
-  const h = page.getByRole('heading', { level: 1 });
-  await expect(h).toHaveText('button');
-  const b = (await h.boundingBox())!;
-  await swipe(page, 360, b.y + b.height / 2, 120, b.y + b.height / 2);
-  await expect(h).toHaveText('card');
+test('on a phone, two fingers pinch the board', async ({ page }) => {
+  await page.goto('/app?demo');
+  const zoom = page.getByRole('toolbar', { name: 'Board' });
+  const pct = async () => Number((await zoom.getByText(/%$/).textContent())!.replace('%', ''));
+  await expect(page.getByRole('button', { name: 'Open the welcome screen' })).toBeVisible();
+  const start = await pct();
+  const cdp = await page.context().newCDPSession(page);
+  const pts = (d: number) => [{ x: 206 - d, y: 300, id: 1 }, { x: 206 + d, y: 300, id: 2 }];
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: pts(30) });
+  for (let i = 1; i <= 8; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: pts(30 + i * 12) });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await expect.poll(pct).toBeGreaterThan(start);
 });

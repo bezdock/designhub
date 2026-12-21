@@ -73,17 +73,10 @@ for (const path of ['/app', '/app/screens/ledger', '/app/components', '/app/toke
   });
 }
 
-test('signed in, swipe steps through the screens', async ({ page }) => {
+test('signed in, a screen opens from the board', async ({ page }) => {
   await stubGitHub(page);
   await page.goto('/app');
-  const current = page.locator('[aria-current="step"]');
-  await expect(current).toBeVisible();
-  const first = await current.getAttribute('aria-label');
-  const cdp = await page.context().newCDPSession(page);
-  await expect(async () => {
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 300, y: 300 }] });
-    for (let i = 1; i <= 8; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 300 - i * 28, y: 302 }] });
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-    await expect(current).not.toHaveAttribute('aria-label', first!, { timeout: 500 });
-  }).toPass();
+  await page.getByRole('button', { name: 'Open the ledger screen' }).click();
+  await expect(page).toHaveURL(/\/app\/screens\/ledger$/);
+  await expect(page.getByRole('complementary', { name: 'About this case' })).toContainText('ledger, default');
 });
