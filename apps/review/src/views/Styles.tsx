@@ -110,8 +110,8 @@ function Colour({ design, all, roles, set, preview }: { design: Design; all: Fla
   // a step's label is set in the palette's darkest or lightest step, whichever reads better on it
   const ink = useMemo(() => {
     const all = ramps.flatMap(([, v]) => v).filter((x) => x.hex);
-    const far = (ref: string) => all.reduce((a, b) => (ratio(b.hex, ref).wcag > ratio(a.hex, ref).wcag ? b : a));
-    return all.length ? [far('#ffffff'), far('#000000')] as const : undefined;
+    const pairs = all.flatMap((a, i) => all.slice(i + 1).map((b) => [a, b] as const));
+    return pairs.length ? pairs.reduce((m, p) => (ratio(p[0].hex, p[1].hex).wcag > ratio(m[0].hex, m[1].hex).wcag ? p : m)) : undefined;
   }, [ramps]);
   const on = (h: string) => (ink && h ? ink.reduce((a, b) => (ratio(b.hex, h).wcag > ratio(a.hex, h).wcag ? b : a)).css : undefined);
   const pairs = useMemo(() => design.tokenFiles.flatMap((f) => f.meta?.pairs ?? []), [design]);
