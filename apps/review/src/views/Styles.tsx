@@ -1,4 +1,4 @@
-import { flattenFile, pairContrast, pairParts } from '@designhub/format/core';
+import { contrast as ratio, flattenFile, pairContrast, pairParts } from '@designhub/format/core';
 import { Fragment, type ReactNode, useMemo, useState } from 'react';
 import type { ScreenInfo } from '../lib/core';
 import { type Design, hex, type ReviewItem, resolveCss, themeSets, type TokenSet } from '../lib/model';
@@ -107,6 +107,13 @@ function Colour({ design, all, roles, set, preview }: { design: Design; all: Fla
     return [...m.entries()].map(([k, v]) => [k, v.toSorted((a, b) => Number(b.step) - Number(a.step))] as const);
   }, [all, set]);
   const most = Math.max(...ramps.map(([, v]) => v.length), 1);
+  // a step's label is set in the palette's darkest or lightest step, whichever reads better on it
+  const ink = useMemo(() => {
+    const all = ramps.flatMap(([, v]) => v).filter((x) => x.hex);
+    const pairs = all.flatMap((a, i) => all.slice(i + 1).map((b) => [a, b] as const));
+    return pairs.length ? pairs.reduce((m, p) => (ratio(p[0].hex, p[1].hex).wcag > ratio(m[0].hex, m[1].hex).wcag ? p : m)) : undefined;
+  }, [ramps]);
+  const on = (h: string) => (ink && h ? ink.reduce((a, b) => (ratio(b.hex, h).wcag > ratio(a.hex, h).wcag ? b : a)).css : undefined);
   const pairs = useMemo(() => design.tokenFiles.flatMap((f) => f.meta?.pairs ?? []), [design]);
   const sets = themeSets(design);
   const contrast = (role: string, theme: Theme) => {
@@ -124,8 +131,7 @@ function Colour({ design, all, roles, set, preview }: { design: Design; all: Fla
             <span className={`text-desk-muted ${mono}`}>{name}</span>
             <div className="flex overflow-hidden rounded-xl" style={{ width: `${(steps.length / most) * 100}%` }}>
               {steps.map((s) => {
-                const light = Number(s.step) <= 300;
-                return <div key={s.step} className="flex h-[66px] min-w-0 flex-1 flex-col justify-end gap-0.5 px-2.5 pb-2" style={{ background: s.css, color: light ? steps[0]!.css : steps.at(-1)!.css }}>
+                return <div key={s.step} className="flex h-[66px] min-w-0 flex-1 flex-col justify-end gap-0.5 px-2.5 pb-2" style={{ background: s.css, color: on(s.hex) }}>
                   <span className="text-caption font-semibold">{s.step}</span><span className={`truncate text-micro opacity-80 ${mono}`}>{s.hex}</span>
                 </div>;
               })}
