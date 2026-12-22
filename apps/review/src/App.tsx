@@ -180,10 +180,10 @@ export function App() {
     return () => removeEventListener('popstate', onPop);
   }, []);
   useEffect(() => {
-    const what = route.screen ?? (route.view === 'components' ? compName : undefined);
-    const label = { screens: 'Screens', components: 'Components', tokens: 'Tokens', brand: 'Brand', review: 'Your review', start: 'Setup' }[route.view];
+    const what = route.screen ?? (route.view === 'components' ? route.name : undefined);
+    const label = { screens: 'Screens', components: 'Components', tokens: 'Global styles', brand: 'Brand', review: 'Your review', start: 'Setup' }[route.view];
     document.title = `${what ? `${what} · ` : ''}${label} · DesignHub`;
-  }, [route, compName]);
+  }, [route]);
   const go = useCallback((r: AppRoute) => { setRoute(r); setAsking(false); setMenu(false); }, []);
   const space = (s: Space) => go({ view: s });
   const openScreen = useCallback((id: string) => go({ view: 'screens', screen: id }), [go]);
