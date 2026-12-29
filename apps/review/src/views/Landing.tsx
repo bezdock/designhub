@@ -404,6 +404,7 @@ export function Landing({ signedIn = false }: { signedIn?: boolean }) {
           <p className="font-mono text-code text-ink-muted">runs inside your coding agent</p>
           <h1 className="mt-4.5 text-[clamp(2.875rem,13.5vw,7.375rem)] leading-[.92] font-semibold tracking-[-.055em] text-balance text-ink">Design lives <br />in your repo.</h1>
           <p className="mt-4.5 max-w-[35rem] text-body text-ink-muted md:text-title-sm md:font-normal">Your agent drafts screens as files. You review them in light and dark, with contrast checked. Approved screens build to React, Expo or HTML.</p>
+          <a href="/app?demo" className="mt-6 inline-flex h-11 items-center rounded-panel bg-ink px-5 text-body font-semibold text-canvas hover:opacity-90">Open the demo</a>
           <Hero />
         </section>
 

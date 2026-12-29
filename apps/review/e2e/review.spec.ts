@@ -182,6 +182,8 @@ test.describe('phone', () => {
 test('landing explains the product and its demos respond', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Design lives in your repo.');
+  // the demo is one click away without scrolling
+  await expect(page.getByRole('link', { name: 'Open the demo' }).first()).toBeInViewport({ ratio: 1 });
   // the hero steps jump; the review pane renders the sample screen in light and dark
   await page.getByRole('group', { name: 'Steps' }).getByRole('button', { name: /Review/ }).click();
   await expect(page.getByText('Opened pull request #7')).toBeVisible();
