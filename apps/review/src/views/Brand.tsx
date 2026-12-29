@@ -4,7 +4,7 @@ import type { ScreenInfo } from '../lib/core';
 import { type Design, resolveCss, themeSets, type TokenSet } from '../lib/model';
 import { textOf, type Tree } from '../lib/twin';
 import { chip, mono } from '../ui/Desk';
-import { Guide, GuideBlock, type Theme } from '../ui/Guide';
+import { Guide, GuideBlock, type Theme, usePreview } from '../ui/Guide';
 import { SafeSvg } from '../ui/SafeSvg';
 import { screenData } from './Twin';
 
@@ -39,7 +39,7 @@ export function BrandPage({ design, files, base, trees, screens, onScreen, phone
   const md = files['design/brand.md'] ?? '';
   const brief = files['design/brief.md'] ?? '';
   const b = useMemo(() => brandOf(md), [md]);
-  const [preview, setPreview] = useState<Theme>('dark');
+  const [preview, setPreview] = usePreview();
   const sets = useMemo(() => themeSets(design), [design]);
   const setFor = (t: Theme) => (sets.find((s) => s.theme === t) ?? sets[0]!).set;
   const set = setFor(preview);
@@ -105,7 +105,7 @@ export function BrandPage({ design, files, base, trees, screens, onScreen, phone
   const brandSt = statusChip(statusOf(md)), briefSt = statusChip(statusOf(brief));
   const tones = { ok: 'ok', signal: 'signal', muted: 'muted' } as const;
   const block = (id: string, title: string, lead: string, path: string, st: ReturnType<typeof statusChip>, children: ReactNode) => (
-    <GuideBlock id={id} title={title} lead={lead} where={path} paths={[path]} files={files} status={st} items={[]} queued={new Set()} can={false} onApprove={() => undefined} onAsk={() => undefined} phone={phone}>{children}</GuideBlock>
+    <GuideBlock preview={preview} id={id} title={title} lead={lead} where={path} paths={[path]} files={files} status={st} items={[]} queued={new Set()} can={false} onApprove={() => undefined} onAsk={() => undefined} phone={phone}>{children}</GuideBlock>
   );
   const ink = tok('color.text.default'), muted = tok('color.text.muted'), paper = tok('color.surface.default'), action = tok('color.action.primary'), onAction = tok('color.text.on-action'), rule = tok('color.border.default');
   const Mark = ({ size, s = set }: { size: number; s?: TokenSet }) => (

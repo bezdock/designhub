@@ -14,6 +14,8 @@
   :root[data-theme="dark"] { color-scheme: dark; }
   /* thin, dark scrollbars inside panels too, not the browser's light default */
   * { scrollbar-width: thin; scrollbar-color: var(--color-line-strong) transparent; }
+  /* Tailwind leaves buttons on the default arrow; anything you can press shows the pointer */
+  button:not(:disabled), [role="button"], summary, select { cursor: pointer; }
   :focus-visible {
     outline: 2px solid var(--color-focus);
     outline-offset: 2px;
@@ -134,8 +136,11 @@
     linear-gradient(to bottom, color-mix(in oklch, var(--color-desk-ink) 3.5%, transparent) 1px, transparent 1px);
   cursor: default;
 }
-.dh-paper[data-tool="hand"] { cursor: grab; }
-.dh-paper[data-tool="hand"]:active { cursor: grabbing; }
+.dh-paper [data-item] { cursor: pointer; }
+/* a card on the board is a button inside: it keeps the cursor of the tool in hand */
+.dh-paper [data-item] button { cursor: inherit; }
+.dh-paper[data-tool="hand"], .dh-paper[data-tool="hand"] [data-item] { cursor: grab; }
+.dh-paper[data-tool="hand"]:active, .dh-paper[data-tool="hand"]:active [data-item] { cursor: grabbing; }
 .dh-paper[data-tool="comment"] [data-item] { cursor: crosshair; }
 /* a changed part: its outline traces itself in, the comment pin breathes */
 .dh-trace { animation: dh-trace calc(var(--motion-duration-slow) * 2.8) var(--motion-ease-out) calc(var(--motion-duration-slow) * 1.2) both; }
@@ -144,13 +149,12 @@
 @keyframes dh-pin { 0% { box-shadow: 0 0 0 0 color-mix(in oklch, var(--color-desk-signal) 45%, transparent); } 70%, 100% { box-shadow: 0 0 0 10px transparent; } }
 @media (prefers-reduced-motion: reduce) { .dh-trace, .dh-pin { animation: none; } }
 
-/* Global styles: the icon's 24 grid behind an open icon, the fill suggestion, the transition demos */
+/* Global styles: the icon's 24 grid behind an open icon, the transition demos */
 .dh-icon-grid {
   background-image: linear-gradient(to right, var(--color-desk-rule) 1px, transparent 1px), linear-gradient(to bottom, var(--color-desk-rule) 1px, transparent 1px);
   background-size: calc(100% / 12) calc(100% / 12);
   background-position: center;
 }
-.dh-glyph-fill :is(path, circle, rect, ellipse, polygon) { fill: currentColor; stroke: var(--color-desk-bg); }
 .dh-demo-push, .dh-demo-pop, .dh-demo-sheet, .dh-demo-fade { animation-iteration-count: infinite; animation-fill-mode: both; }
 .dh-demo-push { animation-name: dh-demo-push; }
 .dh-demo-pop { animation-name: dh-demo-pop; }

@@ -1,11 +1,13 @@
 import { createElement, type ReactNode } from 'react';
 
 const TAGS = new Set(['svg', 'g', 'path', 'circle', 'ellipse', 'rect', 'line', 'polyline', 'polygon']);
-const ATTRS = new Set([
-  'viewBox', 'xmlns', 'd', 'cx', 'cy', 'r', 'rx', 'ry', 'x', 'y', 'x1', 'y1', 'x2', 'y2', 'width', 'height', 'points', 'transform',
+/** Presentation and geometry attributes a shape may carry. */
+export const SHAPE_ATTRS = new Set([
+  'd', 'cx', 'cy', 'r', 'rx', 'ry', 'x', 'y', 'x1', 'y1', 'x2', 'y2', 'width', 'height', 'points', 'transform',
   'fill', 'stroke', 'stroke-width', 'stroke-linecap', 'stroke-linejoin', 'stroke-miterlimit', 'stroke-dasharray', 'fill-rule', 'clip-rule', 'opacity',
 ]);
-const camel = (a: string) => a.replace(/-([a-z])/g, (_, c: string) => c.toUpperCase());
+const ATTRS = new Set([...SHAPE_ATTRS, 'viewBox', 'xmlns']);
+export const camel = (a: string) => a.replace(/-([a-z])/g, (_, c: string) => c.toUpperCase());
 
 function toReact(el: Element, key: number): ReactNode {
   const tag = el.tagName.toLowerCase() === 'svg' ? 'svg' : el.tagName;
