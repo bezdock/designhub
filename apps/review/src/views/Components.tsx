@@ -143,7 +143,7 @@ function CompCard({ at, k, delay, tool, label, sub, onOpen, onMove, children, w 
 }) {
   const drag = useItemDrag(k, onMove ?? (() => undefined), onOpen);
   return (
-    <div data-item className="dh-rise absolute" style={{ left: at.x, top: at.y, width: w, height: h, animationDelay: `${0.04 * delay}s`, cursor: tool === 'hand' ? 'grab' : 'pointer' }} {...(tool === 'hand' ? {} : drag)}>
+    <div data-item className="dh-rise absolute" style={{ left: at.x, top: at.y, width: w, height: h, animationDelay: `${0.04 * delay}s` }} {...(tool === 'hand' ? {} : drag)}>
       <div className="pointer-events-none absolute bottom-full left-0 flex origin-bottom-left items-baseline gap-1.5 pb-2 whitespace-nowrap" style={{ transform: `scale(${1 / k})` }}>
         <span className="font-semibold">{label}</span><span className="text-desk-muted">{sub}</span>
       </div>

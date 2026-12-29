@@ -5,6 +5,12 @@ description: What changed in DesignHub, newest first. New features in the plugin
 
 Subscribe with the [Atom feed](/changelog.xml). Releases of the plugin and CLI are on [GitHub](https://github.com/bezdock/designhub/releases).
 
+## 2026-12-29
+
+- Light and Dark on Global styles and Brand now change every section, and start on the theme the app is in.
+- Icons shown as Fill are drawn properly: closed shapes go solid with the detail cut out, and icons made only of lines get heavier lines.
+- Anything you can press shows the pointer cursor.
+
 ## 2026-12-21
 
 - The review app is a board. Screens and Components lay out on one zoomable canvas, ruled like paper, with a list to jump to any screen or component. Open one and its cases spread out in light and dark.

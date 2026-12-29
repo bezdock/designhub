@@ -1,7 +1,15 @@
 import { Fragment, type ReactNode, useEffect, useRef, useState } from 'react';
+import { usePageDark } from '../lib/theme';
 import { card, mono, Seg } from './Desk';
 
 export type Theme = 'light' | 'dark';
+
+/** The theme the previews show: the app's own until you pick one. */
+export function usePreview() {
+  const dark = usePageDark();
+  const [picked, pick] = useState<Theme>();
+  return [picked ?? (dark ? 'dark' : 'light'), pick] as const;
+}
 export interface GuideSection { id: string; n: string; name: string; count: number; tone: 'ok' | 'signal' | 'muted' }
 
 /**
@@ -82,8 +90,8 @@ export function Guide({ title, where, lead, sections, preview, onPreview, phone,
 }
 
 /** One section: where it comes from, its status, Plain words or File, and Approve or Ask for changes when something in it waits. */
-export function GuideBlock<I extends { id: string }>({ id, title, lead, where, paths, files, status, items, queued, can, onApprove, onAsk, phone, children }: {
-  id: string; title: string; lead: string; where: string; paths: string[]; files: Record<string, string>; status?: { tone: 'ok' | 'signal' | 'muted'; text: string } | undefined;
+export function GuideBlock<I extends { id: string }>({ id, title, lead, preview, where, paths, files, status, items, queued, can, onApprove, onAsk, phone, children }: {
+  id: string; title: string; lead: string; preview: Theme; where: string; paths: string[]; files: Record<string, string>; status?: { tone: 'ok' | 'signal' | 'muted'; text: string } | undefined;
   items: I[]; queued: Set<string>; can: boolean; onApprove: (items: I[]) => void; onAsk: (item: I) => void; phone: boolean; children: ReactNode;
 }) {
   const [mode, setMode] = useState<'words' | 'file'>('words');
@@ -102,7 +110,8 @@ export function GuideBlock<I extends { id: string }>({ id, title, lead, where, p
       </div>
       <h2 id={`sec-${id}`} className="m-0 text-display font-semibold">{title}</h2>
       <p className="m-0 -mt-2 max-w-[600px] text-desk-muted">{lead}</p>
-      <div className={`dh-rise rounded-2xl border border-desk-rule bg-desk-panel ${phone ? 'p-4' : 'p-7'}`}>
+      {/* the preview theme is set on the card itself, so everything drawn in it follows the switch; a file is not a preview */}
+      <div data-theme={mode === 'words' ? preview : undefined} className={`dh-rise rounded-2xl border border-desk-rule bg-desk-panel text-desk-ink ${phone ? 'p-4' : 'p-7'}`}>
         {mode === 'words' ? children : <FileView paths={paths} files={files} />}
       </div>
     </section>
