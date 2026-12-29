@@ -7,6 +7,7 @@ import { boardSpots, edgesOf, phoneSpots } from '../src/lib/journey';
 import { prepareReview } from '../src/lib/review';
 import type { Snapshot } from '../src/lib/source';
 import { commentsOf, lineDiff, type Tree, twinOf } from '../src/lib/twin';
+import { placeLabels, type Pt, routeLines } from '../src/lib/wires';
 import { screenData } from '../src/views/Twin';
 
 const wasm = readFileSync(resolve(import.meta.dirname, '../public/designhub-core.wasm'));
@@ -73,11 +74,61 @@ describe('journey: screens laid out by their own taps', () => {
     expect(row(1)).toEqual(expect.arrayContaining(['new-ledger', 'settings', 'entry-actions']));
     // the app's own entry leads, not a website's landing page
     expect(spots.get('welcome')).toEqual({ col: 0, row: 0 });
+    // the landing page sits under the screen it leads to, not at the far end
+    expect(spots.get('landing')).toEqual({ col: -0.5, row: 1 });
   });
   it('a phone lays the same screens three to a row, in the order a person meets them', () => {
     const spots = phoneSpots(screens, edgesOf(trees, screens));
     expect([...spots.entries()].filter(([, p]) => p.row === 0).map(([id]) => id)).toEqual(['welcome', 'ledgers', 'ledger']);
     expect(Math.max(...[...spots.values()].map((p) => p.col))).toBe(2);
+  });
+});
+
+describe('lines between screens', () => {
+  const size = { w: 390, h: 844, title: 110 };
+  const layout = (phone: boolean) => {
+    const edges = edgesOf(trees, screens);
+    const spots = phone ? phoneSpots(screens, edges) : boardSpots(screens, edges);
+    const at = new Map([...spots].map(([id, s]): [string, Pt] => [id, { x: s.col * (phone ? 560 : 790), y: s.row * (phone ? 1220 : 1140) }]));
+    return { at, lines: routeLines(edges.map((e) => ({ key: `${e.from}>${e.to}`, from: e.from, to: e.to, text: e.label })), at, size) };
+  };
+  const segs = (pts: Pt[]) => pts.slice(1).map((q, i) => ({ x0: Math.min(pts[i]!.x, q.x), x1: Math.max(pts[i]!.x, q.x), y0: Math.min(pts[i]!.y, q.y), y1: Math.max(pts[i]!.y, q.y) }));
+
+  it.each([['desktop', false], ['phone', true]] as const)('on a %s, no line runs over a screen or a title, and no two share a stretch', (_, phone) => {
+    const { at, lines } = layout(phone);
+    expect(lines.length).toBeGreaterThan(8);
+    for (const l of lines) for (const g of segs(l.pts)) {
+      expect(g.x0 === g.x1 || g.y0 === g.y1).toBe(true);
+      for (const [id, c] of at) expect(g.x1 > c.x && g.x0 < c.x + size.w && g.y1 > c.y - size.title && g.y0 < c.y + size.h, `${l.key} over ${id}`).toBe(false);
+      for (const o of lines) if (o.key < l.key) for (const h of segs(o.pts)) {
+        const flat = g.y0 === g.y1 && h.y0 === h.y1 && g.y0 === h.y0 && Math.min(g.x1, h.x1) > Math.max(g.x0, h.x0);
+        const upright = g.x0 === g.x1 && h.x0 === h.x1 && g.x0 === h.x0 && Math.min(g.y1, h.y1) > Math.max(g.y0, h.y0);
+        expect(flat || upright, `${l.key} on ${o.key}`).toBe(false);
+      }
+    }
+  });
+
+  it('a label shows only where it covers nothing, and a picked screen shows all of its own', () => {
+    const { at, lines } = layout(false);
+    for (const k of [0.15, 0.34, 0.6, 1]) {
+      const labels = placeLabels(lines, at, size, k);
+      for (const t of labels) for (const c of at.values()) expect(Math.abs(t.x - c.x - size.w / 2) < size.w / 2 && t.y > c.y - size.title && t.y < c.y + size.h, `${t.text} at ${k}`).toBe(false);
+      for (const a of labels) for (const b of labels) if (a.key < b.key) expect(Math.abs(a.y - b.y) >= 19.9 / k || Math.abs(a.x - b.x) >= 30 / k).toBe(true);
+    }
+    const own = lines.filter((l) => l.from === 'ledgers' || l.to === 'ledgers');
+    expect(placeLabels(own, at, size, 0.15, true)).toHaveLength(own.length);
+  });
+
+  it('screens dragged onto each other still get their lines', () => {
+    const at = new Map([['a', { x: 0, y: 0 }], ['b', { x: 100, y: 50 }]]);
+    expect(routeLines([{ key: 'a>b', from: 'a', to: 'b', text: 'Go' }], at, size)[0]!.pts.length).toBeGreaterThan(1);
+  });
+  it('a large app is laid out quickly', () => {
+    const at = new Map(Array.from({ length: 40 }, (_, i): [string, Pt] => [`s${i}`, { x: (i % 8) * 790, y: Math.floor(i / 8) * 1140 }]));
+    const links = Array.from({ length: 70 }, (_, i) => ({ from: `s${i % 40}`, to: `s${(i * 7 + 3) % 40}` })).filter((l) => l.from !== l.to).map((l, i) => ({ ...l, key: `${i}`, text: 'Go' }));
+    const t = performance.now();
+    routeLines(links, at, size);
+    expect(performance.now() - t).toBeLessThan(3000);
   });
 });
 

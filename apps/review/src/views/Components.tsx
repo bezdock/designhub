@@ -1,10 +1,11 @@
 import { Fragment, type ReactNode, type RefObject, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ScreenInfo } from '../lib/core';
 import { type Edge, edgesOf } from '../lib/journey';
+import { boundsOf, useMoved } from '../lib/layout';
 import { type Contract, type Design, resolveCss, themeSets, type TokenSet } from '../lib/model';
 import { componentMatrix, type Use } from '../lib/preview';
 import { textOf, type Tree } from '../lib/twin';
-import { Board, Chrome, ends, Hint, placeTags, type Rect, SideList, Tag, type Tool, Tools, useCamera, useItemDrag, Wire } from '../ui/Board';
+import { Board, Chrome, Hint, type Rect, ResetLayout, SideList, Tag, type Tool, Tools, useCamera, useItemDrag, useWires, Wires } from '../ui/Board';
 import { card, chip, mono, Seg } from '../ui/Desk';
 import { SafeSvg } from '../ui/SafeSvg';
 import { type Box, Live, useScreenHtml } from './Live';
@@ -16,6 +17,7 @@ export type CompMode = 'words' | 'file' | 'off';
 const MODES: { id: CompMode; label: string }[] = [{ id: 'words', label: 'Plain words' }, { id: 'file', label: 'File' }, { id: 'off', label: 'Canvas only' }];
 const CW = 1180;
 const CH = 620;
+const CARD = { w: CW, h: CH, title: 130 };
 type Part = 'matrix' | 'edges' | 'uses' | 'rules';
 const CASES: { id: Part; name: string; when: string }[] = [
   { id: 'matrix', name: 'Every variant and state', when: 'Each variant in every state the contract lists, side by side.' },
@@ -64,6 +66,8 @@ function flowOf(comps: Comp[], edges: Edge[]) {
 }
 
 interface Props {
+  /** which repo this is, to keep where its cards were put */
+  repo: string;
   design: Design; files: Record<string, string>; head: Snap;
   trees: Record<string, Tree>; screens: ScreenInfo[]; order: string[];
   name?: string | undefined; onFocus: (name?: string) => void; onScreen: (id: string) => void;
@@ -84,7 +88,7 @@ export function ComponentsBoard(p: Props) {
   const shared = { ...p, comps, sets, camera, view, tool, setTool, listOpen, setListOpen };
   return (
     <div className="dh-desk relative h-dvh overflow-hidden bg-desk-bg text-body-sm text-desk-ink">
-      {cur ? <Focus key={cur.c.name} {...shared} cur={cur} /> : <Overview {...shared} />}
+      {cur ? <Focus key={cur.c.name} {...shared} cur={cur} /> : <Overview key={`${p.repo} ${p.phone}`} {...shared} />}
     </div>
   );
 }
@@ -92,44 +96,49 @@ export function ComponentsBoard(p: Props) {
 type Shared = Props & { comps: Comp[]; sets: { theme: string; set: TokenSet }[]; camera: ReturnType<typeof useCamera>; view: RefObject<HTMLDivElement | null>; tool: Tool; setTool: (t: Tool) => void; listOpen: boolean; setListOpen: (o: boolean) => void };
 const setOf = (sets: Shared['sets'], theme: Theme) => (sets.find((s) => s.theme === theme) ?? sets[0]!).set;
 
-function Overview({ comps, sets, design, trees, screens, head, camera, view, tool, setTool, listOpen, setListOpen, phone, top, onFocus, queuedNames }: Shared) {
+function Overview({ repo, comps, sets, design, trees, screens, head, camera, view, tool, setTool, listOpen, setListOpen, phone, top, onFocus, queuedNames }: Shared) {
   const edges = useMemo(() => edgesOf(trees, screens), [trees, screens]);
   const flow = useMemo(() => flowOf(comps, edges), [comps, edges]);
   const per = phone ? 1 : 3;
   const COL = CW + 520, ROW = CH + 520;
-  const [moved, setMoved] = useState<Record<string, { x: number; y: number }>>({});
-  const pos = useCallback((name: string) => { const i = comps.findIndex((x) => x.c.name === name); const m = moved[name]; return i < 0 ? undefined : { x: (i % per) * COL + (m?.x ?? 0), y: Math.floor(i / per) * ROW + (m?.y ?? 0) }; }, [comps, moved, per, COL, ROW]);
-  const bounds = useMemo<Rect>(() => ({ x: 0, y: -60, w: (Math.min(per, comps.length) - 1) * COL + CW, h: (Math.ceil(comps.length / per) - 1) * ROW + CH + 60 }), [comps.length, per, COL, ROW]);
+  const { moved, move, reset } = useMoved(`${repo}:components${phone ? ':phone' : ''}`);
+  const auto = useMemo(() => new Map(comps.map((x, i) => [x.c.name, { x: (i % per) * COL, y: Math.floor(i / per) * ROW }])), [comps, per, COL, ROW]);
+  const spots = useMemo(() => new Map([...auto].map(([name, p]) => [name, moved[name] ?? p])), [auto, moved]);
+  const bounds = useMemo<Rect>(() => boundsOf(spots.values(), CW, CH), [spots]);
   const fitAll = useCallback((smooth = true) => camera.fit(bounds, phone ? { l: 20, r: 20, t: 120, b: 110 } : { l: listOpen ? 300 : 60, r: 40, t: 120, b: 80 }, 0.6, smooth), [camera, bounds, phone, listOpen]);
-  const shape = JSON.stringify(bounds);
+  const shape = useMemo(() => JSON.stringify([...auto]), [auto]);
   const fitted = useRef('');
   useEffect(() => { if (comps.length && fitted.current !== shape) { fitAll(fitted.current !== ''); fitted.current = shape; } }, [comps.length, shape, fitAll]);
   const k = camera.cam.k;
-  const lines = useMemo(() => flow.flatMap((e) => { const a = pos(e.from), b = pos(e.to); if (!a || !b) return []; const [p, q] = ends(a, b, CW, CH); return [{ key: `${e.from}>${e.to}`, text: e.label, p, q }]; }), [flow, pos]);
-  const tags = useMemo(() => placeTags(lines, k), [lines, k]);
+  const changedLayout = Object.keys(moved).length > 0;
+  const [active, setActive] = useState<string>();
+  const links = useMemo(() => flow.map((e) => ({ key: `${e.from}>${e.to}`, from: e.from, to: e.to, text: e.label })), [flow]);
+  const { lines, own, labels } = useWires(links, spots, CARD, k, active);
   const light = setOf(sets, 'light');
   return (
     <>
-      <Board camera={camera} view={view} tool={tool} label="Components board" gutter={!phone}>
-        <svg aria-hidden className="pointer-events-none absolute top-0 left-0 overflow-visible" width="1" height="1">{lines.map((l) => <Wire key={l.key} p={l.p} q={l.q} k={k} />)}</svg>
+      <Board camera={camera} view={view} tool={tool} label="Components board" gutter={!phone} onPaper={() => setActive(undefined)}>
+        <Wires lines={lines} own={own} k={k} />
         {comps.map((x, i) => {
-          const at = pos(x.c.name)!;
+          const at = spots.get(x.c.name)!;
           return (
             <CompCard key={x.c.name} at={at} k={k} delay={i} tool={tool} label={x.c.name} sub={queuedNames.has(x.c.name) ? 'queued' : statusWord(x.status).toLowerCase()}
-              onOpen={() => onFocus(x.c.name)} onMove={(dx, dy) => setMoved((m) => ({ ...m, [x.c.name]: { x: (m[x.c.name]?.x ?? 0) + dx, y: (m[x.c.name]?.y ?? 0) + dy } }))}>
+              onOpen={() => onFocus(x.c.name)} onMove={(dx, dy) => move(x.c.name, at, dx, dy)}
+              onPick={(on) => setActive((c) => (on ? x.c.name : c === x.c.name ? undefined : c))}>
               <CaseBody part="matrix" x={x} set={light} design={design} head={head} trees={trees} theme="light" />
             </CompCard>
           );
         })}
-        {!phone && tags.map((t) => <Tag key={t.key} x={t.x} y={t.y} k={k}>{t.text}</Tag>)}
+        {!phone && labels.map((t) => <Tag key={t.key} x={t.x} y={t.y} k={k} on={own.length > 0}>{t.text}</Tag>)}
       </Board>
-      <Chrome top={top} phone={phone}><Hint text={phone ? 'Pinch to zoom, drag to move around. Tap one to open it.' : 'Tap a component to open every variant and state, light and dark.'} /></Chrome>
+      <Chrome top={top} phone={phone}><Hint text={phone ? 'Pinch to zoom, drag to move around. Tap one to open it.' : 'Tap a component to open every variant and state, light and dark.'} />{!phone && changedLayout && <ResetLayout onReset={reset} />}</Chrome>
       {!phone && (
         <div className="absolute top-31 bottom-24 left-12 z-20 flex flex-col">
           <SideList title="Components" open={listOpen} onOpen={setListOpen} onPick={(id) => onFocus(id)}
             items={comps.map((x) => ({ id: x.c.name, name: x.c.name, sub: queuedNames.has(x.c.name) ? 'Queued' : statusWord(x.status), n: CASES.length, tone: queuedNames.has(x.c.name) || x.status === 'approved' ? 'ok' : x.status === 'in_review' ? 'signal' : 'muted' }))} />
         </div>
       )}
+      {phone && changedLayout && <div className="absolute bottom-6 left-3 z-20"><ResetLayout onReset={reset} /></div>}
       <div className={`absolute z-20 ${phone ? 'right-3 bottom-6' : 'right-4 bottom-4'}`}>
         <Tools tool={tool} onTool={setTool} k={k} onZoom={camera.zoomStep} onFit={() => fitAll()} phone={phone} />
       </div>
@@ -137,11 +146,11 @@ function Overview({ comps, sets, design, trees, screens, head, camera, view, too
   );
 }
 
-function CompCard({ at, k, delay, tool, label, sub, onOpen, onMove, children, w = CW, h = CH, on = false, bg }: {
-  at: { x: number; y: number }; k: number; delay: number; tool: Tool; label: string; sub: string; onOpen: () => void; onMove?: (dx: number, dy: number) => void;
+function CompCard({ at, k, delay, tool, label, sub, onOpen, onMove, onPick, children, w = CW, h = CH, on = false, bg }: {
+  at: { x: number; y: number }; k: number; delay: number; tool: Tool; label: string; sub: string; onOpen: () => void; onMove?: (dx: number, dy: number) => void; onPick?: (on: boolean) => void;
   children: ReactNode; w?: number; h?: number; on?: boolean; bg?: string | undefined;
 }) {
-  const drag = useItemDrag(k, onMove ?? (() => undefined), onOpen);
+  const drag = useItemDrag(k, onMove ?? (() => undefined), onOpen, onPick);
   return (
     <div data-item className="dh-rise absolute" style={{ left: at.x, top: at.y, width: w, height: h, animationDelay: `${0.04 * delay}s` }} {...(tool === 'hand' ? {} : drag)}>
       <div className="pointer-events-none absolute bottom-full left-0 flex origin-bottom-left items-baseline gap-1.5 pb-2 whitespace-nowrap" style={{ transform: `scale(${1 / k})` }}>

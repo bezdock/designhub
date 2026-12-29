@@ -80,3 +80,48 @@ test('the board pans, zooms and fits, and a screen can be dragged aside', async 
   await page.getByRole('button', { name: 'Fold screens' }).click();
   await expect(page.getByRole('navigation', { name: 'Screens' }).getByRole('button', { name: /^welcome/ })).toBeHidden();
 });
+
+test('pointing at a screen brings out its own links', async ({ page }) => {
+  await page.goto('/app/screens?demo');
+  const board = page.getByRole('application', { name: 'Screens board' });
+  await expect(board.locator('[data-wire="ledgers>ledger"]')).toHaveCount(1);
+  await expect(board.locator('[data-wire][data-on]')).toHaveCount(0);
+  await board.getByRole('button', { name: 'Open the settings screen' }).hover();
+  await expect(board.locator('[data-wire][data-on]')).toHaveCount(1);
+  await expect(board.locator('[data-tag]')).toHaveText(['Settings tab']);
+  await page.mouse.move(700, 880);
+  await expect(board.locator('[data-wire][data-on]')).toHaveCount(0);
+});
+
+for (const [space, name, start] of [['screens', 'Open the welcome screen', 'Screens board'], ['components', 'button', 'Components board']] as const) {
+  test(`a card moved on the ${space} board stays there after a reload, until the layout is reset`, async ({ page }) => {
+    const board = page.getByRole('application', { name: start });
+    const card = space === 'screens' ? board.locator('[data-item]').filter({ has: page.getByRole('button', { name }) }) : board.locator('[data-item]').first();
+    const spot = async () => { const s = await card.evaluate((e: HTMLElement) => [e.style.left, e.style.top]); return s.join(); };
+    await page.goto(`/app/${space}?demo`);
+    await expect(card).toBeVisible();
+    await page.waitForTimeout(600);
+    const auto = await spot();
+    const b = (await card.boundingBox())!;
+    await page.mouse.move(b.x + 20, b.y + 40);
+    await page.mouse.down();
+    await page.mouse.move(b.x + 100, b.y + 100, { steps: 6 });
+    await page.mouse.up();
+    const put = await spot();
+    expect(put).not.toBe(auto);
+    await page.reload();
+    await expect(card).toBeVisible();
+    await expect.poll(spot).toBe(put);
+    // opening one and coming back keeps it too
+    await card.click();
+    await expect(board).toHaveCount(0);
+    await page.goBack();
+    await expect.poll(spot).toBe(put);
+    await page.getByRole('button', { name: 'Reset layout' }).click();
+    await expect.poll(spot).toBe(auto);
+    await expect(page.getByRole('button', { name: 'Reset layout' })).toHaveCount(0);
+    await page.reload();
+    await expect(card).toBeVisible();
+    await expect.poll(spot).toBe(auto);
+  });
+}

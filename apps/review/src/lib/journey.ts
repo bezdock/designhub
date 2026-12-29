@@ -58,7 +58,8 @@ const rank = (e: Edge) => (e.tab ? 3 : e.menu ? 2 : e.sheet ? 1 : 0);
 
 /**
  * Where each screen sits on the board, in columns and rows. The main path runs along the top row; side trips hang
- * under the screen they leave from, centred on it; anything the taps never reach comes last.
+ * under the screen they leave from, centred on it. A screen the taps never reach, like a website's landing page, sits
+ * under the screen it leads to; one with no links at all comes last.
  */
 export function boardSpots(screens: ScreenInfo[], edges: Edge[]): Map<string, { col: number; row: number }> {
   const out = new Map<string, { col: number; row: number }>();
@@ -81,6 +82,12 @@ export function boardSpots(screens: ScreenInfo[], edges: Edge[]): Map<string, { 
         out.set(k, { col, row: row + 1 });
       });
     }
+  }
+  for (const s of screens) {
+    const goal = out.has(s.id) ? undefined : from(s.id).map((e) => out.get(e.to)).find((p) => p);
+    if (!goal) continue;
+    const near = Array.from({ length: screens.length * 4 }, (_, i) => goal.col + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.5);
+    out.set(s.id, { col: near.find((c) => free(goal.row + 1, c))!, row: goal.row + 1 });
   }
   const last = Math.max(0, ...[...out.values()].map((p) => p.row));
   let col = Math.max(-1, ...[...out.values()].filter((p) => p.row === last).map((p) => p.col)) + 1;
