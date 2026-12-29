@@ -420,7 +420,7 @@ export function App() {
     </header>
   );
   const componentsBoard = (
-    <ComponentsBoard design={l.design} files={l.head.files} head={head} trees={trees} screens={screens ?? []} order={flowOrder} name={route.name}
+    <ComponentsBoard repo={repoKey(l.target.repo)} design={l.design} files={l.head.files} head={head} trees={trees} screens={screens ?? []} order={flowOrder} name={route.name}
       onFocus={(n) => go(n ? { view: 'components', name: n } : { view: 'components' })} onScreen={openScreen} phone={phone} top={topBar}
       onApprove={approve} onAsk={() => setAsking(true)} can={!!item && writable && !isQueued(item)} queuedNames={queuedNames} mode={compMode} onMode={setCompMode} />
   );

@@ -1,10 +1,12 @@
 import { type ReactNode, type RefObject, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { type CheckLine, core, type ScreenInfo } from '../lib/core';
 import { boardSpots, type Edge, edgesOf, phoneSpots } from '../lib/journey';
+import { boundsOf, useMoved } from '../lib/layout';
 import type { Loaded } from '../lib/model';
+import { repoKey } from '../lib/source';
 import { commentsOf, shortDate, type Tree } from '../lib/twin';
 import type { Line } from '../lib/wires';
-import { Board, Chrome, Hint, type Rect, SideList, Tag, type Tool, Tools, useCamera, useItemDrag, useWires, Wires } from '../ui/Board';
+import { Board, Chrome, Hint, type Rect, ResetLayout, SideList, Tag, type Tool, Tools, useCamera, useItemDrag, useWires, Wires } from '../ui/Board';
 import { card, Seg } from '../ui/Desk';
 import { type Box, Live, Proto, useScreenHtml } from './Live';
 import { FileRows, MODES, PartText, type TwinMode, useTwin } from './Twin';
@@ -90,7 +92,7 @@ export function ScreensBoard(p: Props) {
     <div className="dh-desk relative h-dvh overflow-hidden bg-desk-bg text-body-sm text-desk-ink">
       {info
         ? <Focus key={info.id} {...p} info={info} edges={edges} camera={camera} view={view} tool={tool} setTool={setTool} listOpen={listOpen} setListOpen={setListOpen} />
-        : <Overview {...p} edges={edges} camera={camera} view={view} tool={tool} setTool={setTool} listOpen={listOpen} setListOpen={setListOpen} panelW={panelW} />}
+        : <Overview key={`${repoKey(p.loaded.target.repo)} ${p.phone}`} {...p} edges={edges} camera={camera} view={view} tool={tool} setTool={setTool} listOpen={listOpen} setListOpen={setListOpen} panelW={panelW} />}
     </div>
   );
 }
@@ -102,27 +104,23 @@ function Overview({ screens, edges, head, base, loaded, queuedNames, login, onFo
   const COL = phone ? 560 : 790;
   const ROW = phone ? 1220 : 1140;
   const order = useCallback((e: Edge) => { const s = spots.get(e.from); return s ? s.row * 100 + s.col : 1e9; }, [spots]);
-  const [moved, setMoved] = useState<Record<string, { x: number; y: number }>>({});
-  const pos = useCallback((id: string) => { const s = spots.get(id); const m = moved[id]; return s ? { x: s.col * COL + (m?.x ?? 0), y: s.row * ROW + (m?.y ?? 0) } : undefined; }, [spots, moved, COL, ROW]);
-  const bounds = useMemo<Rect>(() => {
-    const ps = [...spots.values()];
-    if (!ps.length) return { x: 0, y: 0, w: W, h: H };
-    const x0 = Math.min(...ps.map((s) => s.col * COL)), y0 = Math.min(...ps.map((s) => s.row * ROW));
-    return { x: x0, y: y0 - 60, w: Math.max(...ps.map((s) => s.col * COL)) - x0 + W, h: Math.max(...ps.map((s) => s.row * ROW)) - y0 + H + 60 };
-  }, [spots, COL, ROW]);
+  const { moved, move, reset } = useMoved(`${repoKey(loaded.target.repo)}:screens${phone ? ':phone' : ''}`);
+  const auto = useMemo(() => new Map([...spots].map(([id, s]) => [id, { x: s.col * COL, y: s.row * ROW }])), [spots, COL, ROW]);
+  const at = useMemo(() => new Map([...auto].map(([id, p]) => [id, moved[id] ?? p])), [auto, moved]);
+  const bounds = useMemo<Rect>(() => boundsOf(at.values(), W, H), [at]);
   const fitAll = useCallback((smooth = true) => camera.fit(bounds, phone ? { l: 30, r: 14, t: 120, b: 110 } : { l: panelW + 40, r: 40, t: 120, b: 80 }, 0.6, smooth), [camera, bounds, panelW, phone]);
   // fit once the taps are known, and again if they change the layout, so the first look shows every screen
   const fitted = useRef('');
-  const shape = JSON.stringify(bounds);
+  const shape = useMemo(() => JSON.stringify([...auto]), [auto]);
   useEffect(() => { if (spots.size && fitted.current !== shape) { fitAll(fitted.current !== ''); fitted.current = shape; } }, [spots, shape, fitAll]);
   // a tap back to where the person came from (a tab bar's way home) is already drawn the other way
   const wires = useMemo(() => edges.filter((e) => !edges.some((x) => x.from === e.to && x.to === e.from && order(x) < order(e))), [edges, order]);
   const [changes, setChanges] = useState<Record<string, number>>({});
   const onChanged = useCallback((id: string, n: number) => setChanges((c) => (c[id] === n ? c : { ...c, [id]: n })), []);
   const k = camera.cam.k;
+  const changedLayout = Object.keys(moved).length > 0;
   const [active, setActive] = useState<string>();
   const links = useMemo(() => wires.map((e) => ({ key: `${e.from}>${e.to}`, from: e.from, to: e.to, text: e.label })), [wires]);
-  const at = useMemo(() => new Map(screens.flatMap((s) => { const p = pos(s.id); return p ? [[s.id, p] as const] : []; })), [screens, pos]);
   const { lines, own, labels } = useWires(links, at, phone ? PHONE_CARD : CARD, k, active);
   const list = useMemo(() => screens.filter((s) => spots.has(s.id)).toSorted((a, b) => { const x = spots.get(a.id)!, y = spots.get(b.id)!; return x.row - y.row || x.col - y.col; }), [screens, spots]);
 
@@ -134,7 +132,7 @@ function Overview({ screens, edges, head, base, loaded, queuedNames, login, onFo
           const spot = at.get(s.id);
           if (!spot) return null;
           return <ScreenCard key={s.id} info={s} at={spot} k={k} phone={phone} head={head} base={base} loaded={loaded} login={login} delay={i} n={casesOf(s, screens, edges).length} queued={queuedNames.has(s.id)}
-            onChanged={onChanged} onOpen={() => onFocus(s.id)} onMove={(dx, dy) => setMoved((m) => ({ ...m, [s.id]: { x: (m[s.id]?.x ?? 0) + dx, y: (m[s.id]?.y ?? 0) + dy } }))}
+            onChanged={onChanged} onOpen={() => onFocus(s.id)} onMove={(dx, dy) => move(s.id, spot, dx, dy)}
             onPick={(on) => setActive((c) => (on ? s.id : c === s.id ? undefined : c))} tool={tool} />;
         })}
         {!phone && labels.map((t) => <Tag key={t.key} x={t.x} y={t.y} k={k} on={own.length > 0}>{t.text}</Tag>)}
@@ -142,6 +140,7 @@ function Overview({ screens, edges, head, base, loaded, queuedNames, login, onFo
       <Chrome top={top} phone={phone}>
         {!phone && <Hint text="Drag to move around, scroll to zoom, drag a screen to move it. Point at a screen to follow its links, tap it to open its cases." />}
         {phone && <Hint text="Tap one to open it, hold one to see its links." />}
+        {!phone && changedLayout && <ResetLayout onReset={reset} />}
       </Chrome>
       {!phone && (
         <div className="absolute top-31 bottom-24 left-12 z-20 flex flex-col">
@@ -149,6 +148,7 @@ function Overview({ screens, edges, head, base, loaded, queuedNames, login, onFo
             items={list.map((s) => ({ id: s.id, name: s.id, sub: statusWords(s, changes[s.id] ?? 0, queuedNames.has(s.id)), n: casesOf(s, screens, edges).length, tone: tone(s, queuedNames.has(s.id)) }))} />
         </div>
       )}
+      {phone && changedLayout && !own.length && <div className="absolute bottom-24 left-3 z-20"><ResetLayout onReset={reset} /></div>}
       <div className={`absolute z-20 ${phone ? 'right-3 bottom-24' : 'right-4 bottom-4'}`}>
         {phone && active && own.length ? <Hint text={<LinkList id={active} lines={own} />} />
           : <Tools tool={tool} onTool={setTool} k={k} onZoom={camera.zoomStep} onFit={() => fitAll()} phone={phone} />}

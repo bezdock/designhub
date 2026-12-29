@@ -227,6 +227,11 @@ export function Hint({ text }: { text: ReactNode }) {
   return <div className={`px-3.5 py-2 text-desk-muted ${bar}`}>{text}</div>;
 }
 
+/** Puts every moved card back where the board lays it out. Shown only once something was moved. */
+export function ResetLayout({ onReset }: { onReset: () => void }) {
+  return <button type="button" onClick={onReset} className={`px-3.5 py-2 font-medium ${bar}`}>Reset layout</button>;
+}
+
 /** The header row and anything that hangs under it, above the board. */
 export function Chrome({ top, children, phone }: { top: ReactNode; children?: ReactNode; phone: boolean }) {
   return (
