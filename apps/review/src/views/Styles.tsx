@@ -4,8 +4,8 @@ import type { ScreenInfo } from '../lib/core';
 import { type Design, hex, type ReviewItem, resolveCss, themeSets, type TokenSet } from '../lib/model';
 import { textOf, type Tree } from '../lib/twin';
 import { mono, Seg } from '../ui/Desk';
-import { Guide, GuideBlock, type Theme } from '../ui/Guide';
-import { SafeSvg } from '../ui/SafeSvg';
+import { Guide, GuideBlock, type Theme, usePreview } from '../ui/Guide';
+import { Glyph, hasFill } from '../ui/Glyph';
 import { screenData } from './Twin';
 
 const short = (n: string) => n.replace(/^color\./, '');
@@ -22,7 +22,7 @@ interface Section { id: string; n: string; name: string; files: string[]; count:
 
 /** Global styles: the tokens every screen uses, as a style guide you scroll, each section approved on its own. */
 export function StylesPage({ design, files, trees, screens, pending, queued, onApprove, onAsk, can, phone, top }: Props) {
-  const [preview, setPreview] = useState<Theme>('dark');
+  const [preview, setPreview] = usePreview();
   const sets = useMemo(() => themeSets(design), [design]);
   const set = (sets.find((s) => s.theme === preview) ?? sets[0]!).set;
   const all = useMemo(() => design.tokenFiles.flatMap((f) => flattenFile(f).map((t) => ({ ...t, file: f.path }))), [design]);
@@ -60,7 +60,7 @@ export function StylesPage({ design, files, trees, screens, pending, queued, onA
       lead="The tokens every screen uses, in plain words. Switch any section to File to see the file it comes from, and approve or ask for changes section by section."
       sections={sections.map((s) => ({ id: s.id, n: s.n, name: s.name, count: s.count, tone: sectionStatus(s).tone }))}>
       {sections.map((s) => (
-        <GuideBlock key={s.id} id={s.id} title={TITLE[s.id]!} lead={LEAD[s.id]!} paths={s.files} files={files} status={sectionStatus(s)} items={s.items} queued={queued} can={can} onApprove={onApprove} onAsk={onAsk} phone={phone}
+        <GuideBlock preview={preview} key={s.id} id={s.id} title={TITLE[s.id]!} lead={LEAD[s.id]!} paths={s.files} files={files} status={sectionStatus(s)} items={s.items} queued={queued} can={can} onApprove={onApprove} onAsk={onAsk} phone={phone}
           where={s.id === 'icons' ? 'icons/*.svg' : [...new Set(s.files.map((f) => f.replace(/^design\//, '').replace(/^tokens\/themes\/.*/, 'themes/')))].join(', ')}>
           {s.id === 'colour' && <Colour design={design} all={all} roles={roles} set={set} preview={preview} />}
           {s.id === 'type' && <Type all={all} set={set} trees={trees} screens={screens} files={files} />}
@@ -106,6 +106,8 @@ function Colour({ design, all, roles, set, preview }: { design: Design; all: Fla
     }
     return [...m.entries()].map(([k, v]) => [k, v.toSorted((a, b) => Number(b.step) - Number(a.step))] as const);
   }, [all, set]);
+  // labels take the darkest and lightest steps of the whole palette, so a ramp of one step can still be read
+  const every = ramps.flatMap(([, v]) => v).toSorted((a, b) => Number(a.step) - Number(b.step));
   const most = Math.max(...ramps.map(([, v]) => v.length), 1);
   const pairs = useMemo(() => design.tokenFiles.flatMap((f) => f.meta?.pairs ?? []), [design]);
   const sets = themeSets(design);
@@ -124,8 +126,8 @@ function Colour({ design, all, roles, set, preview }: { design: Design; all: Fla
             <span className={`text-desk-muted ${mono}`}>{name}</span>
             <div className="flex overflow-hidden rounded-xl" style={{ width: `${(steps.length / most) * 100}%` }}>
               {steps.map((s) => {
-                const light = Number(s.step) <= 300;
-                return <div key={s.step} className="flex h-[66px] min-w-0 flex-1 flex-col justify-end gap-0.5 px-2.5 pb-2" style={{ background: s.css, color: light ? steps[0]!.css : steps.at(-1)!.css }}>
+                const light = Number(s.step) <= 400;
+                return <div key={s.step} className="flex h-[66px] min-w-0 flex-1 flex-col justify-end gap-0.5 px-2.5 pb-2" style={{ background: s.css, color: (light ? every.at(-1) : every[0])!.css }}>
                   <span className="text-caption font-semibold">{s.step}</span><span className={`truncate text-micro opacity-80 ${mono}`}>{s.hex}</span>
                 </div>;
               })}
@@ -303,7 +305,7 @@ function Icons({ icons, trees, roles, preview, phone }: { icons: Design['icons']
                 <span className={`flex size-full gap-5 p-4 ${phone ? 'flex-col' : ''}`}>
                   <span className="dh-icon-grid flex aspect-square h-full max-h-44 shrink-0 items-center justify-center rounded-xl border border-desk-rule"><Glyph svg={ic.svg} size={phone ? 64 : 72} fill={fill} /></span>
                   <span className="flex min-w-0 flex-col gap-3">
-                    <span className="flex flex-wrap items-baseline gap-2"><span className="font-semibold">{ic.name}</span><span className={st === 'in_review' ? 'text-desk-signal-text' : 'text-desk-ok'}>{st === 'in_review' ? 'in review' : 'approved'}</span><span className="text-desk-muted">{fill ? 'fill, a suggestion' : 'outline'}</span></span>
+                    <span className="flex flex-wrap items-baseline gap-2"><span className="font-semibold">{ic.name}</span><span className={st === 'in_review' ? 'text-desk-signal-text' : 'text-desk-ok'}>{st === 'in_review' ? 'in review' : 'approved'}</span><span className="text-desk-muted">{!fill ? 'outline' : hasFill(ic.svg) ? 'fill, a suggestion' : 'heavier lines'}</span></span>
                     <span className="flex items-end gap-4">{[16, 20, 24, 32].map((s) => <span key={s} className="flex flex-col items-center gap-1"><Glyph svg={ic.svg} size={s} fill={fill} /><span className="text-micro text-desk-muted">{s}</span></span>)}</span>
                     <span className="text-desk-muted">{uses(ic.name).length ? `Used on ${uses(ic.name).join(', ')}.` : 'Not used on a screen yet.'}</span>
                     <span className="flex flex-wrap gap-2">{[['text', 'text.default'], ['muted', 'text.muted'], ['action', 'action.primary'], ['on action', 'text.on-action'], ['danger', 'danger']].map(([label, r]) => (
@@ -323,11 +325,6 @@ function Icons({ icons, trees, roles, preview, phone }: { icons: Design['icons']
       </div>
     </>
   );
-}
-
-/** An icon from the repo, outline as drawn or filled as a suggestion: solid shapes with the detail knocked out. */
-function Glyph({ svg, size, fill }: { svg: string; size: number; fill: boolean }) {
-  return <span className={fill ? 'dh-glyph-fill' : ''} style={{ display: 'inline-flex' }}><SafeSvg svg={svg} size={size} /></span>;
 }
 
 function Space({ all, set, trees }: { all: Flat[]; set: TokenSet; trees: Record<string, Tree> }) {

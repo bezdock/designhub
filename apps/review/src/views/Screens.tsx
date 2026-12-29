@@ -187,7 +187,7 @@ function ScreenCard({ info, at, k, phone, head, base, loaded, login, delay, n, q
   const drag = useItemDrag(k, onMove, onOpen);
   const sub = queued ? 'queued' : info.status === 'draft' ? 'draft' : n > 1 ? (phone ? `${n}` : `${n} cases`) : '';
   return (
-    <div data-item className="dh-rise absolute" style={{ left: at.x, top: at.y, width: W, height: H, animationDelay: `${0.04 * delay}s`, cursor: tool === 'hand' ? 'grab' : 'pointer' }} {...(tool === 'hand' ? {} : drag)}>
+    <div data-item className="dh-rise absolute" style={{ left: at.x, top: at.y, width: W, height: H, animationDelay: `${0.04 * delay}s` }} {...(tool === 'hand' ? {} : drag)}>
       <div className="pointer-events-none absolute bottom-full left-0 flex origin-bottom-left items-baseline gap-1.5 pb-2 whitespace-nowrap" style={{ transform: `scale(${1 / k})` }}>
         <span className="font-semibold">{info.id}</span><span className={queued ? 'text-desk-ok' : 'text-desk-muted'}>{sub}</span>
       </div>

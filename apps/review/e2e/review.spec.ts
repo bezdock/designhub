@@ -211,4 +211,42 @@ test('an icon opens in place with its sizes, where it is used and each colour ro
   await expect(book).toContainText('on action');
   await page.getByRole('group', { name: 'Icon style' }).getByRole('button', { name: 'Fill' }).click();
   await expect(book).toContainText('fill, a suggestion');
+  // solid in the icon's own colour, the page line cut out so the background shows through
+  await expect(book.locator('svg g path').first()).toHaveAttribute('fill', 'currentColor');
+  await expect(book.locator('svg mask path').first()).toHaveAttribute('stroke', 'black');
+  // a check has nothing to fill: it stays a line, in the icon's colour, and gets heavier
+  const check = page.getByRole('button', { name: /^check/ });
+  await check.click();
+  await expect(check).toContainText('heavier lines');
+  const line = check.locator('svg path').first();
+  await expect(line).toHaveCSS('fill', 'none');
+  expect(await line.evaluate((el) => getComputedStyle(el).stroke === getComputedStyle(el).color)).toBe(true);
+});
+
+test('light and dark change every section of Global styles and Brand, and leave the app alone', async ({ page }) => {
+  for (const space of ['Global styles', 'Brand']) {
+    await spaces(page).getByRole('button', { name: space }).click();
+    const look = () => page.evaluate(() => ({
+      app: getComputedStyle(document.querySelector('.dh-desk')!).backgroundColor,
+      cards: [...document.querySelectorAll('[data-sec] > [data-theme]')].map((el) => getComputedStyle(el).backgroundColor + getComputedStyle(el).color),
+    }));
+    const theme = page.getByRole('group', { name: 'Preview theme' });
+    await theme.getByRole('button', { name: 'Light' }).click();
+    const light = await look();
+    await theme.getByRole('button', { name: 'Dark' }).click();
+    const dark = await look();
+    expect(light.cards).toHaveLength(5);
+    expect(dark.app).toBe(light.app);
+    dark.cards.forEach((c, i) => expect(c).not.toBe(light.cards[i]));
+  }
+});
+
+test('everything you can press shows the pointer', async ({ page }) => {
+  for (const path of ['/app?demo', '/app/screens/ledger?demo', '/app/components?demo', '/app/tokens?demo', '/app/brand?demo', '/app/start?demo']) {
+    await page.goto(path);
+    await expect(page.locator('button:visible').first()).toBeVisible();
+    const wrong = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('button:not(:disabled), a[href], select, summary, [role="button"], [data-item]')]
+      .filter((el) => el.getClientRects().length && getComputedStyle(el).cursor !== 'pointer').map((el) => el.outerHTML.slice(0, 120)));
+    expect(wrong, path).toEqual([]);
+  }
 });
