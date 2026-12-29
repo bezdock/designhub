@@ -70,6 +70,19 @@ test('decisions queue until the review is submitted as one commit', async ({ pag
   expect(c!.message).toContain('Reviewed in DesignHub by @reviewer');
 });
 
+test('a key pressed the instant an item appears still counts', async ({ page }) => {
+  await page.addInitScript(() => {
+    const seen = new MutationObserver(() => {
+      if (document.querySelector<HTMLSelectElement>('select[aria-label="Component"]')?.value !== 'cta') return;
+      seen.disconnect();
+      document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', bubbles: true }));
+    });
+    seen.observe(document, { childList: true, subtree: true });
+  });
+  await page.goto('/app/components/cta?demo');
+  await expect(dock(page)).toContainText('1 queued');
+});
+
 test('ask for changes writes a review note without leaving the page', async ({ page }) => {
   await page.goto('/app/review/icon/book?demo=all');
   await expect(page.getByRole('heading', { level: 1, name: 'Global styles' })).toBeVisible();
