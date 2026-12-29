@@ -1,5 +1,5 @@
 import type { ReviewItem } from '@designhub/format/core';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import { DemoSource } from './lib/demo';
 import { readImport } from './lib/importLink';
 import { GitHubSource } from './lib/github';
@@ -271,7 +271,8 @@ export function App() {
     move(1);
   }, [item, note, queueUp, move]);
 
-  useEffect(() => {
+  // a layout effect, so the keys work as soon as the item is on screen, not a moment later
+  useLayoutEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
       if (t.closest('input, textarea, select') || e.metaKey || e.ctrlKey || e.altKey) return;
