@@ -3,7 +3,8 @@ import { type CheckLine, core, type ScreenInfo } from '../lib/core';
 import { boardSpots, type Edge, edgesOf, phoneSpots } from '../lib/journey';
 import type { Loaded } from '../lib/model';
 import { commentsOf, shortDate, type Tree } from '../lib/twin';
-import { Board, Chrome, ends, Hint, placeTags, type Rect, SideList, Tag, type Tool, Tools, useCamera, useItemDrag, Wire } from '../ui/Board';
+import type { Line } from '../lib/wires';
+import { Board, Chrome, Hint, type Rect, SideList, Tag, type Tool, Tools, useCamera, useItemDrag, useWires, Wires } from '../ui/Board';
 import { card, Seg } from '../ui/Desk';
 import { type Box, Live, Proto, useScreenHtml } from './Live';
 import { FileRows, MODES, PartText, type TwinMode, useTwin } from './Twin';
@@ -12,6 +13,8 @@ type Snap = { files: Record<string, string>; css: string };
 type Theme = 'light' | 'dark';
 const W = 390;
 const H = 844;
+const CARD = { w: W, h: H, title: 110 };
+const PHONE_CARD = { w: W, h: H, title: 150 };
 const WIDTHS = [{ id: 390, name: 'Phone', h: 844 }, { id: 768, name: 'Tablet', h: 1024 }, { id: 1280, name: 'Desktop', h: 800 }] as const;
 type Width = (typeof WIDTHS)[number]['id'];
 
@@ -97,7 +100,7 @@ type Shared = Props & { edges: Edge[]; camera: ReturnType<typeof useCamera>; vie
 function Overview({ screens, edges, head, base, loaded, queuedNames, login, onFocus, camera, view, tool, setTool, listOpen, setListOpen, panelW, phone, top }: Shared & { panelW: number }) {
   const spots = useMemo(() => (phone ? phoneSpots(screens, edges) : boardSpots(screens, edges)), [phone, screens, edges]);
   const COL = phone ? 560 : 790;
-  const ROW = phone ? 1120 : 1140;
+  const ROW = phone ? 1220 : 1140;
   const order = useCallback((e: Edge) => { const s = spots.get(e.from); return s ? s.row * 100 + s.col : 1e9; }, [spots]);
   const [moved, setMoved] = useState<Record<string, { x: number; y: number }>>({});
   const pos = useCallback((id: string) => { const s = spots.get(id); const m = moved[id]; return s ? { x: s.col * COL + (m?.x ?? 0), y: s.row * ROW + (m?.y ?? 0) } : undefined; }, [spots, moved, COL, ROW]);
@@ -117,28 +120,28 @@ function Overview({ screens, edges, head, base, loaded, queuedNames, login, onFo
   const [changes, setChanges] = useState<Record<string, number>>({});
   const onChanged = useCallback((id: string, n: number) => setChanges((c) => (c[id] === n ? c : { ...c, [id]: n })), []);
   const k = camera.cam.k;
-  // labels keep clear of each other: one that would land on another slides along its own wire
-  const lines = useMemo(() => wires.flatMap((e) => { const a = pos(e.from), b = pos(e.to); if (!a || !b) return []; const [p, q] = ends(a, b, W, H); return [{ key: `${e.from}>${e.to}`, text: e.label, p, q }]; }), [wires, pos]);
-  const tags = useMemo(() => placeTags(lines, k), [lines, k]);
+  const [active, setActive] = useState<string>();
+  const links = useMemo(() => wires.map((e) => ({ key: `${e.from}>${e.to}`, from: e.from, to: e.to, text: e.label })), [wires]);
+  const at = useMemo(() => new Map(screens.flatMap((s) => { const p = pos(s.id); return p ? [[s.id, p] as const] : []; })), [screens, pos]);
+  const { lines, own, labels } = useWires(links, at, phone ? PHONE_CARD : CARD, k, active);
   const list = useMemo(() => screens.filter((s) => spots.has(s.id)).toSorted((a, b) => { const x = spots.get(a.id)!, y = spots.get(b.id)!; return x.row - y.row || x.col - y.col; }), [screens, spots]);
 
   return (
     <>
-      <Board camera={camera} view={view} tool={tool} label="Screens board" gutter={!phone}>
-        <svg aria-hidden className="pointer-events-none absolute top-0 left-0 overflow-visible" width="1" height="1">
-          {lines.map((l) => <Wire key={l.key} p={l.p} q={l.q} k={k} />)}
-        </svg>
+      <Board camera={camera} view={view} tool={tool} label="Screens board" gutter={!phone} onPaper={() => setActive(undefined)}>
+        <Wires lines={lines} own={own} k={k} faint={phone} />
         {screens.map((s, i) => {
-          const at = pos(s.id);
-          if (!at) return null;
-          return <ScreenCard key={s.id} info={s} at={at} k={k} phone={phone} head={head} base={base} loaded={loaded} login={login} delay={i} n={casesOf(s, screens, edges).length} queued={queuedNames.has(s.id)}
-            onChanged={onChanged} onOpen={() => onFocus(s.id)} onMove={(dx, dy) => setMoved((m) => ({ ...m, [s.id]: { x: (m[s.id]?.x ?? 0) + dx, y: (m[s.id]?.y ?? 0) + dy } }))} tool={tool} />;
+          const spot = at.get(s.id);
+          if (!spot) return null;
+          return <ScreenCard key={s.id} info={s} at={spot} k={k} phone={phone} head={head} base={base} loaded={loaded} login={login} delay={i} n={casesOf(s, screens, edges).length} queued={queuedNames.has(s.id)}
+            onChanged={onChanged} onOpen={() => onFocus(s.id)} onMove={(dx, dy) => setMoved((m) => ({ ...m, [s.id]: { x: (m[s.id]?.x ?? 0) + dx, y: (m[s.id]?.y ?? 0) + dy } }))}
+            onPick={(on) => setActive((c) => (on ? s.id : c === s.id ? undefined : c))} tool={tool} />;
         })}
-        {!phone && tags.map((t) => <Tag key={t.key} x={t.x} y={t.y} k={k}>{t.text}</Tag>)}
+        {!phone && labels.map((t) => <Tag key={t.key} x={t.x} y={t.y} k={k} on={own.length > 0}>{t.text}</Tag>)}
       </Board>
       <Chrome top={top} phone={phone}>
-        {!phone && <Hint text="Drag to move around, scroll to zoom, drag a screen to move it. Tap a screen to open its cases." />}
-        {phone && <Hint text="Pinch to zoom, drag to move around. Tap one to open it." />}
+        {!phone && <Hint text="Drag to move around, scroll to zoom, drag a screen to move it. Point at a screen to follow its links, tap it to open its cases." />}
+        {phone && <Hint text="Tap one to open it, hold one to see its links." />}
       </Chrome>
       {!phone && (
         <div className="absolute top-31 bottom-24 left-12 z-20 flex flex-col">
@@ -147,9 +150,19 @@ function Overview({ screens, edges, head, base, loaded, queuedNames, login, onFo
         </div>
       )}
       <div className={`absolute z-20 ${phone ? 'right-3 bottom-24' : 'right-4 bottom-4'}`}>
-        <Tools tool={tool} onTool={setTool} k={k} onZoom={camera.zoomStep} onFit={() => fitAll()} phone={phone} />
+        {phone && active && own.length ? <Hint text={<LinkList id={active} lines={own} />} />
+          : <Tools tool={tool} onTool={setTool} k={k} onZoom={camera.zoomStep} onFit={() => fitAll()} phone={phone} />}
       </div>
     </>
+  );
+}
+
+/** A held screen's links in words, for a phone, where the board has no room for labels. */
+function LinkList({ id, lines }: { id: string; lines: Line[] }) {
+  return (
+    <ul aria-label={`Links of ${id}`} className="flex flex-col gap-1">
+      {lines.map((l) => <li key={l.key}><span className="font-medium text-desk-ink">{l.text}</span> {l.from === id ? `goes to ${l.to}` : `on ${l.from} comes here`}</li>)}
+    </ul>
   );
 }
 
@@ -174,9 +187,9 @@ function useChangedParts(head: Snap, base: Snap | undefined, info: ScreenInfo, l
   return { data, changed };
 }
 
-function ScreenCard({ info, at, k, phone, head, base, loaded, login, delay, n, queued, onChanged, onOpen, onMove, tool }: {
+function ScreenCard({ info, at, k, phone, head, base, loaded, login, delay, n, queued, onChanged, onOpen, onMove, onPick, tool }: {
   info: ScreenInfo; at: { x: number; y: number }; k: number; phone: boolean; head: Snap; base?: Snap | undefined; loaded: Loaded; login?: string | undefined; delay: number; n: number; queued: boolean;
-  onChanged: (id: string, n: number) => void; onOpen: () => void; onMove: (dx: number, dy: number) => void; tool: Tool;
+  onChanged: (id: string, n: number) => void; onOpen: () => void; onMove: (dx: number, dy: number) => void; onPick: (on: boolean) => void; tool: Tool;
 }) {
   const { html } = useScreenHtml(head, info.id, { theme: 'light' });
   const { changed } = useChangedParts(head, base, info, login);
@@ -184,7 +197,7 @@ function ScreenCard({ info, at, k, phone, head, base, loaded, login, delay, n, q
   const [boxes, setBoxes] = useState<Record<string, Box>>({});
   const onBoxes = useCallback((b: Record<string, Box>) => setBoxes(b), []);
   const comments = useMemo(() => commentsOf(loaded.head.files).filter((c) => c.on.startsWith(`${info.id}#`) && c.status !== 'resolved').length, [loaded.head.files, info.id]);
-  const drag = useItemDrag(k, onMove, onOpen);
+  const drag = useItemDrag(k, onMove, onOpen, onPick);
   const sub = queued ? 'queued' : info.status === 'draft' ? 'draft' : n > 1 ? (phone ? `${n}` : `${n} cases`) : '';
   return (
     <div data-item className="dh-rise absolute" style={{ left: at.x, top: at.y, width: W, height: H, animationDelay: `${0.04 * delay}s` }} {...(tool === 'hand' ? {} : drag)}>
@@ -192,6 +205,7 @@ function ScreenCard({ info, at, k, phone, head, base, loaded, login, delay, n, q
         <span className="font-semibold">{info.id}</span><span className={queued ? 'text-desk-ok' : 'text-desk-muted'}>{sub}</span>
       </div>
       <button type="button" aria-label={`Open the ${info.id} screen`} onClick={(e) => { if (e.detail === 0) onOpen(); }}
+        onFocus={(e) => { if (e.currentTarget.matches(':focus-visible')) onPick(true); }} onBlur={() => onPick(false)}
         className="relative block size-full overflow-hidden rounded-device shadow-float">
         <Live html={html} title={info.id} scale={1} screen={info.id} paths={changed} onBoxes={onBoxes} />
       </button>

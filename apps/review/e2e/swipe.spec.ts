@@ -41,3 +41,21 @@ test('on a phone, two fingers pinch the board', async ({ page }) => {
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   await expect.poll(pct).toBeGreaterThan(start);
 });
+
+test('on a phone, holding a screen lists its links and does not open it', async ({ page }) => {
+  await page.goto('/app/screens?demo');
+  const card = page.getByRole('button', { name: 'Open the ledgers screen' });
+  await expect(card).toBeVisible();
+  const links = page.getByRole('list', { name: 'Links of ledgers' });
+  const cdp = await page.context().newCDPSession(page);
+  await expect(async () => {
+    const b = (await card.boundingBox())!;
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: b.x + b.width / 2, y: b.y + b.height / 2 }] });
+    await expect(links).toBeVisible({ timeout: 1500 }).finally(() => cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }));
+  }).toPass();
+  await expect(links).toContainText('Tap a ledger goes to ledger');
+  await expect(page.getByRole('application', { name: 'Screens board' })).toBeVisible();
+  // a tap on the paper lets it go
+  await page.touchscreen.tap(8, 700);
+  await expect(links).toHaveCount(0);
+});

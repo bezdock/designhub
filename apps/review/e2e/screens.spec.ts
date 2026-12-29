@@ -80,3 +80,15 @@ test('the board pans, zooms and fits, and a screen can be dragged aside', async 
   await page.getByRole('button', { name: 'Fold screens' }).click();
   await expect(page.getByRole('navigation', { name: 'Screens' }).getByRole('button', { name: /^welcome/ })).toBeHidden();
 });
+
+test('pointing at a screen brings out its own links', async ({ page }) => {
+  await page.goto('/app/screens?demo');
+  const board = page.getByRole('application', { name: 'Screens board' });
+  await expect(board.locator('[data-wire="ledgers>ledger"]')).toHaveCount(1);
+  await expect(board.locator('[data-wire][data-on]')).toHaveCount(0);
+  await board.getByRole('button', { name: 'Open the settings screen' }).hover();
+  await expect(board.locator('[data-wire][data-on]')).toHaveCount(1);
+  await expect(board.locator('[data-tag]')).toHaveText(['Settings tab']);
+  await page.mouse.move(700, 880);
+  await expect(board.locator('[data-wire][data-on]')).toHaveCount(0);
+});

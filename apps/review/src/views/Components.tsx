@@ -4,7 +4,7 @@ import { type Edge, edgesOf } from '../lib/journey';
 import { type Contract, type Design, resolveCss, themeSets, type TokenSet } from '../lib/model';
 import { componentMatrix, type Use } from '../lib/preview';
 import { textOf, type Tree } from '../lib/twin';
-import { Board, Chrome, ends, Hint, placeTags, type Rect, SideList, Tag, type Tool, Tools, useCamera, useItemDrag, Wire } from '../ui/Board';
+import { Board, Chrome, Hint, type Rect, SideList, Tag, type Tool, Tools, useCamera, useItemDrag, useWires, Wires } from '../ui/Board';
 import { card, chip, mono, Seg } from '../ui/Desk';
 import { SafeSvg } from '../ui/SafeSvg';
 import { type Box, Live, useScreenHtml } from './Live';
@@ -16,6 +16,7 @@ export type CompMode = 'words' | 'file' | 'off';
 const MODES: { id: CompMode; label: string }[] = [{ id: 'words', label: 'Plain words' }, { id: 'file', label: 'File' }, { id: 'off', label: 'Canvas only' }];
 const CW = 1180;
 const CH = 620;
+const CARD = { w: CW, h: CH, title: 130 };
 type Part = 'matrix' | 'edges' | 'uses' | 'rules';
 const CASES: { id: Part; name: string; when: string }[] = [
   { id: 'matrix', name: 'Every variant and state', when: 'Each variant in every state the contract lists, side by side.' },
@@ -105,23 +106,26 @@ function Overview({ comps, sets, design, trees, screens, head, camera, view, too
   const fitted = useRef('');
   useEffect(() => { if (comps.length && fitted.current !== shape) { fitAll(fitted.current !== ''); fitted.current = shape; } }, [comps.length, shape, fitAll]);
   const k = camera.cam.k;
-  const lines = useMemo(() => flow.flatMap((e) => { const a = pos(e.from), b = pos(e.to); if (!a || !b) return []; const [p, q] = ends(a, b, CW, CH); return [{ key: `${e.from}>${e.to}`, text: e.label, p, q }]; }), [flow, pos]);
-  const tags = useMemo(() => placeTags(lines, k), [lines, k]);
+  const [active, setActive] = useState<string>();
+  const links = useMemo(() => flow.map((e) => ({ key: `${e.from}>${e.to}`, from: e.from, to: e.to, text: e.label })), [flow]);
+  const spots = useMemo(() => new Map(comps.map((x) => [x.c.name, pos(x.c.name)!])), [comps, pos]);
+  const { lines, own, labels } = useWires(links, spots, CARD, k, active);
   const light = setOf(sets, 'light');
   return (
     <>
-      <Board camera={camera} view={view} tool={tool} label="Components board" gutter={!phone}>
-        <svg aria-hidden className="pointer-events-none absolute top-0 left-0 overflow-visible" width="1" height="1">{lines.map((l) => <Wire key={l.key} p={l.p} q={l.q} k={k} />)}</svg>
+      <Board camera={camera} view={view} tool={tool} label="Components board" gutter={!phone} onPaper={() => setActive(undefined)}>
+        <Wires lines={lines} own={own} k={k} />
         {comps.map((x, i) => {
           const at = pos(x.c.name)!;
           return (
             <CompCard key={x.c.name} at={at} k={k} delay={i} tool={tool} label={x.c.name} sub={queuedNames.has(x.c.name) ? 'queued' : statusWord(x.status).toLowerCase()}
-              onOpen={() => onFocus(x.c.name)} onMove={(dx, dy) => setMoved((m) => ({ ...m, [x.c.name]: { x: (m[x.c.name]?.x ?? 0) + dx, y: (m[x.c.name]?.y ?? 0) + dy } }))}>
+              onOpen={() => onFocus(x.c.name)} onMove={(dx, dy) => setMoved((m) => ({ ...m, [x.c.name]: { x: (m[x.c.name]?.x ?? 0) + dx, y: (m[x.c.name]?.y ?? 0) + dy } }))}
+              onPick={(on) => setActive((c) => (on ? x.c.name : c === x.c.name ? undefined : c))}>
               <CaseBody part="matrix" x={x} set={light} design={design} head={head} trees={trees} theme="light" />
             </CompCard>
           );
         })}
-        {!phone && tags.map((t) => <Tag key={t.key} x={t.x} y={t.y} k={k}>{t.text}</Tag>)}
+        {!phone && labels.map((t) => <Tag key={t.key} x={t.x} y={t.y} k={k} on={own.length > 0}>{t.text}</Tag>)}
       </Board>
       <Chrome top={top} phone={phone}><Hint text={phone ? 'Pinch to zoom, drag to move around. Tap one to open it.' : 'Tap a component to open every variant and state, light and dark.'} /></Chrome>
       {!phone && (
@@ -137,11 +141,11 @@ function Overview({ comps, sets, design, trees, screens, head, camera, view, too
   );
 }
 
-function CompCard({ at, k, delay, tool, label, sub, onOpen, onMove, children, w = CW, h = CH, on = false, bg }: {
-  at: { x: number; y: number }; k: number; delay: number; tool: Tool; label: string; sub: string; onOpen: () => void; onMove?: (dx: number, dy: number) => void;
+function CompCard({ at, k, delay, tool, label, sub, onOpen, onMove, onPick, children, w = CW, h = CH, on = false, bg }: {
+  at: { x: number; y: number }; k: number; delay: number; tool: Tool; label: string; sub: string; onOpen: () => void; onMove?: (dx: number, dy: number) => void; onPick?: (on: boolean) => void;
   children: ReactNode; w?: number; h?: number; on?: boolean; bg?: string | undefined;
 }) {
-  const drag = useItemDrag(k, onMove ?? (() => undefined), onOpen);
+  const drag = useItemDrag(k, onMove ?? (() => undefined), onOpen, onPick);
   return (
     <div data-item className="dh-rise absolute" style={{ left: at.x, top: at.y, width: w, height: h, animationDelay: `${0.04 * delay}s` }} {...(tool === 'hand' ? {} : drag)}>
       <div className="pointer-events-none absolute bottom-full left-0 flex origin-bottom-left items-baseline gap-1.5 pb-2 whitespace-nowrap" style={{ transform: `scale(${1 / k})` }}>

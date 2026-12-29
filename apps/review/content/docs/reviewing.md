@@ -14,7 +14,7 @@ Press **Sign in** and approve the DesignHub GitHub App. The app asks to be insta
 
 The app opens on the pull request with the most waiting. Its tabs are four spaces, and each keeps its own address, so Back and shared links work.
 
-- **Screens**: every screen on one board, laid out by the app's own taps. Drag to move around, scroll or pinch to zoom, and drag a screen aside. A part the pull request changed is outlined on the render. Open a screen and its cases spread out in light and dark: each state, and each sheet or menu it opens. Beside them, the screen in plain words, its file with the changed line, comments to resolve and any question the agent asked about it.
+- **Screens**: every screen on one board, laid out by the app's own taps. Drag to move around, scroll or pinch to zoom, and drag a screen aside. Point at a screen, or hold it on a phone, to follow its links. A part the pull request changed is outlined on the render. Open a screen and its cases spread out in light and dark: each state, and each sheet or menu it opens. Beside them, the screen in plain words, its file with the changed line, comments to resolve and any question the agent asked about it.
 - **Components**: the same board, with each component in the order the screens use it. Open one for every variant and state, errors and long labels, the screens that use it, and its rules and tokens.
 - **Global styles**: a page to scroll through colour, typography, icons, space and radius, and motion. Each section shows its file on request and is approved on its own.
 - **Brand**: identity, voice, rules, guidelines and goals, read from `brand.md` and `brief.md`. Lines marked suggested are not in the files yet.

@@ -7,6 +7,7 @@ Subscribe with the [Atom feed](/changelog.xml). Releases of the plugin and CLI a
 
 ## 2026-12-29
 
+- Lines between screens run in the gaps between them, so they no longer cross screens, titles or labels. Point at a screen, or hold it on a phone, to follow only its own links.
 - Light and Dark on Global styles and Brand now change every section, and start on the theme the app is in.
 - Icons shown as Fill are drawn properly: closed shapes go solid with the detail cut out, and icons made only of lines get heavier lines.
 - Anything you can press shows the pointer cursor.
