@@ -33,7 +33,9 @@ This is the same server the Docker image runs.
 cp .env.example .env
 pnpm --filter @designhub/review build:node
 cd apps/review
-PORT=8787 DESIGNHUB_URL=http://localhost:8787 SESSION_SECRET="$(openssl rand -base64 48)" node --env-file=../../.env dist-node/server.mjs
+PORT=8787 DESIGNHUB_URL=http://localhost:8787 \
+  SESSION_SECRET="$(openssl rand -base64 48)" \
+  node --env-file=../../.env dist-node/server.mjs
 ```
 
 Open http://localhost:8787/setup and create a test GitHub App. Add the `GITHUB_*` values it shows to `.env`, then restart the server. Until `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` are set, the server runs with sign-in off, and the demo and `/api/health` still work. The webhook secret can stay empty: GitHub can't reach localhost. See [Self-hosting](/docs/self-hosting) for every setting.

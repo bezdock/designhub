@@ -90,13 +90,21 @@ export function Mesh({ step, panes, avoid }: { step: number; panes: RefObject<(H
       // the line starts in open space off one corner of the pane, the side with the fewest panes in the way
       const corners: [number, number, number, number][] = [[b.x, b.y, -1, -1], [b.x + b.w, b.y, 1, -1], [b.x + b.w, b.y + b.h, 1, 1], [b.x, b.y + b.h, -1, 1]];
       const off = Math.min(48, D * 0.45);
-      const score = ([x, y, sx, sy]: [number, number, number, number]) => {
-        const px = x + sx * off, py = y + sy * off;
-        if (px < 8 || py < 8 || px > W - 8 || py > H - 8) return 9;
+      const start = ([x, y, sx, sy]: [number, number, number, number]): [number, number] => {
+        const px = x + sx * off;
+        if (px >= 8 && px <= W - 8) return [px, y + sy * off];
+        // a pane as wide as the screen (phones) leaves no room off its corners, so start in the side margin,
+        // halfway into the gap above or below the pane, where the line stays clear of the next pane
+        const gaps = [...boxes, ...(skip ? [skip] : [])].map((o) => (sy < 0 ? y - (o.y + o.h) : o.y - y)).filter((d) => d >= 0);
+        return [Math.min(W - 8, Math.max(8, px)), y + sy * Math.min(off, Math.min(sy < 0 ? y : H - y, ...gaps) / 2)];
+      };
+      const score = (k: [number, number, number, number]) => {
+        const [px, py] = start(k);
+        if (py < 8 || py > H - 8) return 9;
         return boxes.filter((o) => hit(o, px, py, 8)).length + (skip && hit(skip, px, py, 12) ? 2 : 0);
       };
       const c = corners.reduce((a, k) => (score(k) < score(a) ? k : a));
-      const sx = c[0] + c[2] * off, sy = c[1] + c[3] * off;
+      const [sx, sy] = start(c);
       ring = [c[0] - c[2] * Math.min(28, b.w * 0.2), c[1]];
       from = -1;
       let bd = Infinity;

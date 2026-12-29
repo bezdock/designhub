@@ -242,7 +242,7 @@ export function Wire({ p, q, k }: { p: { x: number; y: number }; q: { x: number;
   const ang = Math.atan2(q.y - p.y, q.x - p.x);
   const s = 9 / k;
   const head = `M${q.x - s * Math.cos(ang - 0.6)} ${q.y - s * Math.sin(ang - 0.6)} L${q.x} ${q.y} L${q.x - s * Math.cos(ang + 0.6)} ${q.y - s * Math.sin(ang + 0.6)}`;
-  return <g className="stroke-desk-wire" fill="none" strokeWidth={1.4 / k} strokeLinecap="round" strokeLinejoin="round"><path className="dh-edge" d={`M${p.x} ${p.y} L${q.x} ${q.y}`} /><path d={head} /></g>;
+  return <g className="stroke-desk-wire" fill="none" strokeWidth={1.4 / k} strokeLinecap="round" strokeLinejoin="round"><path className="dh-edge" pathLength={1} d={`M${p.x} ${p.y} L${q.x} ${q.y}`} /><path d={head} /></g>;
 }
 
 /** A label on the board that keeps its size whatever the zoom. */
