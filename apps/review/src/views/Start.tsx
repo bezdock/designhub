@@ -23,19 +23,21 @@ function steps(a: Agent) {
   ];
 }
 
-export function Start({ head, page, children }: { head: (aside: ReactNode) => ReactNode; page: string; children?: ReactNode }) {
+export function Start({ children }: { children: ReactNode }) {
   const [agent, setAgent] = useState<Agent>('claude');
   const [done, setDone] = useState<boolean[]>([false, false, false, false]);
   const [copied, setCopied] = useState(-1);
   const n = done.filter(Boolean).length;
   const tick = (i: number, v = !done[i]) => setDone((d) => d.map((x, j) => (j === i ? v : x)));
   return (
-    <>
-    {head(<span className={`ml-auto inline-flex h-6 items-center rounded-full border border-line px-2.25 text-caption font-[550] ${n === 4 ? 'text-status-approved' : 'text-ink-muted'}`}>{n} of 4 done</span>)}
-    <main className={page}>
-      <div role="progressbar" aria-label="Setup progress" aria-valuemin={0} aria-valuemax={4} aria-valuenow={n} className="mt-4.5 h-1 overflow-hidden rounded-full bg-ink/10"><span className="block h-full bg-approve transition-[width] duration-(--motion-duration-slow)" style={{ width: `${n * 25}%` }} /></div>
-      <p className="mt-5.5 text-caption font-semibold text-ink-muted">Your agent</p>
-      <div role="group" aria-label="Your agent" className="mt-2.5 flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none]">
+    <main className="min-w-0 flex-1 px-4 pb-14 md:px-9">
+      {children}
+      <div className="mt-8 flex items-center gap-3">
+        <h2 className="text-body-lg font-semibold text-ink">Set up your agent in a repo</h2>
+        <span className={`ml-auto inline-flex h-6 shrink-0 items-center rounded-full border border-line px-2.25 text-caption font-[550] ${n === 4 ? 'text-status-approved' : 'text-ink-muted'}`}>{n} of 4 done</span>
+      </div>
+      <div role="progressbar" aria-label="Setup progress" aria-valuemin={0} aria-valuemax={4} aria-valuenow={n} className="mt-3 h-1 overflow-hidden rounded-full bg-ink/10"><span className="block h-full bg-approve transition-[width] duration-(--motion-duration-slow)" style={{ width: `${n * 25}%` }} /></div>
+      <div role="group" aria-label="Your agent" className="mt-4.5 flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none]">
         {AGENTS.map((x) => (
           <button key={x.id} type="button" aria-pressed={agent === x.id} onClick={() => setAgent(x.id)}
             className={`h-9 shrink-0 rounded-full border px-3.5 text-body-sm font-medium transition-colors duration-(--motion-duration-fast) ${agent === x.id ? 'border-ink bg-ink text-canvas' : 'border-line text-ink hover:bg-ink/6'}`}>{x.label}</button>
@@ -50,7 +52,7 @@ export function Start({ head, page, children }: { head: (aside: ReactNode) => Re
                 {done[i] && <Icon name="check" size={14} />}
               </button>
               <div className="min-w-0">
-                <h2 className="text-body-lg font-semibold text-ink">{s.title}</h2>
+                <h3 className="text-body-lg font-semibold text-ink">{s.title}</h3>
                 <p className="mt-1 text-body text-ink-muted">{s.sub}</p>
               </div>
             </div>
@@ -63,8 +65,6 @@ export function Start({ head, page, children }: { head: (aside: ReactNode) => Re
         ))}
       </ol>
       <p className="mt-5 text-body-sm text-ink-muted">Your design is plain files in <code className="font-mono text-code text-ink">design/</code>, versioned with your code. <a href="/docs/getting-started" className="underline hover:text-ink">Getting started</a></p>
-      {children}
     </main>
-    </>
   );
 }

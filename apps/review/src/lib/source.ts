@@ -8,6 +8,23 @@ export interface RepoRef {
   defaultBranch: string;
   /** monorepo: the folder (from designhub.json) whose design/ this is; absent for a repo-root design/ */
   dir?: string;
+  /** design/ exists only on open pull requests so far, as in a repo's first design pull request */
+  proposed?: boolean;
+}
+
+/** One repo DesignHub can read, with the design systems found in it. */
+export interface ReachedRepo {
+  /** owner/name */
+  name: string;
+  defaultBranch: string;
+  systems: RepoRef[];
+  archived?: boolean;
+}
+
+export interface Access {
+  repos: ReachedRepo[];
+  /** the page on GitHub where a person chooses which repos the app can read, when GitHub names the app */
+  chooseUrl?: string;
 }
 
 export interface Target {
@@ -44,7 +61,8 @@ export interface Snapshot {
 export interface Source {
   readonly mode: 'github' | 'demo';
   user(): Promise<{ login: string }>;
-  repos(): Promise<RepoRef[]>;
+  /** Every repo in reach. Repos in `known` are returned as they are, so a re-check only reads the new ones. */
+  access(known?: ReachedRepo[]): Promise<Access>;
   targets(repo: RepoRef): Promise<Target[]>;
   snapshot(repo: RepoRef, ref: string): Promise<Snapshot>;
   /** Submit a batch of decisions made on the snapshot read at `expectedSha`, as one commit. */

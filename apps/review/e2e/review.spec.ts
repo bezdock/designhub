@@ -149,6 +149,10 @@ test('the repo pill holds the other pull requests and Setup', async ({ page }) =
   await menu.getByRole('menuitem', { name: /Setup/ }).click();
   await expect(page).toHaveURL(/\/app\/start\?demo$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Setup' })).toBeVisible();
+  // the demo has no GitHub behind it, so adding a repo starts with signing in
+  await expect(page.getByRole('list', { name: 'Repos DesignHub can read' })).toContainText('demo/ledgerline');
+  await expect(page.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '?signin');
+  await expect(page.getByRole('link', { name: 'Add a repo' })).toHaveCount(0);
 });
 
 test.describe('phone', () => {

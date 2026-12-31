@@ -42,7 +42,7 @@ design/generated/** linguist-generated
 
 ## 4. Review it
 
-Open the [review app](/app?signin) and sign in with GitHub. The first time, it links you to install the DesignHub GitHub App: install it on the repository, reload, and you'll see every item waiting for review. [Reviewing changes](/docs/reviewing) covers the app in detail. Queue Approve or Reject on each one, then press **Submit review**. DesignHub writes one commit on the PR branch with your decisions and posts the **DesignHub review** check.
+Open the [review app](/app?signin) and sign in with GitHub. The first time, press **Add a repo**: GitHub opens in a new tab, where you choose the repositories DesignHub can read. Save there and come back, and the repository is in the list with every item waiting for review, even while `design/` is only on the pull request. To add another one later, open the menu under the repository's name. [Reviewing changes](/docs/reviewing) covers the app in detail. Queue Approve or Reject on each one, then press **Submit review**. DesignHub writes one commit on the PR branch with your decisions and posts the **DesignHub review** check.
 
 Merge the PR on GitHub as usual.
 

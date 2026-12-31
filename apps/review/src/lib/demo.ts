@@ -1,7 +1,7 @@
 import { asImportedFile, IMPORT_PATH } from './importLink';
 import { type DecisionInput, prepareReview, type SubmitResult } from './review';
 import { applyChanges, type Changes } from '@designhub/format/core';
-import type { CommitResult, RepoRef, Snapshot, Source, Target } from './source';
+import type { Access, CommitResult, RepoRef, Snapshot, Source, Target } from './source';
 
 const raw = import.meta.glob('../../../../fixtures/sample/**/*', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
 const PREFIX = '../../../../fixtures/sample/';
@@ -85,7 +85,7 @@ export class DemoSource implements Source {
   }
 
   async user() { return { login: 'reviewer' }; }
-  async repos() { return [this.repo]; }
+  async access(): Promise<Access> { return { repos: [{ name: 'demo/ledgerline', defaultBranch: 'main', systems: [this.repo] }] }; }
   async targets(): Promise<Target[]> {
     return [
       { repo: this.repo, kind: 'pr', ref: 'agent/ledger-owed', number: 12, title: 'Name who owes you, and the screens around it', baseRef: 'main', writable: true, updatedAt: new Date(Date.now() - 12 * 60000).toISOString() },

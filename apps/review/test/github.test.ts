@@ -132,9 +132,42 @@ describe('GitHubSource', () => {
       ],
     });
     const gh = new GitHubSource({ token: 't', base: API, fetch: f });
-    expect(await gh.repos()).toEqual([repo]);
+    expect((await gh.access()).repos).toEqual([
+      { name: 'o/plain', defaultBranch: 'main', systems: [] },
+      { name: 'o/r', defaultBranch: 'main', systems: [repo] },
+    ]);
     const ts = await gh.targets(repo);
     expect(ts.map((t) => `${t.kind}:${t.number ?? t.ref}`)).toEqual(['pr:1', 'branch:main']);
+  });
+
+  it('lists a repo whose design/ is only on an open pull request, without its default branch', async () => {
+    const pr = (number: number, ref: string, from = 'o/r') => ({ number, title: ref, html_url: 'u', updated_at: String(number), head: { ref, sha: `sha-${ref}`, repo: { full_name: from } }, base: { ref: 'main' } });
+    const { f, calls } = mock({
+      'GET /user/installations/1/repositories': { repositories: [
+        { name: 'r', owner: { login: 'o' }, default_branch: 'main', open_issues_count: 4 },
+        { name: 'old', owner: { login: 'o' }, default_branch: 'main', archived: true, open_issues_count: 1 },
+        { name: 'quiet', owner: { login: 'o' }, default_branch: 'main', open_issues_count: 0 },
+      ] },
+      'GET /user/installations': { installations: [{ id: 1, app_slug: 'designhub-review' }] },
+      'GET /repos/o/r/pulls?': [pr(4, 'agent/design'), pr(3, 'fix'), pr(2, 'fork', 'x/r'), pr(1, 'dependabot/npm/a')],
+      'GET /repos/o/r/git/trees/sha-agent/design': { tree: [{ path: 'design' }, { path: 'src' }] },
+      'GET /repos/o/r/git/trees/sha-fix': { tree: [{ path: 'src' }] },
+      'GET /repos/o/r/contents/design/manifest.json?ref=agent%2Fdesign': {},
+    });
+    const gh = new GitHubSource({ token: 't', base: API, fetch: f });
+    const { repos, chooseUrl } = await gh.access();
+    expect(chooseUrl).toBe('https://github.com/apps/designhub-review/installations/new');
+    expect(repos).toEqual([
+      { name: 'o/old', defaultBranch: 'main', systems: [], archived: true },
+      { name: 'o/quiet', defaultBranch: 'main', systems: [] },
+      { name: 'o/r', defaultBranch: 'main', systems: [{ ...repo, proposed: true }] },
+    ]);
+    expect(calls.some((c) => c.url.startsWith('/repos/o/quiet/pulls') || c.url.startsWith('/repos/o/old'))).toBe(false);
+    expect((await gh.targets(repos[2]!.systems[0]!)).map((t) => `${t.kind}:${t.number ?? t.ref}`)).toEqual(['pr:4']);
+    // a re-check reads only repos it hasn't seen
+    calls.length = 0;
+    expect((await gh.access(repos)).repos).toEqual(repos);
+    expect(calls.map((c) => c.url)).toEqual(['/user/installations?per_page=100', '/user/installations/1/repositories?per_page=100&page=1']);
   });
 });
 

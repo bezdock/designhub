@@ -25,6 +25,7 @@ describe('designhub host', () => {
   it('builds the same GitHub App as the /setup page', () => {
     const m = manifest('https://r.example.com', 'http://127.0.0.1:5000/callback');
     expect(m.callback_urls).toEqual(['https://r.example.com/api/auth/callback']);
+    expect(m).toMatchObject({ setup_url: 'https://r.example.com/start', setup_on_update: true });
     expect(m.public).toBe(false);
     expect(m.default_permissions).toEqual({ contents: 'write', pull_requests: 'write', checks: 'write', metadata: 'read' });
     expect(newAppUrl('', 's1')).toBe('https://github.com/settings/apps/new?state=s1');

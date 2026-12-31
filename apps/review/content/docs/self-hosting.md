@@ -129,6 +129,8 @@ The server reads only these variables and the secrets below; nothing else in its
 3. Redeploy on Cloudflare, or restart the container. `/setup` closes once `GITHUB_CLIENT_ID` is set.
 4. Install the app on the repositories that have `design/`, then sign in.
 
+**Add a repo** in the review app opens the app's own page on GitHub, where people choose repositories. GitHub then sends them back to the list. An app made before that was added doesn't: to turn it on, open the app's settings on GitHub, set the Setup URL to `https://<your-deployment>/start` (`/app/start` on an install that also serves the website) and tick **Redirect on update**.
+
 Point the CI check's `review-url` input at your deployment so the PR comment links there.
 
 ## Webhooks

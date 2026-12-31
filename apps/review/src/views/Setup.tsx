@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Button } from '../ui/Button';
+import { routePath } from '../lib/route';
 import { Mark } from '../ui/Icon';
 
 interface Created { id: number; slug: string; html_url: string; client_id: string; client_secret: string; pem: string; webhook_secret?: string | null }
@@ -31,6 +32,9 @@ export function Setup() {
     url: origin,
     redirect_url: `${origin}/setup`,
     callback_urls: [`${origin}/api/auth/callback`],
+    // after choosing repos on GitHub, people land on the list of them
+    setup_url: `${origin}${routePath({ view: 'start' })}`,
+    setup_on_update: true,
     hook_attributes: hookFor(origin),
     public: false,
     default_permissions: { contents: 'write', pull_requests: 'write', checks: 'write', metadata: 'read' },
