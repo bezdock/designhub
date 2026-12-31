@@ -183,17 +183,15 @@ function Type({ design, all, set, trees, screens, files }: { design: Design; all
     const v = t.value as { fontSize?: { value: number }; fontWeight?: number; lineHeight?: number };
     return { el: '', token: name.slice(5), size: v.fontSize?.value ?? 16, lh: v.lineHeight ?? 1.4, weight: v.fontWeight ?? 400, css: resolveCss(set, name)?.css ?? '', suggested: false, family: '' };
   };
-  const rows = ELEMENTS.map((e): TypeRow | undefined => {
+  const known = ELEMENTS.map((e): TypeRow | undefined => {
     const real = e.want.map(tok).find(Boolean);
     if (real) return { ...real, el: e.el };
     const sug = e.make?.(tok);
     return sug && { ...sug, el: e.el, suggested: true, css: `${sug.weight} ${sug.size}px/${sug.lh} ${sans}`, family: sans };
   }).filter((x): x is TypeRow => !!x);
-  // a repo that names its styles its own way gets them all, under those names
-  if (!rows.some((r) => r.el === 'p' && !r.suggested)) {
-    const shown = new Set(rows.map((r) => r.token));
-    rows.push(...all.filter((t) => t.type === 'typography' && !shown.has(t.name.slice(5))).flatMap((t) => { const r = tok(t.name); return r ? [r] : []; }).toSorted((a, b) => b.size - a.size));
-  }
+  // a repo that names its styles its own way gets those, largest first, instead of a list that is mostly suggestions
+  const ownNames = !known.some((r) => r.el === 'p');
+  const rows = ownNames ? all.filter((t) => t.type === 'typography').flatMap((t) => tok(t.name) ?? []).toSorted((x, y) => y.size - x.size) : known;
   // samples from the screens themselves: titles for headings, the longest line for a paragraph
   const texts = useMemo(() => {
     const out: { type: string; text: string }[] = [];
@@ -221,7 +219,7 @@ function Type({ design, all, set, trees, screens, files }: { design: Design; all
       case 'caption': return take(texts.filter((x) => x.text.length < 30).map((x) => x.text)) ?? 'Caption';
       case 'label': return take(byType('label.md')) ?? 'Label';
       case 'code': return fig.join('  ') || '0123456789';
-      default: return `${r.token.charAt(0).toUpperCase()}${r.token.slice(1).replace(/[.-]/g, ' ')} 0123`;
+      default: return `${r.token.charAt(0).toUpperCase()}${r.token.slice(1).replace(/[.-]/g, ' ')}`;
     }
   };
   const weights = [...new Set(rows.map((r) => r.weight))].toSorted((a, b) => a - b);
@@ -231,23 +229,23 @@ function Type({ design, all, set, trees, screens, files }: { design: Design; all
   const fig = useMemo(() => [...new Set(Object.entries(files).filter(([p]) => p.startsWith('design/fixtures/')).flatMap(([, t]) => t.match(/[€$£¥₹]\s?\d[\d,]*\.\d{2}/g) ?? []))].slice(0, 3), [files]);
   return (
     <>
-      <H t="Elements" s="Headings h1 to h6, then text. A dashed tag is a suggested token, not in the file yet." />
+      {ownNames ? <H t="Styles" s="Every text style in the file, under its own name." /> : <H t="Elements" s="Headings h1 to h6, then text. A dashed tag is a suggested token, not in the file yet." />}
       <div className="rounded-2xl px-5 py-2" style={{ background: bg, color: ink }}>
         {rows.map((r) => (
-          <div key={r.el || r.token} className="grid grid-cols-[64px_minmax(0,1fr)] items-center gap-x-4 border-b py-3 last:border-0 md:grid-cols-[64px_minmax(0,1fr)_280px]" style={{ borderColor: `color-mix(in oklch, ${ink} 10%, transparent)` }}>
-            {r.el ? <span className="w-fit rounded-md border px-1.5 font-mono text-code" style={{ borderColor: `color-mix(in oklch, ${ink} 18%, transparent)`, color: muted }}>{r.el}</span> : <span />}
+          <div key={r.el || r.token} className={`grid items-center gap-x-4 border-b py-3 last:border-0 ${ownNames ? 'md:grid-cols-[minmax(0,1fr)_220px]' : 'grid-cols-[64px_minmax(0,1fr)] md:grid-cols-[64px_minmax(0,1fr)_280px]'}`} style={{ borderColor: `color-mix(in oklch, ${ink} 10%, transparent)` }}>
+            {!ownNames && <span className="w-fit rounded-md border px-1.5 font-mono text-code" style={{ borderColor: `color-mix(in oklch, ${ink} 18%, transparent)`, color: muted }}>{r.el}</span>}
             <span className={`min-w-0 ${r.el === 'p' ? '' : 'truncate'}`} style={{ font: r.el === 'code' ? `${r.weight} ${r.size}px/${r.lh} ${monoF}` : r.css, ...(r.caps ? { letterSpacing: '0.08em' } : {}), fontVariantNumeric: r.el === 'code' ? 'tabular-nums' : undefined }}>{sample(r)}</span>
-            <span className="flex flex-wrap items-center gap-2 font-mono text-code max-md:col-start-2" style={{ color: muted }}>
+            <span className={`flex flex-wrap items-center gap-2 font-mono text-code ${ownNames ? '' : 'max-md:col-start-2'}`} style={{ color: muted }}>
               <span style={{ color: ink }}>{r.token}</span>{r.size} / {r.lh}, {r.weight}
               {r.suggested && <span className="rounded-full border border-dashed px-1.5 text-micro" style={{ borderColor: muted }}>suggested</span>}
             </span>
           </div>
         ))}
-        <div className="grid grid-cols-[64px_minmax(0,1fr)] items-center gap-x-4 py-3 md:grid-cols-[64px_minmax(0,1fr)_280px]">
+        {!ownNames && <div className="grid grid-cols-[64px_minmax(0,1fr)] items-center gap-x-4 py-3 md:grid-cols-[64px_minmax(0,1fr)_280px]">
           <span className="w-fit rounded-md border px-1.5 font-mono text-code" style={{ borderColor: `color-mix(in oklch, ${ink} 18%, transparent)`, color: muted }}>span</span>
-          <span style={{ font: rows.find((x) => x.el === 'p')?.css ?? own.body }}>{texts.find((x) => x.type === 'type.body.sm')?.text ?? 'Inline text'}{fig[0] && <> for <span style={{ font: `400 1em ${monoF}` }}>{fig[0]}</span></>}, <em>inline</em> and <span style={{ color: link, textDecoration: 'underline' }}>linked</span></span>
+          <span style={{ font: rows.find((x) => x.el === 'p')?.css }}>{texts.find((x) => x.type === 'type.body.sm')?.text ?? 'Inline text'}{fig[0] && <> for <span style={{ font: `400 1em ${monoF}` }}>{fig[0]}</span></>}, <em>inline</em> and <span style={{ color: link, textDecoration: 'underline' }}>linked</span></span>
           <span className="font-mono text-code max-md:col-start-2" style={{ color: muted }}><span style={{ color: ink }}>inherits</span> its paragraph</span>
-        </div>
+        </div>}
       </div>
       <div className="mt-8"><H t="Weights and italics" s="Each weight upright and italic, with the elements that use it." /></div>
       <div className="grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] gap-3">
@@ -258,7 +256,7 @@ function Type({ design, all, set, trees, screens, files }: { design: Design; all
             <div key={w} className={`flex flex-col gap-1 rounded-2xl border p-4 ${sug ? 'border-dashed border-desk-wire' : 'border-desk-rule'}`} style={{ fontFamily: sans }}>
               <span className="text-brand leading-none" style={{ fontWeight: w }}>Ag <i>Ag</i></span>
               <span className="mt-2 font-semibold">{NAMES[w] ?? 'Weight'} {w}</span>
-              <span className="text-caption text-desk-muted">{users.length ? users.map((u) => u.el).join(', ') : 'not used yet'}{sug ? ', suggested' : ''}</span>
+              <span className="text-caption text-desk-muted">{users.length ? users.map((u) => u.el || u.token).join(', ') : 'not used yet'}{sug ? ', suggested' : ''}</span>
             </div>
           );
         })}

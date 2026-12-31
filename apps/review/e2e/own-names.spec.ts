@@ -43,7 +43,7 @@ for (const desk of ['light', 'dark'] as const) {
       await expect(page.locator('[data-item]')).toHaveCount(8);
       expect((await faintest(page, '[data-item]')).ratio).toBeGreaterThan(3.5);
       await page.goto('/app/tokens');
-      await expect(page.getByText('Title 0123')).toBeVisible();
+      await expect(page.getByText('Every text style in the file')).toBeVisible();
       expect((await faintest(page, '[data-sec="type"]')).ratio).toBeGreaterThan(3.5);
     });
   });
