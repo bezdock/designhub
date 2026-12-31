@@ -118,10 +118,14 @@ export class GitHubSource implements Source {
     }
   }
 
-  /** The design systems that open pull requests would add to a repo without one. One request per pull request rules it out, so only the latest few are read. */
+  /** The pull requests that could bring a repo its first design/. Each takes a request to rule out, so only the latest few. */
+  private async firstPulls(repo: RepoRef): Promise<Pull[]> {
+    const prs = await this.pulls(repo);
+    return prs.filter((pr) => pr.head.repo?.full_name === `${repo.owner}/${repo.repo}` && !/^(?:dependabot|renovate)\//.test(pr.head.ref)).slice(0, 5);
+  }
+
   private async proposedDirs(repo: RepoRef): Promise<string[]> {
-    const own = (await this.pulls(repo)).filter((pr) => pr.head.repo?.full_name === `${repo.owner}/${repo.repo}` && !/^(?:dependabot|renovate)\//.test(pr.head.ref));
-    const found = await Promise.all(own.slice(0, 5).map((pr) => this.dirsInPull(repo, pr)));
+    const found = await Promise.all((await this.firstPulls(repo)).map((pr) => this.dirsInPull(repo, pr)));
     return [...new Set(found.flat())];
   }
 
@@ -146,11 +150,11 @@ export class GitHubSource implements Source {
 
   /** Open PRs that touch design/, plus the default branch when it has one. */
   async targets(repo: RepoRef): Promise<Target[]> {
-    const prs = await this.pulls(repo);
+    const prs = await (repo.proposed ? this.firstPulls(repo) : this.pulls(repo));
     const prefix = repo.dir ? `${repo.dir}/` : '';
     const touches = async (pr: Pull) => {
       // a first design pull request can add more files than one page lists, so look for the system itself
-      if (repo.proposed) return pr.head.repo?.full_name === `${repo.owner}/${repo.repo}` && (await this.dirsInPull(repo, pr)).includes(repo.dir ?? '');
+      if (repo.proposed) return (await this.dirsInPull(repo, pr)).includes(repo.dir ?? '');
       const files = await this.req<{ filename: string }[]>(`/repos/${repo.owner}/${repo.repo}/pulls/${pr.number}/files?per_page=100`);
       return files.some((f) => f.filename.startsWith(`${prefix}design/`));
     };
