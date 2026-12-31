@@ -2,7 +2,8 @@ import { parseContractKey } from '@designhub/format/core';
 import type { CSSProperties } from 'react';
 import { type Contract, resolveCss, type TokenSet } from './model';
 
-export interface PartPreview { name: string; style: CSSProperties }
+/** `lines`: a part that sets several texts, each with its own type, like a ring's value and the label under it. */
+export interface PartPreview { name: string; style: CSSProperties; lines: { name: string; style: CSSProperties }[] }
 export interface Cell { root: CSSProperties; parts: PartPreview[]; styled: boolean; loading: boolean }
 /** A contract token that styles a cell: `primary.root.bg@hover` -> part root, prop bg, ref color.action.primary-hover. */
 export interface Use { key: string; part: string; prop: string; ref: string; text: string }
@@ -20,7 +21,7 @@ function variantAxis(c: Contract): { axis?: string; values: string[]; defaults: 
 function apply(style: CSSProperties, prop: string, css: string, raw: string) {
   switch (prop) {
     case 'bg': style.background = css; break;
-    case 'fg': case 'color': case 'icon-color': style.color = css; break;
+    case 'fg': case 'color': case 'icon-color': case 'fill': case 'stroke': style.color = css; break;
     case 'border': style.border = `1px solid ${css}`; break;
     case 'outline': style.outline = `1px solid ${css}`; break;
     case 'radius': style.borderRadius = css; break;
@@ -28,11 +29,14 @@ function apply(style: CSSProperties, prop: string, css: string, raw: string) {
     case 'padding-x': style.paddingInline = css; break;
     case 'padding-y': style.paddingBlock = css; break;
     case 'gap': style.gap = css; break;
-    case 'height': style.minHeight = css; break;
+    case 'border-top': style.borderTop = `1px solid ${css}`; break;
+    case 'height': case 'min-height': style.minHeight = css; break;
     case 'width': style.width = css; break;
     case 'size': style.width = css; style.height = css; break;
     case 'border-width': style.borderWidth = css; break;
     case 'shadow': style.boxShadow = css; break;
+    // the contract names the colour, not how far it falls
+    case 'shadow-color': style.boxShadow = `0 12px 16px ${css}`; break;
     case 'type': {
       style.font = css;
       const ls = / ls=(\S+)$/.exec(raw)?.[1];
@@ -61,13 +65,17 @@ export function componentMatrix(c: Contract, set: TokenSet): Matrix {
 
   const cell = (variant: string | undefined, state: string): Cell => {
     let styled = state === 'default';
-    const styleFor = (part: string): CSSProperties => {
+    const styleFor = (part: string, lines: PartPreview['lines'] = []): CSSProperties => {
       const s: CSSProperties = {};
       for (const t of matching(part, variant, state)) {
         const r = resolveCss(set, t.ref);
         if (!r) continue;
         if (t.state === state && state !== 'default') styled = true;
-        apply(s, t.prop, r.css, r.text);
+        if (r.type === 'typography' && t.prop !== 'type') {
+          const own: CSSProperties = {};
+          apply(own, 'type', r.css, r.text);
+          lines.push({ name: t.prop, style: own });
+        } else apply(s, t.prop, r.css, r.text);
       }
       return s;
     };
@@ -80,7 +88,7 @@ export function componentMatrix(c: Contract, set: TokenSet): Matrix {
     // as the renderer draws it: a spinner over a hidden label, so loading keeps the width
     const loading = state === 'loading' && !!c.async;
     if (loading) { root.position = 'relative'; styled = true; }
-    return { root, parts: parts.map((p) => ({ name: p.name, style: styleFor(p.name) })), styled, loading };
+    return { root, parts: parts.map((p) => { const lines: PartPreview['lines'] = []; return { name: p.name, style: styleFor(p.name, lines), lines }; }), styled, loading };
   };
   /** The winning token per part and property: what the reviewer is approving for this cell. */
   const uses = (variant: string | undefined, state: string): Use[] => {
