@@ -47,12 +47,6 @@
 @layer base {
   html { font-feature-settings: "ss01", "cv11"; -webkit-font-smoothing: antialiased; }
 }
-/* Dotted canvas under previews, like a design tool's artboard. */
-.dh-canvas {
-  background-color: var(--color-sunken);
-  background-image: radial-gradient(var(--color-line) 1px, transparent 1px);
-  background-size: var(--space-4) var(--space-4);
-}
 .dh-enter { animation: dh-in var(--motion-duration-slow) var(--motion-ease-out); }
 @keyframes dh-in { from { opacity: 0; transform: translateY(var(--space-2)); } }
 

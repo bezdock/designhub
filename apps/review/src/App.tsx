@@ -21,7 +21,7 @@ import { PhoneReview, usePhone } from './views/Phone';
 import { type Picking, Repos } from './views/Repos';
 import { SignIn } from './views/SignIn';
 import { Start } from './views/Start';
-import { type LoadStep, LoadingInbox } from './views/Shell';
+import { type LoadStep, LoadingApp } from './views/Shell';
 import type { TwinMode } from './views/Twin';
 
 interface Entry { key: string; loaded: Loaded }
@@ -335,13 +335,15 @@ export function App() {
   }, [move, approve, unqueue, submit, entry, item, asking, menu, route.screen, route.view, route.name, go]);
 
 
-  if (source === undefined) return <LoadingInbox />;
+  const onBoard = route.view === 'screens' || route.view === 'components';
+  if (source === undefined) return <LoadingApp board={onBoard} />;
   if (!source) {
     // an expired session: back to the sign-in screen at this same address (/app on the website, / on an app-only install)
     if (!signingIn && !authError) { void signOut().then(() => location.assign('?signin')); return null; }
     return <SignIn {...(authError ? { error: authError } : {})} />;
   }
-  if (state === 'loading') return <LoadingInbox {...(source.mode === 'github' ? { steps } : {})} />;
+  // the board also waits for the core to read the screens; Setup has nothing to wait for
+  if (state === 'loading' || (route.view === 'screens' && head && !screens)) return <LoadingApp board={onBoard} {...(source.mode === 'github' ? { steps } : {})} />;
   if (state === 'error') {
     return (
       <div className="mx-auto w-full max-w-md px-4 py-12" role="alert">

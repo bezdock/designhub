@@ -131,3 +131,45 @@ test('signed in without a GitHub App key, Setup says where to add the repo by ha
   await expect(page.getByText(/no GitHub App key/)).toBeVisible();
   await expect(page.getByRole('link', { name: 'Add a repo' })).toHaveCount(0);
 });
+
+for (const [width, height] of [[1512, 700], [1512, 1100], [1280, 500], [390, 844], [360, 640]] as const) {
+  test(`the loading screen fills a ${width} by ${height} window, before and after the app's code arrives`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await stubGitHub(page);
+    let sendCode = () => {}, sendFiles = () => {}, sendCore = () => {};
+    const code = new Promise<void>((r) => { sendCode = r; }), files = new Promise<void>((r) => { sendFiles = r; }), core = new Promise<void>((r) => { sendCore = r; });
+    await page.route('**/assets/App-*.js', async (r) => { await code; await r.continue(); });
+    await page.route('**/git/blobs/**', async (r) => { await files; await r.fallback(); });
+    await page.route('**/designhub-core.wasm', async (r) => { await core; await r.continue(); });
+    const loader = page.getByRole('status', { name: 'Loading design folders' });
+    const fills = async () => {
+      await expect(loader).toBeVisible();
+      expect(await loader.boundingBox()).toEqual({ x: 0, y: 0, width, height });
+      expect(await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.scrollHeight])).toEqual([width, height]);
+    };
+    await page.goto('/app', { waitUntil: 'commit' });
+    await fills();
+    sendCode();
+    const steps = loader.getByRole('listitem');
+    await expect(steps).toHaveCount(4);
+    await expect(steps.last()).toContainText('Reading design files');
+    await fills();
+    // the mark and the steps sit in the middle, clear of the header
+    const [top, bottom] = [(await loader.locator('.dh-mark').boundingBox())!, (await loader.getByRole('list').boundingBox())!];
+    expect(Math.abs((top.y + bottom.y + bottom.height) / 2 - height / 2)).toBeLessThanOrEqual(1);
+    expect(top.y).toBeGreaterThan(64);
+    expect(bottom.x).toBeGreaterThanOrEqual(0);
+    expect(bottom.x + bottom.width).toBeLessThanOrEqual(width);
+    // no blank page between the last file and the board
+    sendFiles();
+    await expect(steps.last()).toContainText('2/2');
+    await fills();
+    const spaces = page.locator('nav[aria-label="Spaces"]:visible');
+    const tabs = width > 1280 ? await spaces.boundingBox() : null;
+    sendCore();
+    await expect(page.getByRole('button', { name: 'Open the ledger screen' })).toBeVisible();
+    await expect(loader).toHaveCount(0);
+    // the tabs are already where the board has them
+    if (tabs) expect(await spaces.boundingBox()).toEqual(tabs);
+  });
+}
