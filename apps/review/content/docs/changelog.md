@@ -5,6 +5,10 @@ description: What changed in DesignHub, newest first. New features in the plugin
 
 Subscribe with the [Atom feed](/changelog.xml). Releases of the plugin and CLI are on [GitHub](https://github.com/bezdock/designhub/releases).
 
+## 2027-01-01
+
+- The review app's loading screen fills the window and shows the board's own header, paper and list. It also stays until the board is ready, instead of leaving a blank page in between.
+
 ## 2026-12-31
 
 - Version 1.1.0 of the plugin, CLI and CI check, with the changes to them since 1.0.0. The CLI now installs the program behind the screen commands for macOS, Linux and Windows, on Intel and ARM.
