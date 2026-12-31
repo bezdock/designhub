@@ -130,6 +130,12 @@
 /* nothing on the desk may widen the page: wide files scroll inside their own box */
 .dh-desk { overflow-x: clip; }
 
+/* the board's paper, ruled lines with every fifth darker, for the loading screen; the board itself draws them as paths (ui/Board.tsx), which zoom faster */
+.dh-paper {
+  background-color: var(--color-desk-bg);
+  background-image: linear-gradient(to bottom, color-mix(in oklch, var(--color-desk-ink) 7%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in oklch, var(--color-desk-ink) 3.5%, transparent) 1px, transparent 1px);
+}
 /* the board under Screens and Components: the cursor of the tool in hand */
 .dh-board { cursor: default; }
 .dh-board [data-item] { cursor: pointer; }
