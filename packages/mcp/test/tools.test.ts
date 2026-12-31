@@ -108,6 +108,7 @@ describe('design_propose', () => {
     const content = { color: { 'on-badge': { $value: '{color.ink.950}' } } };
     const alone = await c('design_propose', { kind: 'tokens', name: 'themes/light', content, reason: 'badge text' });
     expect(alone.isError).toBe(true);
+    expect((await c('design_propose', { kind: 'tokens', name: 'themes/light', content, also: [{ kind: 'nope', name: 'x', content }], reason: 'x' })).text).toMatch(/^also: /);
     const r = await c('design_propose', { kind: 'tokens', name: 'themes/light', content, also: [{ kind: 'tokens', name: 'themes/dark', content }], reason: 'badge text' });
     expect(r.text).toMatch(/^rev [0-9a-f]{7} · wrote design\/tokens\/themes\/light\.tokens\.json .*\nwrote design\/tokens\/themes\/dark\.tokens\.json .*\nok$/);
   });

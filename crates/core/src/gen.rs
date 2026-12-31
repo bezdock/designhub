@@ -1000,9 +1000,7 @@ fn rn_value(d: &Design, name: &str, theme: Option<&str>) -> Option<String> {
             // React Native accepts weights in steps of 100
             let weight = w.as_f64().map(|n| (((n / 100.0).round() * 100.0).clamp(100.0, 900.0) as i64).to_string());
             // a font the app loads per weight (faces on the fontFamily token) replaces family and weight
-            let face = weight.as_ref().and_then(|w| {
-                d.follow(is_alias(&v["fontFamily"])?, theme)?.ext.as_ref()?.get("faces")?.get(w)?.as_str()
-            });
+            let face = weight.as_ref().and_then(|w| d.follow(is_alias(&v["fontFamily"])?, theme)?.ext.as_ref()?.get("faces")?.get(w)?.as_str());
             if let Some(f) = face {
                 parts.push(format!("fontFamily: {}", js(f)));
             } else {
