@@ -162,6 +162,9 @@ function CompCard({ at, k, delay, tool, label, sub, onOpen, onMove, onPick, chil
   );
 }
 
+/** The variant that shows most of a ring or bar: part full, so its track, fill and end all show. */
+const leadOf = (variants: (string | undefined)[]) => variants.find((v) => v && fillOf(v) > 0.5 && fillOf(v) < 1) ?? variants[0];
+
 /** Every variant in every state, all at one scale. A ring or a sheet, too big for a grid at its real size, is also shown whole. */
 function Matrix({ x, set, design, title, muted }: { x: Comp; set: TokenSet; design: Design; title: (t: string, s: string) => ReactNode; muted: string }) {
   const m = componentMatrix(x.c, set);
@@ -169,15 +172,16 @@ function Matrix({ x, set, design, title, muted }: { x: Comp; set: TokenSet; desi
   const shape = shapeOf(x.c), drawn = shape === 'ring' || shape === 'bar';
   const one = variants.length * m.states.length === 1;
   const hero = shape === 'ring' && !one;
-  const lead = variants.find((v) => v && ![0, 1].includes(fillOf(v)) && fillOf(v) > 0.5) ?? variants[0];
+  const lead = shape === 'ring' || shape === 'bar' ? leadOf(variants) : variants[0];
   const w = Math.floor((1100 - (hero ? 340 : 0) - 110) / m.states.length - 12), h = Math.floor((drawn ? 400 : 440) / variants.length - 34);
-  const { box, k } = useFit(w - 16, h, one ? 1.6 : 1);
-  const at = (variant: string | undefined, state: string) => <Specimen c={x.c} set={set} design={design} variant={variant} state={state} label={x.label} />;
-  const plain = (variant: string | undefined, state: string) => state !== 'default' && JSON.stringify(m.cell(variant, state)) === JSON.stringify(m.cell(variant, 'default'));
+  const { box, k, high } = useFit(w - 16, h, one ? 1.6 : 1);
+  const at = (variant: string | undefined, state: string) => <Specimen c={x.c} set={set} design={design} variant={variant} state={state} label={x.label} room={m.states.length > 1 ? 240 : 320} />;
+  const look = (variant: string | undefined, state: string) => { const { root, parts, loading } = m.cell(variant, state); return JSON.stringify([root, parts, loading]); };
+  const plain = (variant: string | undefined, state: string) => state !== 'default' && look(variant, state) === look(variant, 'default');
   const key = drawn ? m.uses(lead, 'default').filter((u) => u.part !== 'root' || u.prop === 'bg').filter((u) => ['bg', 'color', 'fg', 'fill', 'stroke'].includes(u.prop)) : [];
   return (
     <>
-      <div className="flex items-baseline justify-between">{title('Every variant and state', x.c.description ?? '')}{k !== 1 && <span className="font-mono text-code" style={{ color: muted }}>{hero ? 'left at full size, ' : ''}{hero ? 'the rest ' : ''}at {Math.round(k * 100)}%</span>}</div>
+      <div className="flex items-baseline justify-between">{title('Every variant and state', x.c.description ?? '')}{k !== 1 && <span className="font-mono text-code" style={{ color: muted }}>{hero ? 'left at full size, the rest at' : 'drawn at'} {Math.round(k * 100)}%</span>}</div>
       <div className="flex items-center gap-10">
         {hero && <div className="flex w-[300px] shrink-0 justify-center">{at(lead, 'default')}</div>}
         <div ref={box} className="grid min-w-0 flex-1 items-center gap-x-3 gap-y-1" style={{ gridTemplateColumns: `110px repeat(${m.states.length}, ${w}px)` }}>
@@ -188,7 +192,7 @@ function Matrix({ x, set, design, title, muted }: { x: Comp; set: TokenSet; desi
               <span className="font-mono text-code" style={{ color: muted }}>{v ?? x.c.name}</span>
               {m.states.map((s) => (
                 <span key={s} data-cell={`${v ?? ''}@${s}`} className="flex flex-col items-center">
-                  <Fitted k={k} w={w} h={h}>{at(v, s)}</Fitted>
+                  <Fitted k={k} w={w} h={high + 16}>{at(v, s)}</Fitted>
                   <span className="h-4 font-mono text-micro" style={{ color: muted }}>{plain(v, s) ? 'same as default' : ''}</span>
                 </span>
               ))}
@@ -217,8 +221,8 @@ function CaseBody({ part, x, set, design, head, trees, theme }: { part: Part; x:
   if (part === 'edges') {
     const odd = m.states.filter((s) => /invalid|error|loading|disabled/.test(s));
     const words = x.c.anatomy.some((a) => /^(label|title|name|text|option)\??$/.test(a)) && x.c.name !== 'input';
-    const long = !words ? undefined : x.screens.length ? `${x.label} for everyone in the group this month` : 'A longer label, to see where it wraps or gets cut';
-    const cell = (state: string, text?: string) => <Fitted k={k} w={320} h={210}><Specimen c={x.c} set={set} design={design} variant={variants[0]} state={state} label={x.label} {...(text ? { text, wide: true } : {})} /></Fitted>;
+    const long = !words ? undefined : x.label && x.screens.length ? `${x.label} for everyone in the group this month` : 'A longer label, to see where it wraps or gets cut';
+    const cell = (state: string, text?: string) => <Fitted k={k} w={320} h={210}><Specimen c={x.c} set={set} design={design} variant={/ring|bar/.test(shapeOf(x.c)) ? leadOf(variants) : variants[0]} state={state} label={x.label} room={280} {...(text ? { text, wide: true } : {})} /></Fitted>;
     return frame(<>
       {head1('Errors and edge cases', 'What it does when things go wrong, or get long.')}
       <div ref={box} className="grid grid-cols-3 gap-4">

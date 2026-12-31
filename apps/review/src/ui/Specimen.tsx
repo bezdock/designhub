@@ -5,8 +5,6 @@ import { type Cell, componentMatrix, type PartPreview } from '../lib/preview';
 import { arcPath, choiceOf, fillOf, isOpenRing, partsOf, shapeOf } from '../lib/shape';
 import { SafeSvg } from './SafeSvg';
 
-/** A phone's content width: what a component that fills its container is drawn at. */
-const WIDE = 320;
 const px = (v: CSSProperties[keyof CSSProperties] | undefined, or: number) => { const n = parseFloat(String(v ?? '')); return Number.isFinite(n) ? n : or; };
 const title = (s: string) => `${s.charAt(0).toUpperCase()}${s.slice(1).replace(/[-_]/g, ' ')}`;
 const paintIn = (s: CSSProperties | undefined, or = 'currentColor') => String(s?.color ?? s?.background ?? or);
@@ -20,10 +18,13 @@ export interface SpecimenProps {
   c: Contract; set: TokenSet; design: Design; variant: string | undefined; state: string;
   /** the words a screen gives it, when one does */
   label?: string | undefined; text?: string; wide?: boolean;
+  /** how wide a component that fills its container is drawn, in its own px */
+  room?: number;
 }
 
 /** A component drawn from its contract: the shape its parts make, in the contract's own colours, sizes and type. */
-export function Specimen(p: SpecimenProps) {
+export function Specimen({ room = 320, ...rest }: SpecimenProps) {
+  const p = { ...rest, room };
   const m = componentMatrix(p.c, p.set);
   const cell = m.cell(p.variant, p.state);
   const part = (n: string) => cell.parts.find((x) => x.name === n);
@@ -33,7 +34,7 @@ export function Specimen(p: SpecimenProps) {
   if (shape === 'choices') return <Choices {...p} cell={cell} rest={m.cell(p.variant, 'default')} />;
   if (shape === 'overlay') return <Overlay {...p} cell={cell} />;
   const Show = (x: PartPreview) => <Part key={x.name} p={p} x={x} loading={cell.loading} />;
-  if (shape === 'stack') return <span style={{ ...cell.root, display: 'flex', flexDirection: 'column', alignItems: 'stretch', gap: cell.root.gap ?? px(part('title')?.style.gap, 4), width: WIDE, textAlign: 'left' }}>{cell.parts.map(Show)}</span>;
+  if (shape === 'stack') return <span style={{ ...cell.root, display: 'flex', flexDirection: 'column', alignItems: 'stretch', gap: cell.root.gap ?? px(part('title')?.style.gap, 4), width: room, textAlign: 'left' }}>{cell.parts.map(Show)}</span>;
   if (shape === 'field') return <span style={{ ...cell.root, display: 'flex', flexDirection: 'column', alignItems: 'stretch', width: 220, textAlign: 'left' }}>{cell.parts.map(Show)}</span>;
   if (shape === 'row') {
     const lead = cell.parts.filter((x) => ['icon', 'leading', 'avatar', 'dot'].includes(x.name));
@@ -41,7 +42,7 @@ export function Specimen(p: SpecimenProps) {
     const line = part('divider');
     const words = cell.parts.filter((x) => ![...lead, ...tail].includes(x) && x !== line);
     return (
-      <span style={{ ...cell.root, display: 'flex', position: 'relative', width: WIDE, boxSizing: 'border-box', textAlign: 'left' }}>
+      <span style={{ ...cell.root, display: 'flex', position: 'relative', width: room, boxSizing: 'border-box', textAlign: 'left' }}>
         {lead.map(Show)}
         <span style={{ display: 'flex', flexDirection: 'column', flex: 1, minWidth: 0, gap: px(part('sub')?.style.gap, 0) }}>{words.map(Show)}</span>
         {tail.map(Show)}
@@ -51,7 +52,7 @@ export function Specimen(p: SpecimenProps) {
     );
   }
   return (
-    <span style={{ ...cell.root, ...(p.wide ? { maxWidth: 260, whiteSpace: 'normal', textAlign: 'center' } : { whiteSpace: 'nowrap' }) }}>
+    <span style={{ justifyContent: 'center', ...cell.root, ...(p.wide ? { maxWidth: 260, whiteSpace: 'normal', textAlign: 'center' } : { whiteSpace: 'nowrap' }) }}>
       {cell.parts.length ? cell.parts.map(Show) : p.text ?? p.label ?? title(p.c.name)}
       {cell.loading && <span aria-hidden className="dh-spinner absolute inset-0 m-auto size-3.5 rounded-full border-2 border-current border-r-transparent" style={{ color: part('label')?.style.color }} />}
     </span>
@@ -84,7 +85,7 @@ function Part({ p, x, loading = false }: { p: SpecimenProps; x: PartPreview; loa
 const GLYPH = { back: 'M15 5l-7 7 7 7', chevron: 'M9 5l7 7-7 7', round: 'M12 4a8 8 0 1 0 0 16a8 8 0 1 0 0-16', square: 'M5 5h14v14H5z', peak: 'M12 5l8 14H4z' };
 const Glyph = ({ kind, size }: { kind: keyof typeof GLYPH; size: number }) => <svg aria-hidden width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" style={{ flex: 'none' }}><path d={GLYPH[kind]} /></svg>;
 
-type Drawn = SpecimenProps & { cell: Cell };
+type Drawn = SpecimenProps & { cell: Cell; room: number };
 
 function Ring({ c, set, design, variant, state, cell }: Drawn) {
   const get = (n: string) => cell.parts.find((x) => x.name === n);
@@ -124,7 +125,7 @@ function Bar({ c, variant, state, cell, ...p }: Drawn) {
   const knob = px(mark?.style.width ?? mark?.style.minHeight, high + 8);
   const words = cell.parts.filter((x) => ![track, band, fill, mark].includes(x));
   return (
-    <span style={{ ...root, display: 'flex', flexDirection: 'column', alignItems: 'stretch', width: WIDE }}>
+    <span style={{ ...root, display: 'flex', flexDirection: 'column', alignItems: 'stretch', width: p.room }}>
       {words.length > 0 && <span style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>{words.map((x) => <Part key={x.name} p={{ c, variant, state, ...p }} x={x} />)}</span>}
       <span style={{ position: 'relative', height: Math.max(high, knob) }}>
         <span data-part="track" style={{ position: 'absolute', insetInline: 0, top: `calc(50% - ${high / 2}px)`, height: high, borderRadius: round, background: paintIn(line.style, 'color-mix(in oklch, currentColor 14%, transparent)') }} />
@@ -141,7 +142,7 @@ function Choices({ c, variant, state, cell, rest, text, label, ...p }: Drawn & {
   const bare = root.background !== undefined && root.padding === undefined && root.paddingInline === undefined;
   const glyphs = ['round', 'peak', 'square'] as const;
   return (
-    <span style={{ ...root, display: 'flex', alignItems: 'center', width: WIDE, boxSizing: 'border-box', gap: root.gap === 6 ? 4 : root.gap, ...(bare ? { padding: 4 } : {}) }}>
+    <span style={{ ...root, display: 'flex', alignItems: 'center', width: p.room, boxSizing: 'border-box', gap: root.gap === 6 ? 4 : root.gap, ...(bare ? { padding: 4 } : {}) }}>
       {[0, 1, 2].map((i) => {
         // the state is one choice's own, unless the whole set is off
         const from = i === 0 || state === 'disabled' ? cell : rest;
@@ -177,17 +178,18 @@ function Overlay({ c, set, design, variant, state, text, cell }: Drawn) {
   );
 }
 
-/** Scales every specimen inside by one amount so the largest fits `w` by `h`, and says by how much. */
+/** Scales every specimen inside by one amount so the largest fits `w` by `h`, and says by how much and how tall that makes it. */
 export function useFit(w: number, h: number, most: number) {
   const box = useRef<HTMLDivElement>(null);
-  const [k, setK] = useState(1);
+  const [fit, setFit] = useState({ k: 1, high: h });
   useLayoutEffect(() => {
     const all = [...(box.current?.querySelectorAll<HTMLElement>('[data-fit]') ?? [])];
     if (!all.length) return;
     const wide = Math.max(...all.map((e) => e.offsetWidth), 1), high = Math.max(...all.map((e) => e.offsetHeight), 1);
-    setK(Math.round(Math.min(w / wide, h / high, most) * 100) / 100);
+    const k = Math.round(Math.min(w / wide, h / high, most) * 100) / 100, drawn = Math.ceil(high * k);
+    setFit((f) => (f.k === k && f.high === drawn ? f : { k, high: drawn }));
   });
-  return { box, k };
+  return { box, ...fit };
 }
 export const Fitted = ({ k, w, h, children }: { k: number; w: number; h: number; children: ReactNode }) => (
   <span className="flex items-center justify-center" style={{ width: w, height: h }}>
