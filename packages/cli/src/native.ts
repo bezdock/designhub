@@ -37,7 +37,8 @@ export function nativePath(): string | undefined {
 }
 
 export const MISSING = `the screen commands need the designhub-native binary, which npm installs as ${platformPackage()}.
-Reinstall without --no-optional (or --omit=optional), or set DESIGNHUB_NATIVE to the binary's path.`;
+If you installed with --no-optional or --omit=optional, reinstall without it. If npm has no such package for this release, update
+@bezdock/designhub, or build it from the repo (cargo build --release -p designhub-cli) and set DESIGNHUB_NATIVE to its path.`;
 
 export function runNative(args: string[], opts: { input?: string; capture?: boolean } = {}): SpawnSyncReturns<string> {
   const bin = nativePath();
