@@ -51,6 +51,17 @@ describe('review decisions', () => {
     expect(buildManifest(parseDesign(after)).pending).toBe(11);
   });
 
+  it('keeps a token\'s motion preset through approval and rejection', () => {
+    const p = 'design/tokens/motion.tokens.json';
+    const j = JSON.parse(files[p]!);
+    j.motion.transition.push.$extensions.designhub = { preset: 'push', status: 'in_review', by: 'agent' };
+    const src = { ...files, [p]: JSON.stringify(j) };
+    const item = reviewItems(parseDesign(src, all)).find((i) => i.token === 'motion.transition.push')!;
+    const ext = (f: Record<string, string>) => JSON.parse(f[p]!).motion.transition.push.$extensions.designhub;
+    expect(ext(applyDecision(src, item, { action: 'approve' }, 'akhiakl', '2026-11-30'))).toEqual({ preset: 'push', status: 'approved', by: 'akhiakl' });
+    expect(ext(applyDecision(src, item, { action: 'reject', note: 'Too slow.' }, 'akhiakl', '2026-11-30'))).toMatchObject({ preset: 'push', status: 'draft' });
+  });
+
   it('approves a screen and picks a variant in one commit', () => {
     const base = applyDecision(files, find('design/screens/ledgers.screen'), { action: 'approve' }, 'akhiakl', '2026-11-30');
     expect(base['design/screens/ledgers.screen']).toMatch(/^  status approved by=akhiakl$/m);

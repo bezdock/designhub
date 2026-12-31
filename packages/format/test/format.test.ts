@@ -85,6 +85,52 @@ describe('tokens', () => {
   });
 });
 
+describe('one mistake, one finding', () => {
+  const check = (root: string) => errors(validateDesign(loadDesign(root), { drift: false })) as { path: string; rule: string; msg: string }[];
+  const edit = (p: string, f: (j: any) => void) => { const root = fixtureCopy(); const j = readJson(root, p); f(j); writeJson(root, p, j); return check(root); };
+  const COLOR = 'design/tokens/color.tokens.json';
+
+  it('reports a broken alias on the token that holds it, not on everything that leads to it', () => {
+    const vs = edit(COLOR, (j) => { j.color.ink['950'] = { $value: '{color.nope}' }; });
+    expect(vs).toEqual([expect.objectContaining({ path: COLOR, rule: 'token-alias', msg: 'color.ink.950: unknown token {color.nope} (from color.ink.950)' })]);
+  });
+  it('reports a cycle once', () => {
+    const vs = edit('design/tokens/space.tokens.json', (j) => { j.space.a = { $value: '{space.b}' }; j.space.b = { $value: '{space.a}' }; j.space.c = { $value: '{space.b}' }; });
+    expect(vs.map((v) => v.msg)).toEqual(['space.a: alias cycle: space.a -> space.b -> space.a']);
+  });
+  it('reports a bad value once, without contrast findings made from it', () => {
+    const vs = edit(COLOR, (j) => { j.color.ink['950'].$value = { colorSpace: 'okclh', components: [0.2, 0, 0] }; });
+    expect(vs.map((v) => [v.path, v.rule])).toEqual([[COLOR, 'token-value']]);
+  });
+  it('reports only the file that is not JSON', () => {
+    const root = fixtureCopy();
+    writeFileSync(join(root, COLOR), '{ "color": { ');
+    expect(checkPaths(root).filter((v) => v.severity === 'error').map((v) => [v.path, v.rule])).toEqual([[COLOR, 'json']]);
+  });
+  it('says what is wrong in a file\'s designhub block', () => {
+    const vs = edit(COLOR, (j) => { j.$extensions.designhub.pairs = [['color.text.default']]; });
+    expect(vs.find((v) => v.rule === 'status')?.msg).toMatch(/^invalid \$extensions\.designhub: pairs\.0/);
+  });
+});
+
+describe('type scale', () => {
+  const warns = (sizes: number[]) => {
+    const type = Object.fromEntries(sizes.map((n, i) => [`s${i}`, { $value: { fontFamily: ['Karla'], fontWeight: 400, fontSize: { value: n, unit: 'px' }, lineHeight: 1.4 } }]));
+    const d = parseDesign({ 'design/tokens/type.tokens.json': JSON.stringify({ type: { $type: 'typography', ...type }, $extensions: { designhub: { status: 'draft', by: 'agent' } } }) });
+    return validateDesign(d, { drift: false }).some((v) => v.rule === 'type-scale');
+  };
+  it('accepts app and web scales, whose steps widen as they grow', () => {
+    expect(warns([11, 12, 13, 15, 17, 20, 24, 30, 52, 76])).toBe(false); // a React Native app
+    expect(warns([11, 12, 13, 15, 16, 17, 20, 22, 28, 34])).toBe(false); // iOS text styles
+    expect(warns([11, 12, 14, 16, 22, 24, 28, 32, 36, 45, 57])).toBe(false); // Material 3
+    expect(warns([12, 14, 16, 24, 32, 48, 64])).toBe(false);
+    expect(warns([14, 16, 18, 24, 40])).toBe(false);
+  });
+  it('warns about a size squeezed in between two steps', () => {
+    expect(warns([14, 18, 19, 25, 33])).toBe(true);
+  });
+});
+
 describe('contrast', () => {
   it('computes APCA and WCAG', () => {
     const c = contrast('#000000', '#ffffff');

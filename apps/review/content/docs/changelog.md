@@ -5,6 +5,13 @@ description: What changed in DesignHub, newest first. New features in the plugin
 
 Subscribe with the [Atom feed](/changelog.xml). Releases of the plugin and CLI are on [GitHub](https://github.com/bezdock/designhub/releases).
 
+## 2026-12-31
+
+- `design_propose` takes several changes at once and checks them together, so a new color can go into every theme and a contrast pair can come with its tokens.
+- `null` in a proposal also removes a file's contrast pairs and a token's own fields, and a motion preset stays when its token is approved.
+- One mistake is reported once, on the token or file that holds it, instead of on everything that refers to it.
+- The type scale warning accepts scales whose steps widen as they grow, as most app and web scales do.
+
 ## 2026-12-29
 
 - Lines between screens run in the gaps between them, so they no longer cross screens, titles or labels. Point at a screen, or hold it on a phone, to follow only its own links.

@@ -4,7 +4,7 @@ import { items, type Design } from './load.js';
 import { buildManifest, GENERATOR_VERSION, manifestJson } from './manifest.js';
 import { type ColorValue, type Contract, MANIFEST_MAX_BYTES, Manifest, type Pair, TOKEN_TYPES, type TokenType } from './schema.js';
 import { checkSvg } from './svg.js';
-import { aliasTarget, containsAlias, flattenFile, isAlias, resolveToken, type Token, type TokenSet, tokenSet } from './tokens.js';
+import { aliasesIn, AliasError, aliasTarget, containsAlias, flattenFile, isAlias, resolveToken, type Token, type TokenSet, tokenSet } from './tokens.js';
 import { utf8Bytes, type Violation } from './violation.js';
 
 export const BRAND_MAX_LINES = 60;
@@ -38,8 +38,15 @@ export function validateDesign(design: Design, opts: ValidateOptions = {}): Viol
   const push = (v: Violation) => out.push(v);
   const exists = design.exists;
 
+  // With a token file that is not JSON, every reference to its tokens looks broken in every other file.
+  // Report the file and leave the reference checks until it parses.
+  const unreadable = design.problems.some((p) => p.rule === 'json' && /\/tokens\//.test(p.path));
+
   /* tokens: shape, types */
   const all: Token[] = [];
+  /** tokens reported for their own value: whatever uses them is not reported again */
+  const invalid = new Set<string>();
+  const id = (t: Token) => `${t.file}#${t.name}`;
   for (const f of design.tokenFiles) {
     for (const t of flattenFile(f, out)) {
       all.push(t);
@@ -49,8 +56,10 @@ export function validateDesign(design: Design, opts: ValidateOptions = {}): Viol
         continue;
       }
       const r = TOKEN_TYPES[t.type].safeParse(t.value);
-      if (!r.success) push({ path: t.file, rule: 'token-value', severity: 'error', msg: `${t.name}: ${r.error.issues[0]?.message ?? 'invalid'} for $type ${t.type}` });
-      else if (t.type === 'color' && (t.value as ColorValue).colorSpace !== 'oklch') {
+      if (!r.success) {
+        invalid.add(id(t));
+        push({ path: t.file, rule: 'token-value', severity: 'error', msg: `${t.name}: ${r.error.issues[0]?.message ?? 'invalid'} for $type ${t.type}` });
+      } else if (t.type === 'color' && (t.value as ColorValue).colorSpace !== 'oklch') {
         push({ path: t.file, rule: 'token-oklch', severity: 'warn', msg: `${t.name} uses ${(t.value as ColorValue).colorSpace}`, fix: 'store colors in oklch' });
       }
       if (t.override?.status === 'approved' && t.override.by === 'agent') {
@@ -63,6 +72,8 @@ export function validateDesign(design: Design, opts: ValidateOptions = {}): Viol
   const themes = design.themes.length ? design.themes : [undefined];
   const themeNames = new Map<string, Set<string>>();
   const sets = new Map<string | undefined, ReturnType<typeof tokenSet>>();
+  // A broken alias is one mistake, however many tokens and themes lead to it: report it on the token that holds it.
+  const broken = new Map<string, { path: string; msg: string; themes: string[] }>();
   for (const theme of themes) {
     const set = tokenSet(design, theme, theme === themes[0] ? out : []);
     sets.set(theme, set);
@@ -71,16 +82,26 @@ export function validateDesign(design: Design, opts: ValidateOptions = {}): Viol
       if (theme !== themes[0] && !t.theme && !containsAlias(t.value)) continue;
       try {
         const r = resolveToken(set, t.name);
-        if (t.type && r.type && t.type !== r.type) {
+        const next = isAlias(t.value) ? set.get(aliasTarget(t.value)) : undefined;
+        // when the next token in the chain claims the same type, the mismatch is further along and reported there
+        if (t.type && r.type && t.type !== r.type && next?.type !== t.type) {
           push({ path: t.file, rule: 'token-alias-type', severity: 'error', msg: `${t.name} is ${t.type} but resolves to ${r.type}` });
         }
       } catch (e) {
-        push({ path: t.file, rule: 'token-alias', severity: 'error', msg: `${t.name}: ${(e as Error).message}${theme ? ` [${theme}]` : ''}` });
+        if (unreadable || (e as AliasError).source !== t.name) continue;
+        const msg = `${t.name}: ${(e as Error).message}`;
+        const seen = broken.get(`${t.file}|${msg}`);
+        if (seen) seen.themes.push(theme!);
+        else broken.set(`${t.file}|${msg}`, { path: t.file, msg, themes: theme ? [theme] : [] });
       }
     }
   }
+  for (const b of broken.values()) {
+    const some = b.themes.length && b.themes.length < themes.length;
+    push({ path: b.path, rule: 'token-alias', severity: 'error', msg: `${b.msg}${some ? ` [${b.themes.join(', ')}]` : ''}` });
+  }
   const [firstTheme, ...rest] = [...themeNames.keys()];
-  for (const th of rest) {
+  for (const th of unreadable ? [] : rest) {
     const a = themeNames.get(firstTheme!)!;
     const b = themeNames.get(th)!;
     for (const n of a) if (!b.has(n)) push({ path: `design/tokens/themes/${th}.tokens.json`, rule: 'theme-parity', severity: 'error', msg: `missing ${n} (defined in ${firstTheme})` });
@@ -91,6 +112,8 @@ export function validateDesign(design: Design, opts: ValidateOptions = {}): Viol
     for (const pair of f.meta?.pairs ?? []) {
       for (const [theme, set] of sets) {
         const where = (fg: string, bg: string) => `${fg} on ${bg}${theme ? ` [${theme}]` : ''}`;
+        const { fg, bg, over } = pairParts(pair);
+        if ([fg, bg, over].some((n) => n && uses(set, n, (t) => invalid.has(id(t))))) continue;
         try {
           const r = pairContrast(set, pair);
           if (!r) continue;
@@ -102,7 +125,8 @@ export function validateDesign(design: Design, opts: ValidateOptions = {}): Viol
             });
           }
         } catch (e) {
-          const { fg, bg } = pairParts(pair);
+          // a broken alias inside one of the tokens is reported on that token
+          if (unreadable || (e instanceof AliasError && e.source)) continue;
           push({ path: f.path, rule: 'contrast', severity: 'error', msg: `pair ${fg}/${bg}: ${(e as Error).message}` });
         }
       }
@@ -129,8 +153,10 @@ export function validateDesign(design: Design, opts: ValidateOptions = {}): Viol
     // a scale may skip steps (display sizes often do): compare each gap as a whole number of base steps
     const base = [...ratios].sort((x, y) => x - y)[Math.floor(ratios.length / 2)]!;
     const steps = ratios.map((r) => r ** (1 / Math.max(1, Math.round(Math.log(r) / Math.log(base)))));
-    const spread = Math.max(...steps) - Math.min(...steps);
-    if (spread > 0.2) {
+    // App and web scales widen as they grow (a pixel or two between small sizes, a third between headings), which is
+    // fine. A step that is much tighter than the one before it is a size squeezed into the scale.
+    const squeeze = Math.max(...steps.slice(1).map((s, i) => steps[i]! - s));
+    if (squeeze > 0.2) {
       const typeFile = design.tokenFiles.find((f) => f.group === 'type')?.path ?? design.tokenFiles[0]!.path;
       push({ path: typeFile, rule: 'type-scale', severity: 'warn', msg: `font sizes ${sizes.join('/')} use inconsistent steps (ratios ${ratios.map((r) => r.toFixed(2)).join(', ')})`, fix: 'derive sizes from one ratio' });
     }
@@ -140,7 +166,8 @@ export function validateDesign(design: Design, opts: ValidateOptions = {}): Viol
   const base = sets.get(themes[0]) ?? new Map<string, Token>();
   for (const c of design.contracts) {
     if (!c.data) continue;
-    out.push(...validateContract(c.path, c.name, c.data, base, c.inherited ? () => true : exists));
+    const vs = validateContract(c.path, c.name, c.data, base, c.inherited ? () => true : exists);
+    out.push(...(unreadable ? vs.filter((v) => v.rule !== 'contract-token') : vs));
   }
 
   /* flows */
@@ -196,13 +223,22 @@ export function validateDesign(design: Design, opts: ValidateOptions = {}): Viol
     }
     const bytes = utf8Bytes(JSON.stringify(design.manifestRaw));
     if (bytes > MANIFEST_MAX_BYTES) push({ path: 'design/manifest.json', rule: 'manifest-size', severity: 'error', msg: `${bytes} B > ${MANIFEST_MAX_BYTES} B` });
-    if (opts.drift !== false) {
+    // a file that does not parse changes the counts too, and it is already reported
+    if (opts.drift !== false && !design.problems.some((p) => p.rule === 'json')) {
       if (r.success && manifestJson(buildManifest(design)) !== manifestJson(r.data)) {
         push({ path: 'design/manifest.json', rule: 'manifest-drift', severity: 'error', msg: 'out of date', fix: 'run designhub build' });
       }
     }
   }
   return dedupe(out);
+}
+
+/** Does a token, or anything it refers to, match? */
+function uses(set: TokenSet, name: string, match: (t: Token) => boolean, seen = new Set<string>()): boolean {
+  const t = set.get(name);
+  if (!t || seen.has(name)) return false;
+  seen.add(name);
+  return match(t) || aliasesIn(t.value).some((n) => uses(set, n, match, seen));
 }
 
 export function validateContract(path: string, fileName: string, c: Contract, set: Map<string, Token>, exists: (p: string) => boolean): Violation[] {

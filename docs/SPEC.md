@@ -164,7 +164,7 @@ Stateless, local stdio server bundled in the plugin. Reads and writes the workin
 | `design_icon` | `name`, `format: svg \| jsx \| ref` | SVG body, or just the import path (`ref`, ~10 tokens) |
 | `design_flow` | `name` | nodes and edges |
 | `design_find` | `query` | top 5 matches across tokens, components, icons with one-line summaries |
-| `design_propose` | `kind`, `name`, `content`, `reason` | writes file as `draft` or `in_review`, validates, runs checks, returns violations |
+| `design_propose` | `kind`, `name`, `content`, `reason`, `also?` | writes file as `draft` or `in_review`, validates, runs checks, returns violations |
 | `design_check` | `paths?` | anti-slop and contract violations for code or `design/` items |
 
 Rules: outputs are compact text, never pretty JSON; every response states `rev` so the agent can skip repeats; `design_propose` refuses `approved` status; no tool returns `generated/`.

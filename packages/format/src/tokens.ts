@@ -24,12 +24,12 @@ export const cssVar = (name: string) => `--${name.replace(/\./g, '-')}`;
 export const isAlias = (v: unknown): v is string => typeof v === 'string' && ALIAS_RE.test(v);
 export const aliasTarget = (v: string) => ALIAS_RE.exec(v)![1]!;
 
-export function containsAlias(v: unknown): boolean {
-  if (isAlias(v)) return true;
-  if (Array.isArray(v)) return v.some(containsAlias);
-  if (v && typeof v === 'object') return Object.values(v).some(containsAlias);
-  return false;
+/** Names of the tokens a value refers to, at any depth. */
+export function aliasesIn(v: unknown): string[] {
+  if (isAlias(v)) return [aliasTarget(v)];
+  return v && typeof v === 'object' ? Object.values(v).flatMap(aliasesIn) : [];
 }
+export const containsAlias = (v: unknown): boolean => aliasesIn(v).length > 0;
 
 /** Flatten one DTCG file into tokens; group $type is inherited. */
 export function flattenFile(f: TokenFileEntry, problems: Violation[] = []): Token[] {
@@ -96,11 +96,19 @@ export function tokenSet(design: Design, theme: string | undefined = design.them
 
 export interface Resolved { type?: TokenType; value: unknown }
 
-/** Resolve aliases deeply. Throws on missing targets or cycles. */
+/** A reference that leads nowhere. `source` is the token that holds it, which may be several aliases away from the one being resolved. */
+export class AliasError extends Error {
+  constructor(message: string, readonly source?: string) { super(message); }
+}
+
+/** Resolve aliases deeply. Throws an AliasError on missing targets or cycles. */
 export function resolveToken(set: TokenSet, name: string, seen: string[] = []): Resolved {
-  if (seen.includes(name)) throw new Error(`alias cycle: ${[...seen, name].join(' -> ')}`);
+  if (seen.includes(name)) {
+    const cycle = seen.slice(seen.indexOf(name));
+    throw new AliasError(`alias cycle: ${[...cycle, name].join(' -> ')}`, [...cycle].sort()[0]);
+  }
   const t = set.get(name);
-  if (!t) throw new Error(`unknown token {${name}}${seen.length ? ` (from ${seen.at(-1)})` : ''}`);
+  if (!t) throw new AliasError(`unknown token {${name}}${seen.length ? ` (from ${seen.at(-1)})` : ''}`, seen.at(-1));
   const chain = [...seen, name];
   if (isAlias(t.value)) {
     const r = resolveToken(set, aliasTarget(t.value), chain);
