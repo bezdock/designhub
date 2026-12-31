@@ -23,7 +23,7 @@ const quiet = 'h-9 shrink-0 rounded-control border border-line px-3 text-body-sm
 
 function detail({ repo, open, waiting, pull }: RepoRow) {
   if (repo.archived) return 'Archived on GitHub, so it can\'t be reviewed';
-  if (!open) return `No design/ on ${repo.defaultBranch} or an open pull request`;
+  if (!open) return 'No design/ yet';
   return pull ? `design/ is on pull request ${pull}, not on ${repo.defaultBranch} yet` : `design/ on ${repo.defaultBranch}`;
 }
 
@@ -32,22 +32,21 @@ export function Repos({ rows, demo, chooseUrl, picking, checking, onChoose, onCh
   rows: RepoRow[]; demo: boolean; chooseUrl?: string; picking?: Picking; checking: boolean; onChoose: () => void; onCheck: () => void; onOpen: (key: string) => void;
 }) {
   const [all, setAll] = useState(false);
-  const rank = (r: RepoRow) => (r.added ? 0 : r.open ? 1 : r.repo.archived ? 3 : 2);
+  // what someone just added comes first, then what they can open
+  const rank = (r: RepoRow) => (r.added ? 0 : 4) + (r.open ? 0 : r.repo.archived ? 2 : 1);
   const sorted = rows.toSorted((a, b) => rank(a) - rank(b));
   const must = sorted.filter((r) => r.added || r.open).length;
   const shown = all ? sorted : sorted.slice(0, Math.max(SHOWN, must));
   return (
     <section aria-labelledby="repos" className="mt-5 overflow-hidden rounded-sheet border border-line bg-panel/75 shadow-lg shadow-edge backdrop-blur-xl">
-      <div className="flex items-start gap-3 p-4">
-        <div className="min-w-0 flex-1">
-          <h2 id="repos" className="text-body-lg font-semibold text-ink">Repos</h2>
-          <p className="mt-1 text-body text-ink-muted">{demo ? 'The demo runs on a sample repo. Sign in with GitHub to add your own.' : 'DesignHub reads only the repos you choose on GitHub.'}</p>
-        </div>
+      <div className="grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1 p-4">
+        <h2 id="repos" className="text-body-lg font-semibold text-ink">Repos</h2>
         {demo ? <a href="?signin" className={`${primary} pl-3.5`}>Sign in</a>
           : chooseUrl && <a href={chooseUrl} target="_blank" rel="noopener" onClick={onChoose} className={primary}><Icon name="plus" size={16} />Add a repo</a>}
+        <p className="col-span-2 text-body text-ink-muted">{demo ? 'The demo runs on a sample repo. Sign in with GitHub to add your own.' : 'DesignHub reads only the repos you choose on GitHub.'}</p>
       </div>
       {!demo && !chooseUrl && (
-        <p className="px-4 pb-4 text-body-sm text-ink-muted">
+        <p className="max-w-3xl px-4 pb-4 text-body-sm text-ink-muted">
           This server has no GitHub App key, so it can't open GitHub's repo list for you. On GitHub, open Settings, then Applications (GitHub Apps in an organization), press Configure next to your DesignHub app and add the repo.{' '}
           <a className="underline hover:text-ink" href="/docs/self-hosting#create-the-github-app">Add the key</a>
         </p>
@@ -77,11 +76,11 @@ export function Repos({ rows, demo, chooseUrl, picking, checking, onChoose, onCh
         })}
       </ol>
       {!demo && (
-        <div className="flex items-center gap-3 border-t border-line px-4 py-3">
-          <p className="min-w-0 flex-1 text-body-sm text-ink-muted">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2.5 border-t border-line px-4 py-3">
+          <p className="min-w-36 flex-1 text-body-sm text-ink-muted">
             {!rows.length ? 'No repos yet. Add one, then ask your agent for a screen in it.'
-              : must < rows.length ? 'A repo without design/ opens here after its first design pull request. The steps below get you there.'
-                : 'Changed something on GitHub? Check again.'}
+              : rows.some((r) => !r.open && !r.repo.archived) ? 'A repo without design/ opens here after its first design pull request. The steps below get you there.'
+                : 'Changed something on GitHub?'}
           </p>
           {shown.length < sorted.length && <button type="button" onClick={() => setAll(true)} className={quiet}>Show {sorted.length - shown.length} more</button>}
           <button type="button" disabled={checking} onClick={onCheck} className={quiet}>Check again</button>
