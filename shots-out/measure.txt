@@ -1,0 +1,60 @@
+1-menu p360 light {"overflow":0,"cut":0,"low":[],"small":[]}
+status after click: Choose the repos on GitHub and press Save there. They show up here when you come back to this tab.
+2-after-click p360 light {"overflow":0,"cut":0,"low":[],"small":[]}
+3-nothing-new p360 light {"overflow":0,"cut":0,"low":[],"small":[]}
+4-just-added p360 light {"overflow":0,"cut":0,"low":[],"small":[]}
+5-opened p360 light {"overflow":0,"cut":0,"low":[],"small":[]}
+6-empty p360 light {"overflow":0,"cut":0,"low":[],"small":[]}
+7-many p360 light {"overflow":0,"cut":0,"low":[],"small":[]}
+8-no-key p360 light {"overflow":0,"cut":0,"low":[],"small":[]}
+9-demo p360 light {"overflow":0,"cut":0,"low":[],"small":[]}
+1-menu p360 dark {"overflow":0,"cut":0,"low":[],"small":[]}
+status after click: Choose the repos on GitHub and press Save there. They show up here when you come back to this tab.
+2-after-click p360 dark {"overflow":0,"cut":0,"low":[],"small":[]}
+3-nothing-new p360 dark {"overflow":0,"cut":0,"low":[],"small":[]}
+4-just-added p360 dark {"overflow":0,"cut":0,"low":[],"small":[]}
+5-opened p360 dark {"overflow":0,"cut":0,"low":[],"small":[]}
+6-empty p360 dark {"overflow":0,"cut":0,"low":[],"small":[]}
+7-many p360 dark {"overflow":0,"cut":0,"low":[],"small":[]}
+8-no-key p360 dark {"overflow":0,"cut":0,"low":[],"small":[]}
+9-demo p360 dark {"overflow":0,"cut":0,"low":[],"small":[]}
+1-menu p390 light {"overflow":0,"cut":0,"low":[],"small":[]}
+status after click: Choose the repos on GitHub and press Save there. They show up here when you come back to this tab.
+2-after-click p390 light {"overflow":0,"cut":0,"low":[],"small":[]}
+3-nothing-new p390 light {"overflow":0,"cut":0,"low":[],"small":[]}
+4-just-added p390 light {"overflow":0,"cut":0,"low":[],"small":[]}
+5-opened p390 light {"overflow":0,"cut":0,"low":[],"small":[]}
+6-empty p390 light {"overflow":0,"cut":0,"low":[],"small":[]}
+7-many p390 light {"overflow":0,"cut":0,"low":[],"small":[]}
+8-no-key p390 light {"overflow":0,"cut":0,"low":[],"small":[]}
+9-demo p390 light {"overflow":0,"cut":0,"low":[],"small":[]}
+1-menu p390 dark {"overflow":0,"cut":0,"low":[],"small":[]}
+status after click: Choose the repos on GitHub and press Save there. They show up here when you come back to this tab.
+2-after-click p390 dark {"overflow":0,"cut":0,"low":[],"small":[]}
+3-nothing-new p390 dark {"overflow":0,"cut":0,"low":[],"small":[]}
+4-just-added p390 dark {"overflow":0,"cut":0,"low":[],"small":[]}
+5-opened p390 dark {"overflow":0,"cut":0,"low":[],"small":[]}
+6-empty p390 dark {"overflow":0,"cut":0,"low":[],"small":[]}
+7-many p390 dark {"overflow":0,"cut":0,"low":[],"small":[]}
+8-no-key p390 dark {"overflow":0,"cut":0,"low":[],"small":[]}
+9-demo p390 dark {"overflow":0,"cut":0,"low":[],"small":[]}
+1-menu d1440 light {"overflow":0,"cut":0,"low":[],"small":[]}
+status after click: Choose the repos on GitHub and press Save there. They show up here when you come back to this tab.
+2-after-click d1440 light {"overflow":0,"cut":0,"low":[],"small":[]}
+3-nothing-new d1440 light {"overflow":0,"cut":0,"low":[],"small":[]}
+4-just-added d1440 light {"overflow":0,"cut":0,"low":[],"small":[]}
+5-opened d1440 light {"overflow":0,"cut":0,"low":[],"small":[]}
+6-empty d1440 light {"overflow":0,"cut":0,"low":[],"small":[]}
+7-many d1440 light {"overflow":0,"cut":0,"low":[],"small":[]}
+8-no-key d1440 light {"overflow":0,"cut":0,"low":[],"small":[]}
+9-demo d1440 light {"overflow":0,"cut":0,"low":[],"small":[]}
+1-menu d1440 dark {"overflow":0,"cut":0,"low":[],"small":[]}
+status after click: Choose the repos on GitHub and press Save there. They show up here when you come back to this tab.
+2-after-click d1440 dark {"overflow":0,"cut":0,"low":[],"small":[]}
+3-nothing-new d1440 dark {"overflow":0,"cut":0,"low":[],"small":[]}
+4-just-added d1440 dark {"overflow":0,"cut":0,"low":[],"small":[]}
+5-opened d1440 dark {"overflow":0,"cut":0,"low":[],"small":[]}
+6-empty d1440 dark {"overflow":0,"cut":0,"low":[],"small":[]}
+7-many d1440 dark {"overflow":0,"cut":0,"low":[],"small":[]}
+8-no-key d1440 dark {"overflow":0,"cut":0,"low":[],"small":[]}
+9-demo d1440 dark {"overflow":0,"cut":0,"low":[],"small":[]}
