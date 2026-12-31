@@ -110,7 +110,7 @@ test('signed in, a repo added on GitHub joins the list without a reload', async 
   await back();
   const list = page.getByRole('list', { name: 'Repos DesignHub can read' });
   await expect(list.getByRole('listitem').filter({ hasText: 'acme/scale-app' })).toContainText('design/ is on pull request 2, not on main yet');
-  await expect(list.getByRole('listitem').filter({ hasText: 'acme/notes' })).toContainText('No design/ on main');
+  await expect(list.getByRole('listitem').filter({ hasText: 'acme/notes' })).toContainText('No design/ yet');
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
   await list.getByRole('button', { name: 'Open scale-app' }).click();
   await expect(page.getByRole('button', { name: /scale-app/ })).toBeVisible();

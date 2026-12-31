@@ -101,7 +101,7 @@ export class GitHubSource implements Source {
       return { ...reached, systems: systems(await this.proposedDirs(ref).catch(() => []), true) };
     });
     return {
-      repos: repos.filter((r) => chosen || r.systems.length).toSorted((a, b) => a.name.localeCompare(b.name)),
+      repos: repos.filter((r) => chosen || r.systems.length).toSorted((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true })),
       ...(slug && /^[\w-]+$/.test(slug) ? { chooseUrl: `https://github.com/apps/${slug}/installations/new` } : {}),
     };
   }
