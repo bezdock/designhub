@@ -2,6 +2,7 @@ import { flattenFile, pairContrast, pairParts } from '@designhub/format/core';
 import { type CSSProperties, type ReactNode, useMemo, useState } from 'react';
 import type { ScreenInfo } from '../lib/core';
 import { type Design, resolveCss, themeSets, type TokenSet } from '../lib/model';
+import { paintOf } from '../lib/paint';
 import { textOf, type Tree } from '../lib/twin';
 import { chip, mono } from '../ui/Desk';
 import { Guide, GuideBlock, type Theme, usePreview } from '../ui/Guide';
@@ -49,8 +50,8 @@ export function BrandPage({ design, files, base, trees, screens, onScreen, phone
   const home = Object.values(trees).flatMap((t) => t.nodes).find((n) => n.kind === 'tab' && n.args.includes('selected'))?.args.find((a) => a.startsWith('icon='))?.slice(5);
   const icon = design.icons.find((i) => i.name === home) ?? design.icons[0];
   const stamp = /"([^"]+)"/.exec(b.metaphor)?.[1];
-  const sans = tok('type.family.sans') ?? 'system-ui';
-  const monoF = tok('type.family.mono') ?? 'ui-monospace';
+  const own = paintOf(design, set);
+  const { sans, mono: monoF } = own;
   const fixtures = useMemo(() => Object.entries(files).filter(([p]) => p.startsWith('design/fixtures/')).map(([, t]) => t).join('\n'), [files]);
   const amounts = useMemo(() => [...new Set(fixtures.match(/[€$£¥₹]\s?\d[\d,]*\.\d{2}/g) ?? [])], [fixtures]);
   // a row from the app's sample data that carries the stamp's word, for the specimen
@@ -107,12 +108,12 @@ export function BrandPage({ design, files, base, trees, screens, onScreen, phone
   const block = (id: string, title: string, lead: string, path: string, st: ReturnType<typeof statusChip>, children: ReactNode) => (
     <GuideBlock preview={preview} id={id} title={title} lead={lead} where={path} paths={[path]} files={files} status={st} items={[]} queued={new Set()} can={false} onApprove={() => undefined} onAsk={() => undefined} phone={phone}>{children}</GuideBlock>
   );
-  const ink = tok('color.text.default'), muted = tok('color.text.muted'), paper = tok('color.surface.default'), action = tok('color.action.primary'), onAction = tok('color.text.on-action'), rule = tok('color.border.default');
+  const ink = own.ink.css, muted = own.muted.css, paper = own.paper.css, action = own.action.css, onAction = own.onAction.css, rule = own.rule.css, focus = own.focus?.css;
   const Mark = ({ size, s = set }: { size: number; s?: TokenSet }) => (
-    <span className="flex shrink-0 items-center justify-center" style={{ width: size, height: size, borderRadius: size * 0.26, background: tok('color.action.primary', s), color: tok('color.text.on-action', s) }}>{icon && <SafeSvg svg={icon.svg} size={Math.round(size * 0.5)} />}</span>
+    <span className="flex shrink-0 items-center justify-center" style={{ width: size, height: size, borderRadius: size * 0.26, background: paintOf(design, s).action.css, color: paintOf(design, s).onAction.css }}>{icon && <SafeSvg svg={icon.svg} size={Math.round(size * 0.5)} />}</span>
   );
   const Word = ({ size, s = set }: { size: number; s?: TokenSet }) => (
-    <span className="flex items-center" style={{ gap: size * 0.3, fontFamily: sans, color: tok('color.text.default', s) }}><Mark size={size} s={s} /><span style={{ fontSize: size * 0.72, fontWeight: 600, letterSpacing: '-0.02em' }}>{b.name}</span></span>
+    <span className="flex items-center" style={{ gap: size * 0.3, fontFamily: sans, color: paintOf(design, s).ink.css }}><Mark size={size} s={s} /><span style={{ fontSize: size * 0.72, fontWeight: 600, letterSpacing: '-0.02em' }}>{b.name}</span></span>
   );
   const H = ({ t, s }: { t: string; s: string }) => <div className="mb-4 flex flex-wrap items-baseline gap-x-2.5 gap-y-1"><span className="font-semibold">{t}</span><span className="text-desk-muted">{s}</span></div>;
   const paperRules = { backgroundImage: `linear-gradient(to bottom, color-mix(in oklch, ${rule} 45%, transparent) 1px, transparent 1px)`, backgroundSize: '100% 40px' };
@@ -122,7 +123,7 @@ export function BrandPage({ design, files, base, trees, screens, onScreen, phone
       lead={`Who ${b.name || 'the app'} is, how it talks and what it never does, read from brand.md and brief.md. Switch any section to File to see the lines it reads.`}
       sections={sections.map((s) => ({ ...s, tone: tones[(s.id === 'goals' ? briefSt : brandSt)?.tone ?? 'muted'] }))}>
       <div className="dh-rise relative -mt-6 overflow-hidden rounded-2xl border border-desk-rule" style={{ background: paper, color: ink, ...paperRules }}>
-        <span aria-hidden className="absolute inset-y-0 left-6 w-px" style={{ background: `color-mix(in oklch, ${tok('color.danger')} 30%, transparent)` }} />
+        <span aria-hidden className="absolute inset-y-0 left-6 w-px" style={{ background: `color-mix(in oklch, ${own.danger?.css ?? action} 30%, transparent)` }} />
         <div className={`relative flex flex-col gap-5 ${phone ? 'p-6' : 'px-12 py-10'}`}>
           <Word size={phone ? 44 : 60} />
           <p className="m-0 max-w-[520px] text-lede" style={{ color: muted, fontFamily: sans }}>{b.tagline}</p>
@@ -139,9 +140,9 @@ export function BrandPage({ design, files, base, trees, screens, onScreen, phone
       {block('identity', 'Identity', b.metaphor ? `The name, the mark and the one stamp. The metaphor is ${b.metaphor.charAt(0).toLowerCase()}${b.metaphor.slice(1)}` : 'The name, the mark and the stamp.', 'design/brand.md', brandSt, <>
         <H t="Wordmark" s="The name beside the mark, on paper and on ink." />
         <div className="grid gap-3 md:grid-cols-2">
-          {(['light', 'dark'] as const).map((t) => { const s = setFor(t); return (
-            <div key={t} className="flex h-40 flex-col justify-between rounded-2xl border border-desk-rule p-5" style={{ background: tok('color.surface.default', s) }}>
-              <Word size={34} s={s} /><span className="text-caption" style={{ color: tok('color.text.muted', s) }}>On {t === 'light' ? 'paper' : 'ink'}, {flattenFile(design.tokenFiles.find((f) => f.theme === t) ?? design.tokenFiles[0]!).find((x) => x.name === 'color.surface.default')?.value?.toString().replace(/[{}]|color\./g, '')}</span>
+          {(['light', 'dark'] as const).map((t) => { const s = setFor(t), r = paintOf(design, s); return (
+            <div key={t} className="flex h-40 flex-col justify-between rounded-2xl border border-desk-rule p-5" style={{ background: r.paper.css }}>
+              <Word size={34} s={s} /><span className="text-caption" style={{ color: r.muted.css }}>On {t === 'light' ? 'paper' : 'ink'}, {flattenFile(design.tokenFiles.find((f) => f.theme === t) ?? design.tokenFiles[0]!).find((x) => x.name === r.paper.name)?.value?.toString().replace(/[{}]|color\./g, '')}</span>
             </div>); })}
         </div>
         <div className="mt-6 grid gap-6 md:grid-cols-2">
@@ -152,7 +153,7 @@ export function BrandPage({ design, files, base, trees, screens, onScreen, phone
         </div>
         <div className="mt-6"><H t="Colour, in proportion" s="Paper and ink carry the page, the action colour is rare, focus is rarer." /></div>
         <div className="flex h-12 overflow-hidden rounded-xl border border-desk-rule font-mono text-code">
-          {[['Paper', paper, ink, 50], ['Ink', ink, paper, 33], ['Action', action, onAction, 12], ['Focus', tok('color.focus'), onAction, 5]].map(([n, bg, fg, w]) => <span key={n as string} className="flex items-end overflow-hidden px-2.5 pb-1.5" style={{ width: `${w}%`, background: bg as string, color: fg as string }}>{(w as number) > 8 ? n : ''}</span>)}
+          {[['Paper', paper, ink, 50], ['Ink', ink, paper, 33], ['Action', action, onAction, 12], ...(focus ? [['Focus', focus, onAction, 5] as const] : [])].map(([n, bg, fg, w]) => <span key={n as string} className="flex items-end overflow-hidden px-2.5 pb-1.5" style={{ width: `${w}%`, background: bg as string, color: fg as string }}>{(w as number) > 8 ? n : ''}</span>)}
         </div>
         <span className="mt-2 block text-caption text-desk-muted">A guide to how much of a screen each takes, suggested from the Do list. Not a measured rule.</span>
       </>)}
@@ -183,11 +184,11 @@ export function BrandPage({ design, files, base, trees, screens, onScreen, phone
       {block('rules', 'Rules', 'What every screen keeps to, and what it never does. Each rule is drawn where it can be, so you can see it at a glance.', 'design/brand.md', brandSt, <>
         <H t="Do" s="Kept on every screen." />
         <div className="grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-3">
-          {b.dos.map((r) => <Rule key={r} text={r} kind="do" demo={drawDo(r, { ink, muted, paper, action, onAction, rule, focus: tok('color.focus'), monoF, amounts })} />)}
+          {b.dos.map((r) => <Rule key={r} text={r} kind="do" demo={drawDo(r, { ink, muted, paper, action, onAction, rule, focus, monoF, amounts })} />)}
         </div>
         <div className="mt-6"><H t="Don't" s="Never, on any screen or page." /></div>
         <div className="grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-3">
-          {b.donts.map((r) => <Rule key={r} text={r} kind="dont" demo={drawDont(r, { action, onAction, focus: tok('color.focus') })} />)}
+          {b.donts.map((r) => <Rule key={r} text={r} kind="dont" demo={drawDont(r, { action, onAction, focus })} />)}
         </div>
       </>)}
 
@@ -206,7 +207,7 @@ export function BrandPage({ design, files, base, trees, screens, onScreen, phone
         <div className="mt-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
           {[['Stretch or squash it.', { transform: 'scaleX(1.35)' }], ['Recolour it, even to a brand colour.', { filter: 'hue-rotate(110deg) saturate(1.6)' }], ['Add glows, shadows or outlines.', { filter: `drop-shadow(0 0 6px ${action})` }], ['Set it on a busy picture.', {}]].map(([t, style], i) => (
             <div key={t as string} className="flex flex-col overflow-hidden rounded-2xl border border-desk-rule">
-              <span className="relative flex h-20 items-center justify-center overflow-hidden" style={i === 3 ? { background: `repeating-linear-gradient(45deg, ${action} 0 10px, ${tok('color.focus')} 10px 20px, ${paper} 20px 30px)` } : { background: paper }}>
+              <span className="relative flex h-20 items-center justify-center overflow-hidden" style={i === 3 ? { background: `repeating-linear-gradient(45deg, ${action} 0 10px, ${focus ?? ink} 10px 20px, ${paper} 20px 30px)` } : { background: paper }}>
                 <span style={style as CSSProperties}><Word size={22} /></span><Strike />
               </span>
               <span className="p-3"><span className="font-medium text-desk-no">Don't</span> {t as string}</span>
@@ -223,7 +224,7 @@ export function BrandPage({ design, files, base, trees, screens, onScreen, phone
               const isRing = /focus/.test(fg);
               return (
                 <div key={`${fg}${bg}`} className="flex flex-col overflow-hidden rounded-2xl border border-desk-rule">
-                  <span className="flex h-16 items-center gap-3 px-4" style={{ background: tok(bg), color: isRing ? tok('color.text.default') : tok(fg), outline: isRing ? `2px solid ${tok(fg)}` : undefined, outlineOffset: -4 }}>
+                  <span className="flex h-16 items-center gap-3 px-4" style={{ background: tok(bg), color: isRing ? ink : tok(fg), outline: isRing ? `2px solid ${tok(fg)}` : undefined, outlineOffset: -4 }}>
                     <span className="text-name font-semibold" style={{ fontFamily: sans }}>Aa</span><span className="text-title-sm font-normal" style={{ fontFamily: monoF }}>{amounts[0] ?? '42.50'}</span>
                   </span>
                   <span className={`flex flex-col gap-0.5 p-3 ${mono}`}><span>{fg.replace('color.', '')}</span><span className="text-desk-muted">on {bg.replace('color.', '')}</span>
@@ -243,7 +244,7 @@ export function BrandPage({ design, files, base, trees, screens, onScreen, phone
           <List title="Access" lead="Every screen, every platform." items={[
             ...constraints.filter((l) => /wcag|dynamic type|contrast|access/i.test(l)).map((l) => [l.endsWith('.') ? l : `${l}.`, 'brief.md'] as [string, string]),
             ...(touch ? [[`Every tap target is at least ${resolveCss(set, touch.name)?.text?.replace('px', ' px') ?? ''}, ${touch.name}.`, 'tokens'] as [string, string]] : []),
-            ...(tok('color.focus') ? [['Keyboard focus shows a ring in the focus colour, and nothing else uses it.', 'brand.md, tokens'] as [string, string]] : []),
+            ...(focus ? [['Keyboard focus shows a ring in the focus colour, and nothing else uses it.', 'brand.md, tokens'] as [string, string]] : []),
           ]} />
           <List title="Motion" lead="Calm, and never in the way." items={[
             ...(trans.length ? [[`Movement explains where you went: ${trans.join(', ')}.`, 'tokens'] as [string, string]] : []),

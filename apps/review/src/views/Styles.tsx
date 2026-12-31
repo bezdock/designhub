@@ -2,6 +2,7 @@ import { flattenFile, pairContrast, pairParts } from '@designhub/format/core';
 import { Fragment, type ReactNode, useMemo, useState } from 'react';
 import type { ScreenInfo } from '../lib/core';
 import { type Design, hex, type ReviewItem, resolveCss, themeSets, type TokenSet } from '../lib/model';
+import { type Paint, paintOf } from '../lib/paint';
 import { textOf, type Tree } from '../lib/twin';
 import { mono, Seg } from '../ui/Desk';
 import { Guide, GuideBlock, type Theme, usePreview } from '../ui/Guide';
@@ -63,8 +64,8 @@ export function StylesPage({ design, files, trees, screens, pending, queued, onA
         <GuideBlock preview={preview} key={s.id} id={s.id} title={TITLE[s.id]!} lead={LEAD[s.id]!} paths={s.files} files={files} status={sectionStatus(s)} items={s.items} queued={queued} can={can} onApprove={onApprove} onAsk={onAsk} phone={phone}
           where={s.id === 'icons' ? 'icons/*.svg' : [...new Set(s.files.map((f) => f.replace(/^design\//, '').replace(/^tokens\/themes\/.*/, 'themes/')))].join(', ')}>
           {s.id === 'colour' && <Colour design={design} all={all} roles={roles} set={set} preview={preview} />}
-          {s.id === 'type' && <Type all={all} set={set} trees={trees} screens={screens} files={files} />}
-          {s.id === 'icons' && <Icons icons={icons} trees={trees} roles={roles} preview={preview} phone={phone} />}
+          {s.id === 'type' && <Type design={design} all={all} set={set} trees={trees} screens={screens} files={files} />}
+          {s.id === 'icons' && <Icons icons={icons} trees={trees} paint={paintOf(design, set)} phone={phone} />}
           {s.id === 'space' && <Space all={all} set={set} trees={trees} />}
           {s.id === 'motion' && <Motion all={all} set={set} />}
         </GuideBlock>
@@ -173,22 +174,26 @@ const ELEMENTS: { el: string; want: string[]; make?: (s: (n: string) => TypeRow 
   { el: 'code', want: ['type.figure.md', 'type.code'] },
 ];
 
-function Type({ all, set, trees, screens, files }: { all: Flat[]; set: TokenSet; trees: Record<string, Tree>; screens: ScreenInfo[]; files: Record<string, string> }) {
-  const ink = resolveCss(set, 'color.text.default')?.css, muted = resolveCss(set, 'color.text.muted')?.css, link = resolveCss(set, 'color.action.primary')?.css, bg = resolveCss(set, 'color.surface.default')?.css;
+function Type({ design, all, set, trees, screens, files }: { design: Design; all: Flat[]; set: TokenSet; trees: Record<string, Tree>; screens: ScreenInfo[]; files: Record<string, string> }) {
+  const { sans, mono: monoF, ...own } = paintOf(design, set);
+  const ink = own.ink.css, muted = own.muted.css, link = own.action.css, bg = own.paper.css;
   const tok = (name: string): TypeRow | undefined => {
     const t = all.find((x) => x.name === name && x.type === 'typography');
     if (!t) return undefined;
     const v = t.value as { fontSize?: { value: number }; fontWeight?: number; lineHeight?: number };
     return { el: '', token: name.slice(5), size: v.fontSize?.value ?? 16, lh: v.lineHeight ?? 1.4, weight: v.fontWeight ?? 400, css: resolveCss(set, name)?.css ?? '', suggested: false, family: '' };
   };
-  const sans = (resolveCss(set, 'type.family.sans')?.css ?? 'system-ui');
-  const monoF = (resolveCss(set, 'type.family.mono')?.css ?? 'ui-monospace');
   const rows = ELEMENTS.map((e): TypeRow | undefined => {
     const real = e.want.map(tok).find(Boolean);
     if (real) return { ...real, el: e.el };
     const sug = e.make?.(tok);
     return sug && { ...sug, el: e.el, suggested: true, css: `${sug.weight} ${sug.size}px/${sug.lh} ${sans}`, family: sans };
   }).filter((x): x is TypeRow => !!x);
+  // a repo that names its styles its own way gets them all, under those names
+  if (!rows.some((r) => r.el === 'p' && !r.suggested)) {
+    const shown = new Set(rows.map((r) => r.token));
+    rows.push(...all.filter((t) => t.type === 'typography' && !shown.has(t.name.slice(5))).flatMap((t) => { const r = tok(t.name); return r ? [r] : []; }).toSorted((a, b) => b.size - a.size));
+  }
   // samples from the screens themselves: titles for headings, the longest line for a paragraph
   const texts = useMemo(() => {
     const out: { type: string; text: string }[] = [];
@@ -216,7 +221,7 @@ function Type({ all, set, trees, screens, files }: { all: Flat[]; set: TokenSet;
       case 'caption': return take(texts.filter((x) => x.text.length < 30).map((x) => x.text)) ?? 'Caption';
       case 'label': return take(byType('label.md')) ?? 'Label';
       case 'code': return fig.join('  ') || '0123456789';
-      default: return '';
+      default: return `${r.token.charAt(0).toUpperCase()}${r.token.slice(1).replace(/[.-]/g, ' ')} 0123`;
     }
   };
   const weights = [...new Set(rows.map((r) => r.weight))].toSorted((a, b) => a - b);
@@ -229,8 +234,8 @@ function Type({ all, set, trees, screens, files }: { all: Flat[]; set: TokenSet;
       <H t="Elements" s="Headings h1 to h6, then text. A dashed tag is a suggested token, not in the file yet." />
       <div className="rounded-2xl px-5 py-2" style={{ background: bg, color: ink }}>
         {rows.map((r) => (
-          <div key={r.el} className="grid grid-cols-[64px_minmax(0,1fr)] items-center gap-x-4 border-b py-3 last:border-0 md:grid-cols-[64px_minmax(0,1fr)_280px]" style={{ borderColor: `color-mix(in oklch, ${ink} 10%, transparent)` }}>
-            <span className="w-fit rounded-md border px-1.5 font-mono text-code" style={{ borderColor: `color-mix(in oklch, ${ink} 18%, transparent)`, color: muted }}>{r.el}</span>
+          <div key={r.el || r.token} className="grid grid-cols-[64px_minmax(0,1fr)] items-center gap-x-4 border-b py-3 last:border-0 md:grid-cols-[64px_minmax(0,1fr)_280px]" style={{ borderColor: `color-mix(in oklch, ${ink} 10%, transparent)` }}>
+            {r.el ? <span className="w-fit rounded-md border px-1.5 font-mono text-code" style={{ borderColor: `color-mix(in oklch, ${ink} 18%, transparent)`, color: muted }}>{r.el}</span> : <span />}
             <span className={`min-w-0 ${r.el === 'p' ? '' : 'truncate'}`} style={{ font: r.el === 'code' ? `${r.weight} ${r.size}px/${r.lh} ${monoF}` : r.css, ...(r.caps ? { letterSpacing: '0.08em' } : {}), fontVariantNumeric: r.el === 'code' ? 'tabular-nums' : undefined }}>{sample(r)}</span>
             <span className="flex flex-wrap items-center gap-2 font-mono text-code max-md:col-start-2" style={{ color: muted }}>
               <span style={{ color: ink }}>{r.token}</span>{r.size} / {r.lh}, {r.weight}
@@ -240,7 +245,7 @@ function Type({ all, set, trees, screens, files }: { all: Flat[]; set: TokenSet;
         ))}
         <div className="grid grid-cols-[64px_minmax(0,1fr)] items-center gap-x-4 py-3 md:grid-cols-[64px_minmax(0,1fr)_280px]">
           <span className="w-fit rounded-md border px-1.5 font-mono text-code" style={{ borderColor: `color-mix(in oklch, ${ink} 18%, transparent)`, color: muted }}>span</span>
-          <span style={{ font: rows.find((x) => x.el === 'p')?.css }}>{texts.find((x) => x.type === 'type.body.sm')?.text ?? 'Inline text'}{fig[0] && <> for <span style={{ font: `400 1em ${monoF}` }}>{fig[0]}</span></>}, <em>inline</em> and <span style={{ color: link, textDecoration: 'underline' }}>linked</span></span>
+          <span style={{ font: rows.find((x) => x.el === 'p')?.css ?? own.body }}>{texts.find((x) => x.type === 'type.body.sm')?.text ?? 'Inline text'}{fig[0] && <> for <span style={{ font: `400 1em ${monoF}` }}>{fig[0]}</span></>}, <em>inline</em> and <span style={{ color: link, textDecoration: 'underline' }}>linked</span></span>
           <span className="font-mono text-code max-md:col-start-2" style={{ color: muted }}><span style={{ color: ink }}>inherits</span> its paragraph</span>
         </div>
       </div>
@@ -273,7 +278,7 @@ function Type({ all, set, trees, screens, files }: { all: Flat[]; set: TokenSet;
   );
 }
 
-function Icons({ icons, trees, roles, preview, phone }: { icons: Design['icons']; trees: Record<string, Tree>; roles: Role[]; preview: Theme; phone: boolean }) {
+function Icons({ icons, trees, paint, phone }: { icons: Design['icons']; trees: Record<string, Tree>; paint: Paint; phone: boolean }) {
   const [open, setOpen] = useState<string>();
   const [fill, setFill] = useState(false);
   const cols = phone ? 4 : 7;
@@ -282,7 +287,6 @@ function Icons({ icons, trees, roles, preview, phone }: { icons: Design['icons']
   // the open icon takes a 4 by 2 block starting at its own column, pulled left if it would run off the row
   const col = at < 0 ? 0 : Math.min(at % cols, cols - span);
   const row = at < 0 ? 0 : Math.floor(at / cols);
-  const role = (n: string) => roles.find((r) => r.name === n)?.[preview].css;
   const uses = (name: string) => Object.entries(trees).filter(([, t]) => t.nodes.some((n) => n.args.includes(`icon=${name}`))).map(([id]) => id);
   const cur = icons[at];
   return (
@@ -308,9 +312,9 @@ function Icons({ icons, trees, roles, preview, phone }: { icons: Design['icons']
                     <span className="flex flex-wrap items-baseline gap-2"><span className="font-semibold">{ic.name}</span><span className={st === 'in_review' ? 'text-desk-signal-text' : 'text-desk-ok'}>{st === 'in_review' ? 'in review' : 'approved'}</span><span className="text-desk-muted">{!fill ? 'outline' : hasFill(ic.svg) ? 'fill, a suggestion' : 'heavier lines'}</span></span>
                     <span className="flex items-end gap-4">{[16, 20, 24, 32].map((s) => <span key={s} className="flex flex-col items-center gap-1"><Glyph svg={ic.svg} size={s} fill={fill} /><span className="text-micro text-desk-muted">{s}</span></span>)}</span>
                     <span className="text-desk-muted">{uses(ic.name).length ? `Used on ${uses(ic.name).join(', ')}.` : 'Not used on a screen yet.'}</span>
-                    <span className="flex flex-wrap gap-2">{[['text', 'text.default'], ['muted', 'text.muted'], ['action', 'action.primary'], ['on action', 'text.on-action'], ['danger', 'danger']].map(([label, r]) => (
+                    <span className="flex flex-wrap gap-2">{([['text', paint.ink], ['muted', paint.muted], ['action', paint.action], ['on action', paint.onAction], ...(paint.danger ? [['danger', paint.danger] as const] : [])] as const).map(([label, r]) => (
                       <span key={label} className="flex flex-col items-center gap-1">
-                        <span className="flex size-9 items-center justify-center rounded-lg border border-desk-rule" style={{ color: role(r!), background: r === 'text.on-action' ? role('action.primary') : role('surface.default') }}><Glyph svg={ic.svg} size={18} fill={fill} /></span>
+                        <span className="flex size-9 items-center justify-center rounded-lg border border-desk-rule" style={{ color: r.css, background: (label === 'on action' ? paint.action : paint.paper).css }}><Glyph svg={ic.svg} size={18} fill={fill} /></span>
                         <span className="text-micro text-desk-muted">{label}</span>
                       </span>
                     ))}</span>
