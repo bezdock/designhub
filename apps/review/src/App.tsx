@@ -1,5 +1,5 @@
 import type { ReviewItem } from '@designhub/format/core';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { DemoSource } from './lib/demo';
 import { readImport } from './lib/importLink';
 import { GitHubSource } from './lib/github';
@@ -11,13 +11,14 @@ import { ComponentsBoard, type CompMode } from './views/Components';
 import { StylesPage } from './views/Styles';
 import { BrandPage } from './views/Brand';
 import { getSession, isDemo, signOut, takeAuthError } from './lib/session';
-import { repoKey, type Source, type Target, targetKey } from './lib/source';
+import { type Access, repoKey, type Source, type Target, targetKey } from './lib/source';
 import { Button } from './ui/Button';
 import { bar, card, SpaceSwitch, SpaceTabs, type Space, ThemeToggle } from './ui/Desk';
 import { Icon, Mark } from './ui/Icon';
 import { ScreensBoard } from './views/Screens';
 import { useDesignFiles, useScreens, useTrees } from './views/Live';
 import { PhoneReview, usePhone } from './views/Phone';
+import { type Picking, Repos } from './views/Repos';
 import { SignIn } from './views/SignIn';
 import { Start } from './views/Start';
 import { type LoadStep, LoadingInbox } from './views/Shell';
@@ -37,7 +38,7 @@ const ORDER: ReviewItem['kind'][] = ['screen', 'component', 'tokens', 'token', '
 async function loadTarget(source: Source, t: Target): Promise<Loaded> {
   const [head, base] = await Promise.all([
     source.snapshot(t.repo, t.ref),
-    t.kind === 'pr' && t.baseRef ? source.snapshot(t.repo, t.baseRef) : Promise.resolve(undefined),
+    t.kind === 'pr' && t.baseRef && !t.repo.proposed ? source.snapshot(t.repo, t.baseRef) : Promise.resolve(undefined),
   ]);
   return load(t, head, base);
 }
@@ -58,6 +59,10 @@ export function App() {
     getSession().then((s) => { setInstallUrl(s?.installUrl ?? undefined); setSource(s ? new GitHubSource({ login: s.login }) : null); }, () => setSource(null));
   }, [source]);
   const [installUrl, setInstallUrl] = useState<string>();
+  const [access, setAccess] = useState<Access>();
+  const [picking, setPicking] = useState<Picking>();
+  const [checking, setChecking] = useState(false);
+  const [added, setAdded] = useState<string[]>([]);
   const [queue, setQueue] = useState<Queue>({});
   const [login, setLogin] = useState<string>();
   const [entries, setEntries] = useState<Entry[]>([]);
@@ -96,7 +101,8 @@ export function App() {
         const u = await source.user();
         finish(source.mode === 'demo' ? 'Opened the sample repo' : 'Signed in', `@${u.login}`);
         step('Finding repos with design/');
-        const repos = await source.repos();
+        const reach = await source.access();
+        const repos = reach.repos.flatMap((r) => r.systems);
         finish('Found repos with design/', String(repos.length));
         step('Listing open pull requests');
         const targets = (await Promise.all(repos.map((r) => source.targets(r)))).flat();
@@ -106,6 +112,7 @@ export function App() {
         reading();
         const loaded = await Promise.all(targets.map(async (t) => { const l = await loadTarget(source, t); read++; reading(); return { key: fullKey(t), loaded: l }; }));
         if (!live) return;
+        setAccess(reach);
         setLogin(u.login);
         setEntries(loaded);
         setState('ready');
@@ -125,6 +132,41 @@ export function App() {
     })();
     return () => { live = false; };
   }, [source]);
+
+  /** Look for repos GitHub now lets DesignHub read, and add them without a reload. `every` also re-reads the ones that had no design/. */
+  const inCheck = useRef(false);
+  const checkRepos = useCallback(async (every: boolean) => {
+    if (!source || !access || inCheck.current) return;
+    inCheck.current = true;
+    setChecking(true);
+    try {
+      const reach = await source.access(every ? access.repos.filter((r) => r.systems.length) : access.repos);
+      const have = new Set(entries.map((e) => repoKey(e.loaded.target.repo)));
+      const systems = reach.repos.flatMap((r) => r.systems).filter((r) => !have.has(repoKey(r)));
+      const targets = (await Promise.all(systems.map((r) => source.targets(r)))).flat();
+      const loaded = await Promise.all(targets.map(async (t) => ({ key: fullKey(t), loaded: await loadTarget(source, t) })));
+      const fresh = reach.repos.filter((r) => !access.repos.some((x) => x.name === r.name)).map((r) => r.name);
+      setAccess(reach);
+      setEntries((es) => [...es, ...loaded]);
+      setAdded((a) => [...a, ...fresh]);
+      const found = fresh.length + loaded.length > 0;
+      setPicking((p) => (p && !found ? 'nothing' : undefined));
+      if (every && !found) say('Nothing new on GitHub');
+    } catch (e) {
+      say(`Could not check GitHub: ${(e as Error).message}`, true);
+    } finally {
+      inCheck.current = false;
+      setChecking(false);
+    }
+  }, [source, access, entries, say]);
+  // back from GitHub's repo picker, in this tab or from a window beside it
+  useEffect(() => {
+    if (!picking) return;
+    const back = () => { if (document.visibilityState === 'visible') void checkRepos(false); };
+    document.addEventListener('visibilitychange', back);
+    addEventListener('focus', back);
+    return () => { document.removeEventListener('visibilitychange', back); removeEventListener('focus', back); };
+  }, [picking, checkRepos]);
 
   const entry = entries.find((e) => e.key === entryKey) ?? entries[0];
   const l = entry?.loaded;
@@ -184,6 +226,10 @@ export function App() {
     const label = { screens: 'Screens', components: 'Components', tokens: 'Global styles', brand: 'Brand', review: 'Your review', start: 'Setup' }[route.view];
     document.title = `${what ? `${what} · ` : ''}${label} · DesignHub`;
   }, [route]);
+  // GitHub adds its own ids to the address when it sends someone back from choosing repos; nothing here reads them
+  useEffect(() => {
+    if (new URLSearchParams(location.search).has('setup_action')) history.replaceState(null, '', location.pathname);
+  }, []);
   const go = useCallback((r: AppRoute) => { setRoute(r); setAsking(false); setMenu(false); }, []);
   const space = (s: Space) => go({ view: s });
   const openScreen = useCallback((id: string) => go({ view: 'screens', screen: id }), [go]);
@@ -319,6 +365,12 @@ export function App() {
     </ol>
   );
 
+  const chooseUrl = source.mode === 'github' ? installUrl ?? access?.chooseUrl : undefined;
+  // GitHub opens in a tab of its own; this one shows the list the new repo lands in
+  const choose = () => { setPicking('waiting'); go({ view: 'start' }); };
+  const addItem = 'flex items-center gap-2 rounded-tab px-2.5 py-2 text-left font-medium hover:bg-desk-raise';
+  const addLabel = <><Icon name="plus" size={16} />Add a repo</>;
+
   /** The repo pill: which repo and pull request, and behind it the others, Setup and sign out. */
   const pill = (short: boolean) => (
     <div className="relative min-w-0 shrink-0">
@@ -342,40 +394,37 @@ export function App() {
           })}
           <span aria-hidden className="my-1 h-px bg-desk-rule" />
           {route.screen && <button role="menuitem" type="button" onClick={() => go({ view: 'screens' })} className="rounded-tab px-2.5 py-2 text-left hover:bg-desk-raise">All screens <span className="text-desk-muted">(esc)</span></button>}
-          <button role="menuitem" type="button" onClick={() => go({ view: 'start' })} className="rounded-tab px-2.5 py-2 text-left hover:bg-desk-raise">Setup: add a repo</button>
+          {chooseUrl
+            ? <a role="menuitem" href={chooseUrl} target="_blank" rel="noopener" onClick={choose} className={addItem}>{addLabel}<span className="ml-auto text-caption text-desk-muted">on GitHub</span></a>
+            : <button role="menuitem" type="button" onClick={() => go({ view: 'start' })} className={addItem}>{addLabel}</button>}
+          <button role="menuitem" type="button" onClick={() => go({ view: 'start' })} className="rounded-tab px-2.5 py-2 text-left hover:bg-desk-raise">Setup</button>
           {source.mode === 'github' && <button role="menuitem" type="button" onClick={() => { void signOut().then(() => location.assign('/')); }} className="rounded-tab px-2.5 py-2 text-left text-desk-muted hover:bg-desk-raise">Sign out{login ? ` @${login}` : ''}</button>}
         </div>
       )}
     </div>
   );
 
-  if (route.view === 'start') {
+  // with nothing to review yet, every address shows how to add a repo
+  if (route.view === 'start' || !entry || !l || !head) {
+    const rows = (access?.repos ?? []).map((repo) => {
+      const mine = entries.filter((e) => `${e.loaded.target.repo.owner}/${e.loaded.target.repo.repo}` === repo.name);
+      const lead = mine.find((e) => e.loaded.pending.length) ?? mine[0];
+      return {
+        repo, added: added.includes(repo.name), waiting: lead?.loaded.pending.length ?? 0,
+        ...(lead ? { open: lead.key } : {}), ...(lead?.loaded.target.repo.proposed ? { pull: lead.loaded.target.number } : {}),
+      };
+    });
     return (
       <div className="min-h-dvh bg-canvas">
-        <Start page="min-w-0 flex-1 px-4 pb-14 pt-5 md:px-9" head={(aside) => (
-          <header className="sticky top-0 z-20 flex min-h-14 items-center gap-2.5 border-b border-line bg-canvas/90 px-4 backdrop-blur-md md:px-9">
-            <button type="button" onClick={() => go({ view: 'screens' })} className="flex items-center gap-1.5 text-body-sm text-ink-muted hover:text-ink"><Icon name="back" size={16} />Back</button>
-            <h1 className="text-title text-ink">Setup</h1>{aside}
-          </header>
-        )}>
-          {!entries.length && source.mode === 'github' && installUrl && (
-            <p className="mt-6 text-body-sm text-ink-muted"><a className="underline hover:text-ink" href={installUrl}>Install the DesignHub GitHub App</a> on the repos that have a design/ folder, then reload.</p>
-          )}
+        <header className="sticky top-0 z-20 flex min-h-14 items-center gap-2.5 border-b border-line bg-canvas/90 px-4 backdrop-blur-md md:px-9">
+          {entry && <button type="button" onClick={() => go({ view: 'screens' })} className="flex items-center gap-1.5 text-body-sm text-ink-muted hover:text-ink"><Icon name="back" size={16} />Back</button>}
+          <h1 className="text-title text-ink">Setup</h1>
+        </header>
+        <Start>
+          <Repos rows={rows} demo={source.mode === 'demo'} chooseUrl={chooseUrl} picking={picking} checking={checking} onChoose={choose} onCheck={() => void checkRepos(true)}
+            onOpen={(key) => { setEntryKey(key); go({ view: 'screens' }); }} />
         </Start>
-      </div>
-    );
-  }
-
-  if (!entry || !l || !head) {
-    return (
-      <div className="dh-desk flex min-h-dvh flex-col items-center justify-center gap-3 bg-desk-bg px-4 text-center text-desk-ink">
-        <Mark size={28} />
-        <p className="text-body font-medium">No repos with a design/ folder yet</p>
-        <p className="max-w-md text-body-sm text-desk-muted">
-          {installUrl ? <><a className="underline" href={installUrl}>Install the DesignHub GitHub App</a> on the repos that have one, then reload. </> : 'Install the DesignHub GitHub App on the repos that have one, then reload. '}
-          No design system yet? <a className="underline" href="/docs/getting-started">Let Claude propose one</a>.
-        </p>
-        <Button onClick={() => go({ view: 'start' })}>Setup</Button>
+        {toasts}
       </div>
     );
   }

@@ -73,6 +73,8 @@ export function manifest(url: string, redirectUrl: string) {
     url,
     redirect_url: redirectUrl,
     callback_urls: [`${url}/api/auth/callback`],
+    setup_url: `${url}/start`,
+    setup_on_update: true,
     hook_attributes: isLocal(url) ? { url, active: false } : { url: `${url}/api/webhooks/github`, active: true },
     public: false,
     default_permissions: { contents: 'write', pull_requests: 'write', checks: 'write', metadata: 'read' },

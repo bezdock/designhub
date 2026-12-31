@@ -20,8 +20,7 @@ const design = (s: Snapshot) => Object.fromEntries(Object.entries(s.files).filte
 beforeAll(async () => {
   vi.stubGlobal('fetch', async () => new Response(wasm));
   const demo = new DemoSource({});
-  const [repo] = await demo.repos();
-  const pr = (await demo.targets(repo!)).find((t) => t.kind === 'pr')!;
+  const pr = (await demo.targets()).find((t) => t.kind === 'pr')!;
   head = await demo.snapshot(pr.repo, pr.ref);
   base = await demo.snapshot(pr.repo, pr.baseRef!);
   screens = (await core<ScreenInfo[]>({ cmd: 'screens', files: design(head) })).filter((s) => s.kind === 'screen' && !s.variant_of);

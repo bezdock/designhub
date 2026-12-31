@@ -1,6 +1,6 @@
 import type { DecisionInput, SubmitResult } from './review';
 import { type Changes, fromSystem, parseWorkspace, WORKSPACE_FILE } from '@designhub/format/core';
-import { type CommitResult, type RepoRef, repoKey, type Snapshot, type Source, type Target } from './source';
+import type { Access, CommitResult, ReachedRepo, RepoRef, Snapshot, Source, Target } from './source';
 
 export const API = 'https://api.github.com';
 /** In the browser, reads go through the edge proxy, which adds the user's token from the session cookie. */
@@ -13,6 +13,7 @@ export class GitHubError extends Error {
 }
 
 type Fetch = typeof fetch;
+interface Pull { number: number; title: string; html_url: string; updated_at: string; head: { ref: string; sha: string; repo: { full_name: string } | null }; base: { ref: string } }
 
 /** Minimal GitHub REST client: only the calls the review app needs. */
 export class GitHubSource implements Source {
@@ -63,12 +64,14 @@ export class GitHubSource implements Source {
     return u;
   }
 
-  /** Repos this token can reach that contain design/manifest.json. */
-  async repos(): Promise<RepoRef[]> {
-    type Repo = { name: string; owner: { login: string }; default_branch: string; archived?: boolean };
+  /** Repos this token can reach, and the design systems in each: on the default branch, else on its open pull requests. */
+  async access(known: ReachedRepo[] = []): Promise<Access> {
+    type Repo = { name: string; owner: { login: string }; default_branch: string; archived?: boolean; open_issues_count?: number };
     let all: Repo[] = [];
+    let slug: string | undefined;
     try {
-      const inst = await this.req<{ installations: { id: number }[] }>('/user/installations?per_page=100');
+      const inst = await this.req<{ installations: { id: number; app_slug?: string }[] }>('/user/installations?per_page=100');
+      slug = inst.installations[0]?.app_slug;
       for (const i of inst.installations) {
         for (let page = 1; page < 10; page++) {
           const r = await this.req<{ repositories: Repo[] }>(`/user/installations/${i.id}/repositories?per_page=100&page=${page}`);
@@ -80,21 +83,59 @@ export class GitHubSource implements Source {
       // personal access tokens can't list installations
       if (!(e instanceof GitHubError) || (e.status !== 403 && e.status !== 401 && e.status !== 404)) throw e;
     }
-    if (!all.length) all = await this.req<Repo[]>('/user/repos?per_page=100&sort=pushed');
-    const live = all.filter((r) => !r.archived);
+    // without an installation this is a guess at what the person works on, so only the repos with a design system count
+    const chosen = all.length > 0;
+    if (!chosen) all = await this.req<Repo[]>('/user/repos?per_page=100&sort=pushed');
     // a few at a time: an account with hundreds of repos would otherwise fire hundreds of requests at once
-    const checks = await mapLimit(live, 8, async (r): Promise<RepoRef[]> => {
+    const repos = await mapLimit(all, 8, async (r): Promise<ReachedRepo> => {
+      const name = `${r.owner.login}/${r.name}`;
+      const before = known.find((k) => k.name === name);
+      if (before) return before;
+      const reached = { name, defaultBranch: r.default_branch };
+      if (r.archived) return { ...reached, systems: [], archived: true };
       const ref: RepoRef = { owner: r.owner.login, repo: r.name, defaultBranch: r.default_branch };
-      const dirs = await this.systems(ref, r.default_branch);
-      if (dirs.length > 1 || dirs[0]) return dirs.map((dir) => ({ ...ref, ...(dir ? { dir } : {}) }));
-      try {
-        await this.req(`/repos/${r.owner.login}/${r.name}/contents/design/manifest.json?ref=${encodeURIComponent(r.default_branch)}`);
-        return [ref];
-      } catch {
-        return [];
-      }
+      const systems = (dirs: string[], proposed = false) => dirs.toSorted().map((dir) => ({ ...ref, ...(dir ? { dir } : {}), ...(proposed ? { proposed } : {}) }));
+      const dirs = await this.designDirs(ref, r.default_branch);
+      // GitHub counts pull requests as issues, so 0 means there is none to look in
+      if (dirs.length || !r.open_issues_count) return { ...reached, systems: systems(dirs) };
+      return { ...reached, systems: systems(await this.proposedDirs(ref).catch(() => []), true) };
     });
-    return checks.flat().sort((a, b) => repoKey(a).localeCompare(repoKey(b)));
+    return {
+      repos: repos.filter((r) => chosen || r.systems.length).toSorted((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true })),
+      ...(slug && /^[\w-]+$/.test(slug) ? { chooseUrl: `https://github.com/apps/${slug}/installations/new` } : {}),
+    };
+  }
+
+  /** Design system folders that exist at a ref: [] when there is no design/ yet. */
+  private async designDirs(repo: RepoRef, ref: string): Promise<string[]> {
+    const dirs = await this.systems(repo, ref);
+    if (dirs.length > 1 || dirs[0]) return dirs;
+    try {
+      await this.req(`/repos/${repo.owner}/${repo.repo}/contents/design/manifest.json?ref=${encodeURIComponent(ref)}`);
+      return [''];
+    } catch {
+      return [];
+    }
+  }
+
+  /** The pull requests that could bring a repo its first design/. Each takes a request to rule out, so only the latest few. */
+  private async firstPulls(repo: RepoRef): Promise<Pull[]> {
+    const prs = await this.pulls(repo);
+    return prs.filter((pr) => pr.head.repo?.full_name === `${repo.owner}/${repo.repo}` && !/^(?:dependabot|renovate)\//.test(pr.head.ref)).slice(0, 5);
+  }
+
+  private async proposedDirs(repo: RepoRef): Promise<string[]> {
+    const found = await Promise.all((await this.firstPulls(repo)).map((pr) => this.dirsInPull(repo, pr)));
+    return [...new Set(found.flat())];
+  }
+
+  private async dirsInPull(repo: RepoRef, pr: Pull): Promise<string[]> {
+    const root = await this.req<{ tree: { path: string }[] }>(`/repos/${repo.owner}/${repo.repo}/git/trees/${pr.head.sha}`);
+    return root.tree.some((t) => t.path === 'design' || t.path === WORKSPACE_FILE) ? this.designDirs(repo, pr.head.ref) : [];
+  }
+
+  private pulls(repo: RepoRef): Promise<Pull[]> {
+    return this.req<Pull[]>(`/repos/${repo.owner}/${repo.repo}/pulls?state=open&per_page=50&sort=updated&direction=desc`);
   }
 
   /** Design system folders at a ref: designhub.json's list in a monorepo, else [''] (the repo root). */
@@ -107,16 +148,20 @@ export class GitHubSource implements Source {
     }
   }
 
-  /** Open PRs that touch design/, plus the default branch. */
+  /** Open PRs that touch design/, plus the default branch when it has one. */
   async targets(repo: RepoRef): Promise<Target[]> {
-    type PR = { number: number; title: string; html_url: string; updated_at: string; head: { ref: string; sha: string; repo: { full_name: string } | null }; base: { ref: string } };
-    const prs = await this.req<PR[]>(`/repos/${repo.owner}/${repo.repo}/pulls?state=open&per_page=50&sort=updated&direction=desc`);
+    const prs = await (repo.proposed ? this.firstPulls(repo) : this.pulls(repo));
     const prefix = repo.dir ? `${repo.dir}/` : '';
+    const touches = async (pr: Pull) => {
+      // a first design pull request can add more files than one page lists, so look for the system itself
+      if (repo.proposed) return (await this.dirsInPull(repo, pr)).includes(repo.dir ?? '');
+      const files = await this.req<{ filename: string }[]>(`/repos/${repo.owner}/${repo.repo}/pulls/${pr.number}/files?per_page=100`);
+      return files.some((f) => f.filename.startsWith(`${prefix}design/`));
+    };
     const out: Target[] = [];
     await Promise.all(
       prs.map(async (pr) => {
-        const files = await this.req<{ filename: string }[]>(`/repos/${repo.owner}/${repo.repo}/pulls/${pr.number}/files?per_page=100`);
-        if (!files.some((f) => f.filename.startsWith(`${prefix}design/`))) return;
+        if (!(await touches(pr))) return;
         out.push({
           repo, kind: 'pr', ref: pr.head.ref, number: pr.number, title: pr.title, baseRef: pr.base.ref,
           writable: pr.head.repo?.full_name === `${repo.owner}/${repo.repo}`, url: pr.html_url, updatedAt: pr.updated_at, headSha: pr.head.sha,
@@ -124,7 +169,7 @@ export class GitHubSource implements Source {
       }),
     );
     out.sort((a, b) => (b.updatedAt ?? '').localeCompare(a.updatedAt ?? ''));
-    out.push({ repo, kind: 'branch', ref: repo.defaultBranch, title: repo.defaultBranch, writable: true });
+    if (!repo.proposed) out.push({ repo, kind: 'branch', ref: repo.defaultBranch, title: repo.defaultBranch, writable: true });
     return out;
   }
 
