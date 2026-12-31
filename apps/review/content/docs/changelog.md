@@ -8,6 +8,7 @@ Subscribe with the [Atom feed](/changelog.xml). Releases of the plugin and CLI a
 ## 2027-01-01
 
 - The review app's loading screen fills the window and shows the board's own header, paper and list. It also stays until the board is ready, instead of leaving a blank page in between.
+- Panning and zooming the Screens and Components boards stays quick with many screens. A move now slides what is already drawn, where it used to draw every screen again. Screens turn sharp the moment a zoom stops.
 
 ## 2026-12-31
 

@@ -81,6 +81,33 @@ test('the board pans, zooms and fits, and a screen can be dragged aside', async 
   await expect(page.getByRole('navigation', { name: 'Screens' }).getByRole('button', { name: /^welcome/ })).toBeHidden();
 });
 
+test('panning and zooming move the board and leave the cards alone', async ({ page }) => {
+  await page.goto('/app?demo');
+  const board = page.getByRole('application', { name: 'Screens board' });
+  const card = board.getByRole('button', { name: 'Open the ledger screen' });
+  const name = board.getByText('ledgers', { exact: true });
+  await expect(board.locator('iframe')).toHaveCount(8);
+  await page.waitForTimeout(1500); // the cards have risen in and the first fit is over
+  // a change to any card while the board moves would bring back a redraw of every screen on every step
+  await board.evaluate((el) => {
+    const w = window as unknown as { changed: number };
+    w.changed = 0;
+    for (const item of el.querySelectorAll('[data-item]')) new MutationObserver((m) => { w.changed += m.length; }).observe(item, { attributes: true, childList: true, subtree: true });
+  });
+  const [was, tall] = [(await card.boundingBox())!, (await name.boundingBox())!.height];
+  await page.mouse.move(640, 560);
+  await page.mouse.wheel(-60, 0);
+  await expect.poll(async () => Math.round((await card.boundingBox())!.x - was.x)).toBe(60);
+  await page.keyboard.down('Control');
+  for (let i = 0; i < 12; i++) await page.mouse.wheel(0, -8);
+  await page.keyboard.up('Control');
+  await expect.poll(async () => (await card.boundingBox())!.width / was.width).toBeGreaterThan(2);
+  expect((await name.boundingBox())!.height).toBeCloseTo(tall, 0);
+  // at rest nothing is left stretched: the browser is free to draw the screens sharp
+  await expect.poll(() => board.evaluate((el) => [...el.children].filter((c) => (c as HTMLElement).style.willChange).length)).toBe(0);
+  expect(await page.evaluate(() => (window as unknown as { changed: number }).changed)).toBe(0);
+});
+
 test('pointing at a screen brings out its own links', async ({ page }) => {
   await page.goto('/app/screens?demo');
   const board = page.getByRole('application', { name: 'Screens board' });
