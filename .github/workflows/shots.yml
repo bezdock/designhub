@@ -3,7 +3,7 @@ on:
   push:
     branches: [shots-add-a-repo]
 permissions:
-  contents: read
+  contents: write
 jobs:
   shots:
     runs-on: ubuntu-latest
@@ -21,8 +21,7 @@ jobs:
         env:
           SHOTS: ${{ runner.temp }}/shots
       - if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: shots
-          path: ${{ runner.temp }}/shots
-          retention-days: 1
+        run: |
+          mkdir -p shots-out && cp "$RUNNER_TEMP"/shots/* shots-out/
+          git config user.name shots && git config user.email shots@localhost
+          git add -f shots-out && git commit -qm "Temporary: pictures" && git push

@@ -87,10 +87,10 @@ const measure = () => {
 
 for (const [size, [width, height]] of Object.entries(sizes)) for (const theme of ['light', 'dark'] as const) {
   test.describe(`${size} ${theme}`, () => {
-    test.use({ viewport: { width, height }, hasTouch: width < 500, isMobile: width < 500, deviceScaleFactor: 2, colorScheme: theme });
+    test.use({ viewport: { width, height }, hasTouch: width < 500, isMobile: width < 500, deviceScaleFactor: width < 500 ? 2 : 1, colorScheme: theme });
     const shot = async (page: Page, name: string, fullPage = true) => {
       await page.waitForTimeout(350);
-      await page.screenshot({ path: `${OUT}/${name}-${size}-${theme}.png`, fullPage, animations: 'disabled' });
+      await page.screenshot({ path: `${OUT}/${name}-${size}-${theme}.jpg`, type: 'jpeg', quality: 85, fullPage, animations: 'disabled' });
       appendFileSync(`${OUT}/measure.txt`, `${name} ${size} ${theme} ${JSON.stringify(await page.evaluate(measure))}\n`);
     };
     test('add a repo', async ({ page, context }) => {
