@@ -2,8 +2,9 @@ import { Fragment, type ReactNode, type RefObject, useCallback, useEffect, useLa
 import type { ScreenInfo } from '../lib/core';
 import { type Edge, edgesOf } from '../lib/journey';
 import { boundsOf, useMoved } from '../lib/layout';
-import { type Contract, type Design, resolveCss, themeSets, type TokenSet } from '../lib/model';
+import { type Contract, type Design, themeSets, type TokenSet } from '../lib/model';
 import { componentMatrix, type Use } from '../lib/preview';
+import { paintOf } from '../lib/paint';
 import { textOf, type Tree } from '../lib/twin';
 import { Board, Chrome, Hint, type Rect, ResetLayout, SideList, Tag, type Tool, Tools, useCamera, useItemDrag, useWires, Wires } from '../ui/Board';
 import { card, chip, mono, Seg } from '../ui/Desk';
@@ -27,9 +28,6 @@ const CASES: { id: Part; name: string; when: string }[] = [
 ];
 const PROP: Record<string, string> = { bg: 'Fill', fg: 'Label', color: 'Label', border: 'Border', radius: 'Radius', height: 'Height', 'padding-x': 'Padding', padding: 'Padding', type: 'Type', duration: 'Motion', shadow: 'Shadow', gap: 'Gap', size: 'Size' };
 const statusWord = (s: string) => ({ approved: 'Approved', in_review: 'In review', draft: 'Draft', deprecated: 'Deprecated' })[s] ?? s;
-const surface = (set: TokenSet) => ['color.surface.default', 'color.surface', 'color.bg.default', 'color.canvas'].map((n) => resolveCss(set, n)?.css).find(Boolean);
-const textColor = (set: TokenSet) => ['color.text.default', 'color.text', 'color.ink'].map((n) => resolveCss(set, n)?.css).find(Boolean);
-const mutedColor = (set: TokenSet) => ['color.text.muted', 'color.ink.muted'].map((n) => resolveCss(set, n)?.css).find(Boolean);
 
 interface Comp { c: Contract; path: string; screens: string[]; label: string; status: string }
 
@@ -122,7 +120,7 @@ function Overview({ repo, comps, sets, design, trees, screens, head, camera, vie
         {comps.map((x, i) => {
           const at = spots.get(x.c.name)!;
           return (
-            <CompCard key={x.c.name} at={at} k={k} delay={i} tool={tool} label={x.c.name} sub={queuedNames.has(x.c.name) ? 'queued' : statusWord(x.status).toLowerCase()}
+            <CompCard key={x.c.name} at={at} k={k} delay={i} tool={tool} bg={paintOf(design, light).paper.css} label={x.c.name} sub={queuedNames.has(x.c.name) ? 'queued' : statusWord(x.status).toLowerCase()}
               onOpen={() => onFocus(x.c.name)} onMove={(dx, dy) => move(x.c.name, at, dx, dy)}
               onPick={(on) => setActive((c) => (on ? x.c.name : c === x.c.name ? undefined : c))}>
               <CaseBody part="matrix" x={x} set={light} design={design} head={head} trees={trees} theme="light" />
@@ -183,11 +181,11 @@ function Cell({ x, set, design, variant, state, text, wide = false }: { x: Comp;
 function CaseBody({ part, x, set, design, head, trees, theme }: { part: Part; x: Comp; set: TokenSet; design: Design; head: Snap; trees: Record<string, Tree>; theme: Theme }) {
   const m = componentMatrix(x.c, set);
   const variants = m.variants.length ? m.variants : [undefined];
-  const ink = textColor(set), muted = mutedColor(set);
-  // the case is drawn in the app's own type, not the desk's
-  const body = resolveCss(set, 'type.body.md')?.css, small = resolveCss(set, 'type.body.sm')?.css;
+  // the case is drawn in the app's own colours and type, not the desk's
+  const { body, small, ...role } = paintOf(design, set);
+  const paper = role.paper.css, ink = role.ink.css, muted = role.muted.css;
   const head1 = (t: string, s: string) => <div className="mb-5 flex items-baseline gap-3"><span style={{ color: ink, font: body, fontWeight: 600 }}>{t}</span><span style={{ color: muted, font: small }}>{s}</span></div>;
-  const frame = (children: ReactNode) => <div className="flex size-full flex-col justify-center px-10 py-8" style={{ background: surface(set), color: ink }}>{children}</div>;
+  const frame = (children: ReactNode) => <div className="flex size-full flex-col justify-center px-10 py-8" style={{ background: paper, color: ink }}>{children}</div>;
   if (part === 'matrix') {
     return frame(<>
       {head1('Every variant and state', x.c.description ?? '')}
@@ -248,7 +246,7 @@ function CaseBody({ part, x, set, design, head, trees, theme }: { part: Part; x:
   </>);
 }
 
-function UseShot({ id, name, head, theme, trees, muted }: { id: string; name: string; head: Snap; theme: Theme; trees: Record<string, Tree>; muted?: string | undefined }) {
+function UseShot({ id, name, head, theme, trees, muted }: { id: string; name: string; head: Snap; theme: Theme; trees: Record<string, Tree>; muted: string }) {
   const { html } = useScreenHtml(head, id, { theme });
   const paths = useMemo(() => (trees[id]?.nodes ?? []).filter((n) => n.kind === name).map((n) => n.path), [trees, id, name]);
   const [boxes, setBoxes] = useState<Record<string, Box>>({});
@@ -324,7 +322,7 @@ function Focus(p: Shared & { cur: Comp }) {
         {CASES.map((c, i) => (['light', 'dark'] as const).map((theme) => {
           const set = setOf(sets, theme);
           return (
-            <CompCard key={`${c.id}-${theme}`} at={{ x: theme === 'light' ? 0 : CW + GAP_X, y: rowY(i) }} k={k} delay={i} tool={tool} label={theme === 'light' ? c.name : ''} sub={theme} bg={surface(set)}
+            <CompCard key={`${c.id}-${theme}`} at={{ x: theme === 'light' ? 0 : CW + GAP_X, y: rowY(i) }} k={k} delay={i} tool={tool} label={theme === 'light' ? c.name : ''} sub={theme} bg={paintOf(design, set).paper.css}
               on={sel.c === c.id && sel.theme === theme} onOpen={() => { setSel({ c: c.id, theme }); if (sel.c !== c.id) fitRow(i); }}>
               <CaseBody part={c.id} x={cur} set={set} design={design} head={head} trees={trees} theme={theme} />
             </CompCard>
