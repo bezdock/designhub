@@ -2,13 +2,14 @@ import { Fragment, type ReactNode, type RefObject, useCallback, useEffect, useLa
 import type { ScreenInfo } from '../lib/core';
 import { type Edge, edgesOf } from '../lib/journey';
 import { boundsOf, useMoved } from '../lib/layout';
-import { type Contract, type Design, themeSets, type TokenSet } from '../lib/model';
+import { type Contract, type Design, resolveCss, themeSets, type TokenSet } from '../lib/model';
 import { componentMatrix, type Use } from '../lib/preview';
 import { paintOf } from '../lib/paint';
+import { fillOf, shapeOf } from '../lib/shape';
 import { textOf, type Tree } from '../lib/twin';
 import { Board, Chrome, Hint, type Rect, ResetLayout, SideList, Tag, type Tool, Tools, useCamera, useItemDrag, useWires, Wires } from '../ui/Board';
 import { card, chip, mono, Seg } from '../ui/Desk';
-import { SafeSvg } from '../ui/SafeSvg';
+import { Fitted, Specimen, useFit } from '../ui/Specimen';
 import { type Box, Live, useScreenHtml } from './Live';
 import { screenData } from './Twin';
 
@@ -29,7 +30,7 @@ const CASES: { id: Part; name: string; when: string }[] = [
 const PROP: Record<string, string> = { bg: 'Fill', fg: 'Label', color: 'Label', border: 'Border', radius: 'Radius', height: 'Height', 'padding-x': 'Padding', padding: 'Padding', type: 'Type', duration: 'Motion', shadow: 'Shadow', gap: 'Gap', size: 'Size' };
 const statusWord = (s: string) => ({ approved: 'Approved', in_review: 'In review', draft: 'Draft', deprecated: 'Deprecated' })[s] ?? s;
 
-interface Comp { c: Contract; path: string; screens: string[]; label: string; status: string }
+interface Comp { c: Contract; path: string; screens: string[]; label: string | undefined; status: string }
 
 /** Components in the order a person meets them on the screens, each with the words it shows there. */
 function useComps(design: Design, trees: Record<string, Tree>, order: string[], files: Record<string, string>) {
@@ -44,7 +45,7 @@ function useComps(design: Design, trees: Record<string, Tree>, order: string[], 
       const each = list?.args.find((a) => a.startsWith('each='))?.slice(5);
       const row = each && Array.isArray(data[each]) ? (data[each] as Record<string, unknown>[])[0] : undefined;
       const said = node ? textOf(node.n, row ?? data) : undefined;
-      return { c, path: x.path, screens, label: said && !said.startsWith('the ') ? said : c.name === 'input' ? 'Amount' : 'Save', status: c.$extensions.designhub.status };
+      return { c, path: x.path, screens, label: said && !said.startsWith('the ') ? said : c.name === 'input' ? 'Amount' : c.a11y?.role === 'button' && shapeOf(c) === 'inline' ? 'Save' : undefined, status: c.$extensions.designhub.status };
     });
     const at = (x: Comp) => { const i = order.indexOf(x.screens[0] ?? ''); return i < 0 ? 1e9 : i; };
     return list.toSorted((a, b) => at(a) - at(b) || a.c.name.localeCompare(b.c.name));
@@ -161,19 +162,48 @@ function CompCard({ at, k, delay, tool, label, sub, onOpen, onMove, onPick, chil
   );
 }
 
-/** One cell of the matrix: the component as the contract draws it, with the words a screen gives it. */
-function Cell({ x, set, design, variant, state, text, wide = false }: { x: Comp; set: TokenSet; design: Design; variant: string | undefined; state: string; text?: string; wide?: boolean }) {
-  const cell = componentMatrix(x.c, set).cell(variant, state);
-  const say = (name: string) => (name === 'label' ? text ?? x.label : name === 'field' ? (state === 'invalid' ? '-12.00' : '36.20') : name === 'error' ? (state === 'invalid' ? 'Enter an amount above zero' : '') : name === 'hint' ? 'In euros' : name === 'meta' ? 'Ana paid, split 3 ways' : name === 'amount' ? '€36.20' : name);
+/** The variant that shows most of a ring or bar: part full, so its track, fill and end all show. */
+const leadOf = (variants: (string | undefined)[]) => variants.find((v) => v && fillOf(v) > 0.5 && fillOf(v) < 1) ?? variants[0];
+
+/** Every variant in every state, all at one scale. A ring or a sheet, too big for a grid at its real size, is also shown whole. */
+function Matrix({ x, set, design, title, muted }: { x: Comp; set: TokenSet; design: Design; title: (t: string, s: string) => ReactNode; muted: string }) {
+  const m = componentMatrix(x.c, set);
+  const variants = m.variants.length ? m.variants : [undefined];
+  const shape = shapeOf(x.c), drawn = shape === 'ring' || shape === 'bar';
+  const one = variants.length * m.states.length === 1;
+  const hero = shape === 'ring' && !one;
+  const lead = shape === 'ring' || shape === 'bar' ? leadOf(variants) : variants[0];
+  const w = Math.floor((1100 - (hero ? 340 : 0) - 110) / m.states.length - 12), h = Math.floor((drawn ? 448 : 488) / variants.length - 36);
+  const { box, k, high } = useFit(w - 16, h, one ? 1.6 : 1);
+  const at = (variant: string | undefined, state: string, bare = false) => <Specimen c={x.c} set={set} design={design} variant={variant} state={state} label={x.label} room={m.states.length > 1 ? 240 : 320} bare={bare} />;
+  const look = (variant: string | undefined, state: string) => { const { root, parts, loading } = m.cell(variant, state); return JSON.stringify([root, parts, loading]); };
+  const plain = (variant: string | undefined, state: string) => state !== 'default' && look(variant, state) === look(variant, 'default');
+  const key = drawn ? m.uses(lead, 'default').filter((u) => u.part !== 'root' || u.prop === 'bg').filter((u) => ['bg', 'color', 'fg', 'fill', 'stroke'].includes(u.prop)) : [];
   return (
-    <span style={{ ...cell.root, ...(wide ? { maxWidth: 260, whiteSpace: 'normal', textAlign: 'center' } : { whiteSpace: 'nowrap' }) }}>
-      {cell.parts.map((pt) => {
-        const s = say(pt.name);
-        if (!s && pt.name === 'error') return null;
-        return <span key={pt.name} style={{ ...pt.style, ...(cell.loading ? { visibility: 'hidden' } : {}) }}>{pt.name === 'icon' && design.icons[0] ? <SafeSvg svg={design.icons[0].svg} size={16} /> : s}</span>;
-      })}
-      {cell.loading && <span aria-hidden className="dh-spinner absolute inset-0 m-auto size-3.5 rounded-full border-2 border-current border-r-transparent" style={{ color: cell.parts.find((pt) => pt.name === 'label')?.style.color }} />}
-    </span>
+    <>
+      <div className="flex items-baseline justify-between">{title('Every variant and state', x.c.description ?? '')}{k !== 1 && <span className="font-mono text-code" style={{ color: muted }}>{hero ? 'left at full size, the rest at' : 'drawn at'} {Math.round(k * 100)}%</span>}</div>
+      <div className="flex items-center gap-10">
+        {hero && <div className="flex w-[300px] shrink-0 justify-center">{at(lead, 'default')}</div>}
+        <div ref={box} className="grid min-w-0 flex-1 items-center gap-x-3 gap-y-1" style={{ gridTemplateColumns: `110px repeat(${m.states.length}, ${w}px)` }}>
+          <span />
+          {m.states.map((s) => <span key={s} className="text-center font-mono text-code" style={{ color: muted }}>{s}</span>)}
+          {variants.map((v) => (
+            <Fragment key={v ?? 'base'}>
+              <span className="font-mono text-code" style={{ color: muted }}>{v ?? x.c.name}</span>
+              {m.states.map((s) => (
+                <span key={s} data-cell={`${v ?? ''}@${s}`} className="flex flex-col items-center">
+                  <Fitted k={k} w={w} h={high + 16}>{at(v, s, hero)}</Fitted>
+                  <span className="h-4 font-mono text-micro" style={{ color: muted }}>{plain(v, s) ? 'same as default' : ''}</span>
+                </span>
+              ))}
+            </Fragment>
+          ))}
+        </div>
+      </div>
+      {key.length > 0 && <div className="mt-5 flex flex-wrap gap-x-6 gap-y-2 font-mono text-code" style={{ color: muted }}>
+        {key.map((u) => <span key={u.key} className="flex items-center gap-2"><i aria-hidden className="size-2.5 rounded-full" style={{ background: resolveCss(set, u.ref)?.css, boxShadow: '0 0 0 1px color-mix(in oklch, currentColor 40%, transparent)' }} /><span style={{ color: paintOf(design, set).ink.css }}>{u.part === 'root' ? 'track' : u.part}</span>{u.ref}</span>)}
+      </div>}
+    </>
   );
 }
 
@@ -181,41 +211,30 @@ function Cell({ x, set, design, variant, state, text, wide = false }: { x: Comp;
 function CaseBody({ part, x, set, design, head, trees, theme }: { part: Part; x: Comp; set: TokenSet; design: Design; head: Snap; trees: Record<string, Tree>; theme: Theme }) {
   const m = componentMatrix(x.c, set);
   const variants = m.variants.length ? m.variants : [undefined];
+  const { box, k } = useFit(300, 200, 1);
   // the case is drawn in the app's own colours and type, not the desk's
   const { body, small, ...role } = paintOf(design, set);
   const paper = role.paper.css, ink = role.ink.css, muted = role.muted.css;
   const head1 = (t: string, s: string) => <div className="mb-5 flex items-baseline gap-3"><span style={{ color: ink, font: body, fontWeight: 600 }}>{t}</span><span style={{ color: muted, font: small }}>{s}</span></div>;
   const frame = (children: ReactNode) => <div className="flex size-full flex-col justify-center px-10 py-8" style={{ background: paper, color: ink }}>{children}</div>;
-  if (part === 'matrix') {
-    return frame(<>
-      {head1('Every variant and state', x.c.description ?? '')}
-      <div className="grid items-center gap-x-3 gap-y-4" style={{ gridTemplateColumns: `110px repeat(${m.states.length}, minmax(0, 1fr))` }}>
-        <span />
-        {m.states.map((s) => <span key={s} className="text-center font-mono text-code" style={{ color: muted }}>{s}</span>)}
-        {variants.map((v) => (
-          <Fragment key={v ?? 'base'}>
-            <span className="font-mono text-code" style={{ color: muted }}>{v ?? x.c.name}</span>
-            {m.states.map((s) => <span key={s} className="flex min-h-16 min-w-0 items-center justify-center overflow-hidden"><Cell x={x} set={set} design={design} variant={v} state={s} /></span>)}
-          </Fragment>
-        ))}
-      </div>
-    </>);
-  }
+  if (part === 'matrix') return frame(<Matrix x={x} set={set} design={design} title={head1} muted={muted} />);
   if (part === 'edges') {
     const odd = m.states.filter((s) => /invalid|error|loading|disabled/.test(s));
-    const long = x.c.name === 'input' ? undefined : `${x.label} for everyone in the group this month`;
+    const words = x.c.anatomy.some((a) => /^(label|title|name|text|option)\??$/.test(a)) && x.c.name !== 'input';
+    const long = !words ? undefined : x.label && x.screens.length ? `${x.label} for everyone in the group this month` : 'A longer label, to see where it wraps or gets cut';
+    const cell = (state: string, text?: string) => <Fitted k={k} w={320} h={210}><Specimen c={x.c} set={set} design={design} variant={/ring|bar/.test(shapeOf(x.c)) ? leadOf(variants) : variants[0]} state={state} label={x.label} room={280} {...(text ? { text, wide: true } : {})} /></Fitted>;
     return frame(<>
       {head1('Errors and edge cases', 'What it does when things go wrong, or get long.')}
-      <div className="grid grid-cols-3 gap-4">
+      <div ref={box} className="grid grid-cols-3 gap-4">
         {odd.map((s) => (
           <div key={s} className="flex flex-col gap-3 rounded-2xl border p-5" style={{ borderColor: `color-mix(in oklch, ${ink} 12%, transparent)` }}>
-            <span className="flex min-h-20 items-center justify-center"><Cell x={x} set={set} design={design} variant={variants[0]} state={s} /></span>
+            {cell(s)}
             <span className="font-mono text-code" style={{ color: muted }}>{s}</span>
           </div>
         ))}
         {long && (
           <div className="flex flex-col gap-3 rounded-2xl border p-5" style={{ borderColor: `color-mix(in oklch, ${ink} 12%, transparent)` }}>
-            <span className="flex min-h-20 items-center justify-center"><Cell x={x} set={set} design={design} variant={variants[0]} state="default" text={long} wide /></span>
+            {cell('default', long)}
             <span className="font-mono text-code" style={{ color: muted }}>a long label wraps</span>
           </div>
         )}

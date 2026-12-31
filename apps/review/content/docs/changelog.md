@@ -8,6 +8,7 @@ Subscribe with the [Atom feed](/changelog.xml). Releases of the plugin and CLI a
 ## 2026-12-31
 
 - Components, Global styles and Brand read a repo's page, text and accent colours whatever it calls them (`color.bg`, `color.muted`), so cards no longer turn dark with labels you can't read. Text styles with names of their own are all listed.
+- Components are drawn as the shape their parts make: rings, range bars, sheets, tabs, segments, rows, cards and fields, each scaled to fit its cell. A state that changes nothing in the contract says "same as default".
 - React Native target: with `"target": "react-native"` in the manifest, `tokens.ts` holds numbers, hex colors and font names, and the code check reads plain numbers in styles. See [React Native](/docs/design-folder#react-native).
 - `designhub check` takes folders.
 - `design_propose` takes several changes at once and checks them together, so a new color can go into every theme and a contrast pair can come with its tokens.
