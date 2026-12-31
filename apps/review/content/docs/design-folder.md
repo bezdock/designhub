@@ -101,7 +101,7 @@ A custom font has one name per weight in React Native. List the names your app l
 
 A text style with a weight that has no name fails the check. Without `faces`, styles use the family name and `fontWeight`.
 
-The target also changes the code check, see [CLI](/docs/cli#react-native). Before you set it, move the CLI, the plugin and the CI check to a release that has it, because older ones reject the field.
+The target also changes the code check, see [CLI](/docs/cli#react-native). It needs version 1.1.0 or later of the CLI, the plugin and the CI check. Older ones reject the field, so update all three before you set it.
 
 ## Status
 
