@@ -20,6 +20,8 @@ export interface SpecimenProps {
   label?: string | undefined; text?: string; wide?: boolean;
   /** how wide a component that fills its container is drawn, in its own px */
   room?: number;
+  /** leave out the text under a ring, for a small copy beside a full one */
+  bare?: boolean;
 }
 
 /** A component drawn from its contract: the shape its parts make, in the contract's own colours, sizes and type. */
@@ -87,9 +89,9 @@ const Glyph = ({ kind, size }: { kind: keyof typeof GLYPH; size: number }) => <s
 
 type Drawn = SpecimenProps & { cell: Cell; room: number };
 
-function Ring({ c, set, design, variant, state, cell }: Drawn) {
+function Ring({ c, set, design, variant, state, cell, bare }: Drawn) {
   const get = (n: string) => cell.parts.find((x) => x.name === n);
-  const track = get('track'), arc = get('arc') ?? get('ring'), dot = get('dot'), centre = get('centre') ?? get('center') ?? get('value'), below = get('below') ?? get('label');
+  const track = get('track'), arc = get('arc') ?? get('ring'), dot = get('dot'), centre = get('centre') ?? get('center') ?? get('value'), below = bare ? undefined : get('below') ?? get('label');
   const { width: _w, height: _h, background, ...root } = cell.root;
   const size = px(cell.root.width, 160), stroke = px(track?.style.width ?? arc?.style.width, size / 12);
   const open = isOpenRing(c), f = fillOf(variant ?? state), r = (size - stroke) / 2 - 1, mid = size / 2;

@@ -173,9 +173,9 @@ function Matrix({ x, set, design, title, muted }: { x: Comp; set: TokenSet; desi
   const one = variants.length * m.states.length === 1;
   const hero = shape === 'ring' && !one;
   const lead = shape === 'ring' || shape === 'bar' ? leadOf(variants) : variants[0];
-  const w = Math.floor((1100 - (hero ? 340 : 0) - 110) / m.states.length - 12), h = Math.floor((drawn ? 400 : 440) / variants.length - 34);
+  const w = Math.floor((1100 - (hero ? 340 : 0) - 110) / m.states.length - 12), h = Math.floor((drawn ? 448 : 488) / variants.length - 36);
   const { box, k, high } = useFit(w - 16, h, one ? 1.6 : 1);
-  const at = (variant: string | undefined, state: string) => <Specimen c={x.c} set={set} design={design} variant={variant} state={state} label={x.label} room={m.states.length > 1 ? 240 : 320} />;
+  const at = (variant: string | undefined, state: string, bare = false) => <Specimen c={x.c} set={set} design={design} variant={variant} state={state} label={x.label} room={m.states.length > 1 ? 240 : 320} bare={bare} />;
   const look = (variant: string | undefined, state: string) => { const { root, parts, loading } = m.cell(variant, state); return JSON.stringify([root, parts, loading]); };
   const plain = (variant: string | undefined, state: string) => state !== 'default' && look(variant, state) === look(variant, 'default');
   const key = drawn ? m.uses(lead, 'default').filter((u) => u.part !== 'root' || u.prop === 'bg').filter((u) => ['bg', 'color', 'fg', 'fill', 'stroke'].includes(u.prop)) : [];
@@ -192,7 +192,7 @@ function Matrix({ x, set, design, title, muted }: { x: Comp; set: TokenSet; desi
               <span className="font-mono text-code" style={{ color: muted }}>{v ?? x.c.name}</span>
               {m.states.map((s) => (
                 <span key={s} data-cell={`${v ?? ''}@${s}`} className="flex flex-col items-center">
-                  <Fitted k={k} w={w} h={high + 16}>{at(v, s)}</Fitted>
+                  <Fitted k={k} w={w} h={high + 16}>{at(v, s, hero)}</Fitted>
                   <span className="h-4 font-mono text-micro" style={{ color: muted }}>{plain(v, s) ? 'same as default' : ''}</span>
                 </span>
               ))}
@@ -201,7 +201,7 @@ function Matrix({ x, set, design, title, muted }: { x: Comp; set: TokenSet; desi
         </div>
       </div>
       {key.length > 0 && <div className="mt-5 flex flex-wrap gap-x-6 gap-y-2 font-mono text-code" style={{ color: muted }}>
-        {key.map((u) => <span key={u.key} className="flex items-center gap-2"><i aria-hidden className="size-2.5 rounded-full" style={{ background: resolveCss(set, u.ref)?.css, boxShadow: '0 0 0 1px color-mix(in oklch, currentColor 40%, transparent)' }} />{u.part === 'root' ? 'track' : u.part}, {u.ref.replace(/^color\./, '')}</span>)}
+        {key.map((u) => <span key={u.key} className="flex items-center gap-2"><i aria-hidden className="size-2.5 rounded-full" style={{ background: resolveCss(set, u.ref)?.css, boxShadow: '0 0 0 1px color-mix(in oklch, currentColor 40%, transparent)' }} /><span style={{ color: paintOf(design, set).ink.css }}>{u.part === 'root' ? 'track' : u.part}</span>{u.ref}</span>)}
       </div>}
     </>
   );

@@ -12,6 +12,8 @@ const files = Object.fromEntries(Object.entries({
   'design/tokens/themes/light.tokens.json': theme(false),
   'design/tokens/themes/dark.tokens.json': theme(true),
   'design/components/button.contract.json': { name: 'button', description: 'Starts the main action', anatomy: ['root', 'label'], props: { kind: ['primary', 'text'] }, states: ['default', 'disabled'], tokens: { 'primary.root.bg': '{color.accent}', 'primary.label.color': '{color.on-accent}', 'label.type': '{type.body}' }, ...meta },
+  'design/components/tide.contract.json': { name: 'tide', description: 'How full the tide is', anatomy: ['root', 'track', 'arc', 'dot?', 'centre', 'below?'], props: { state: ['empty', 'progress', 'full'] }, states: ['default', 'disabled'], tokens: { 'track.color': '{color.track}', 'arc.color': '{color.accent}', 'dot.color': '{color.on-accent}', 'centre.value': '{type.title}', 'centre.label': '{type.caption}' }, ...meta },
+  'design/components/range.contract.json': { name: 'range', description: 'A safe range with a marker for now', anatomy: ['root', 'band', 'marker'], states: ['default'], tokens: { 'root.bg': '{color.track}', 'band.bg': '{color.accent}', 'marker.bg': '{color.ink}' }, ...meta },
 }).map(([p, v]) => [p, JSON.stringify(v)]));
 
 /** The lowest contrast of any text inside a region against what is painted behind it, and which text it is. */
@@ -48,3 +50,26 @@ for (const desk of ['light', 'dark'] as const) {
     });
   });
 }
+
+test('a ring and a range bar are drawn as shapes, in the tokens of their contract', async ({ page }) => {
+  await stubRepo(page, 'tideline', files);
+  await page.goto('/app/components/tide');
+  const card = page.locator('[data-item]').first();
+  // the whole ring, then three variants in two states; the empty one has a track and no arc
+  await expect(card.locator('[data-part=track]')).toHaveCount(7);
+  await expect(card.locator('[data-part=arc]')).toHaveCount(5);
+  await expect(card.locator('[data-cell="empty@default"] [data-part=arc]')).toHaveCount(0);
+  const length = (cell: string) => card.locator(`[data-cell="${cell}"] [data-part=arc]`).evaluate((e) => (e as SVGPathElement).getTotalLength());
+  expect(await length('full@default')).toBeGreaterThan(await length('progress@default') * 1.4);
+  await expect(card.locator('[data-cell="progress@disabled"]')).toContainText('same as default');
+  const inside = await card.evaluate((c) => { const r = c.getBoundingClientRect(); return [...c.querySelectorAll('[data-cell] svg')].every((s) => { const b = s.getBoundingClientRect(); return b.top >= r.top && b.bottom <= r.bottom && b.left >= r.left && b.right <= r.right; }); });
+  expect(inside).toBe(true);
+
+  await page.goto('/app/components/range');
+  const [track, band, marker] = await Promise.all(['track', 'band', 'marker'].map(async (n) => (await page.locator(`[data-item] [data-part=${n}]`).first().boundingBox())!));
+  expect(band!.width).toBeLessThan(track!.width / 2);
+  expect(band!.x).toBeGreaterThan(track!.x);
+  expect(marker!.x).toBeGreaterThan(band!.x);
+  expect(marker!.x + marker!.width).toBeLessThan(band!.x + band!.width);
+  expect(marker!.height).toBeGreaterThan(track!.height);
+});
