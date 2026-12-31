@@ -1788,10 +1788,10 @@ mod tests {
             let d = Design::from_files([("design/tokens/type.tokens.json".to_string(), src)].into());
             rn_value(&d, "type.label", None).unwrap()
         };
-        assert_eq!(ty(""), "{ fontSize: 14, lineHeight: 21, fontWeight: '600', fontFamily: 'Inter' }");
+        assert_eq!(ty(""), r#"{ fontSize: 14, lineHeight: 21, fontWeight: '600', fontFamily: "Inter" }"#);
         assert_eq!(
             ty(r#","$extensions":{"designhub":{"faces":{"600":"Inter_600SemiBold"}}}"#),
-            "{ fontSize: 14, lineHeight: 21, fontFamily: 'Inter_600SemiBold' }"
+            r#"{ fontSize: 14, lineHeight: 21, fontFamily: "Inter_600SemiBold" }"#
         );
     }
 
