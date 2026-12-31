@@ -1,56 +1,106 @@
-import { type PointerEvent as RPointerEvent, type ReactNode, type RefObject, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import { createContext, memo, type PointerEvent as RPointerEvent, type ReactNode, type RefObject, useContext, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { type Camera, DRIFT, type Rect, useZoomPercent } from '../lib/camera';
 import { type CardSize, type Line, type Link, pathOf, placeLabels, type Pt, routeLines } from '../lib/wires';
 import { bar, card } from './Desk';
 
-/** Where the board looks: world point (0,0) sits at screen (x,y), drawn k times its size. */
-export interface Cam { x: number; y: number; k: number }
-export interface Rect { x: number; y: number; w: number; h: number }
 export type Tool = 'select' | 'hand' | 'comment';
 
-const MIN = 0.08;
-const MAX = 2;
 /** One ruled line of the paper, in world units; every fifth is darker and numbered. */
 const LINE = 48;
-const clamp = (k: number) => Math.min(MAX, Math.max(MIN, k));
 /** True while two fingers are on a board, so the item under one finger does not move with them. */
 let pinching = false;
 
-/** Pan and zoom for a board, with a smooth move to any rect. */
-export function useCamera(view: RefObject<HTMLElement | null>) {
-  const [cam, setCam] = useState<Cam>({ x: 0, y: 0, k: 0.34 });
-  const [glide, setGlide] = useState(false);
-  const zoomAt = useCallback((px: number, py: number, f: number) => {
-    setGlide(false);
-    setCam((c) => { const k = clamp(c.k * f); return { k, x: px - ((px - c.x) * k) / c.k, y: py - ((py - c.y) * k) / c.k }; });
-  }, []);
-  const panBy = useCallback((dx: number, dy: number) => { setGlide(false); setCam((c) => ({ ...c, x: c.x + dx, y: c.y + dy })); }, []);
-  /** Fit a world rect into the visible area, leaving room for panels at the edges. */
-  const fit = useCallback((r: Rect, pad: { l?: number; r?: number; t?: number; b?: number } = {}, cap = 1, smooth = true) => {
-    const el = view.current;
-    if (!el || !r.w || !r.h) return;
-    const l = pad.l ?? 40, rr = pad.r ?? 40, t = pad.t ?? 120, b = pad.b ?? 90;
-    const w = el.clientWidth - l - rr, h = el.clientHeight - t - b;
-    const k = clamp(Math.min(cap, w / r.w, h / r.h));
-    setGlide(smooth);
-    setCam({ k, x: l + (w - r.w * k) / 2 - r.x * k, y: t + (h - r.h * k) / 2 - r.y * k });
-  }, [view]);
-  const zoomStep = useCallback((f: number) => { const el = view.current; if (el) zoomAt(el.clientWidth / 2, el.clientHeight / 2, f); }, [view, zoomAt]);
-  return { cam, setCam, glide, zoomAt, panBy, fit, zoomStep };
+/** The layer above the cards, drawn at screen size, and the camera that moves it. */
+const Top = createContext<{ layer: HTMLElement | null; camera: Camera } | null>(null);
+
+/** A length in world units, for a style inside a scaled OnTop. */
+export const world = (n: number) => `calc(${n}px * var(--k))`;
+/** How far outside the board, in screen px, something on top is still kept in place. Wider than any name. */
+const MARGIN = 500;
+
+/**
+ * Something that keeps its size whatever the zoom: a name, a label, an outline. It is pinned to a world point, on a layer of
+ * its own above the cards, so following the zoom does not redraw them. `scaled` also gives it the zoom as --k, for `world`.
+ */
+export function OnTop({ x, y, w = 0, h = 0, scaled = false, children }: { x: number; y: number; w?: number; h?: number; scaled?: boolean; children: ReactNode }) {
+  const { layer, camera } = useContext(Top)!;
+  const pin = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = pin.current;
+    if (!el || !layer) return;
+    let at = NaN, shown: boolean | undefined;
+    const draw = () => {
+      const near = camera.sees(x, y, w, h, MARGIN);
+      if (near !== shown) { shown = near; el.style.visibility = near ? '' : 'hidden'; }
+      if (!near || at === camera.now.k) return;
+      at = camera.now.k;
+      el.style.transform = `translate(${x * at}px, ${y * at}px)`;
+      if (scaled) el.style.setProperty('--k', String(at));
+    };
+    draw();
+    return camera.watch(draw);
+  }, [camera, layer, x, y, w, h, scaled]);
+  return layer && createPortal(<div ref={pin} className="absolute top-0 left-0">{children}</div>, layer);
 }
 
-type Camera = ReturnType<typeof useCamera>;
+/**
+ * What a card shows, left undrawn while the card is more than a board's width away. The card itself stays, so Tab still reaches it.
+ */
+export function InView({ camera, x, y, w, h, children }: Rect & { camera: Camera; children: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    let shown: boolean | undefined;
+    const draw = () => {
+      const near = camera.sees(x, y, w, h, Math.max(camera.size.w, camera.size.h));
+      if (near !== shown) { shown = near; box.current!.style.visibility = near ? '' : 'hidden'; }
+    };
+    draw();
+    return camera.watch(draw);
+  }, [camera, x, y, w, h]);
+  return <div ref={box} className="size-full">{children}</div>;
+}
 
 /**
  * The board: ruled paper with line numbers in the margin, the world drawn on top. Drag the paper to move, scroll or pinch to zoom.
  * Items handle their own presses; a press that lands on the paper pans.
  */
-export function Board({ camera, view, tool, children, overlay, onPaper, label, gutter = true }: {
-  camera: Camera; view: RefObject<HTMLDivElement | null>; tool: Tool; children: ReactNode; overlay?: ReactNode; onPaper?: () => void; label: string; gutter?: boolean;
+export function Board({ camera, view, tool, children, onPaper, label, gutter = true }: {
+  camera: Camera; view: RefObject<HTMLDivElement | null>; tool: Tool; children: ReactNode; onPaper?: () => void; label: string; gutter?: boolean;
 }) {
-  const { cam, glide, zoomAt, panBy } = camera;
+  const { zoomAt, panBy } = camera;
   const pts = useRef(new Map<number, { x: number; y: number }>());
   const moved = useRef(0);
   const pinch = useRef(0);
+  const paper = useRef<SVGSVGElement>(null);
+  const cards = useRef<HTMLDivElement>(null);
+  const [layer, setLayer] = useState<HTMLDivElement | null>(null);
+  const top = useMemo(() => ({ layer, camera }), [layer, camera]);
+
+  // paper, cards and labels are layers of their own: a pan slides them, and only what comes into view is drawn
+  useLayoutEffect(() => {
+    const off = camera.attach(view.current!);
+    const dot = devicePixelRatio, snap = (n: number) => Math.round(n * dot) / dot;
+    let last = NaN, ruled = '';
+    const draw = () => {
+      const { now: { x, y, k }, drawn, size } = camera;
+      const block = LINE * 5 * k;
+      const to = `translate3d(${snap(x)}px, ${snap(y)}px, 0)`;
+      // the paper starts on the last numbered line above the board
+      paper.current!.style.transform = `translate3d(0, ${snap((y % block) - (y > 0 ? block : 0))}px, 0) scaleY(${k / drawn})`;
+      const lines = `${drawn} ${size.w} ${size.h}`;
+      if (lines !== ruled) { ruled = lines; rule(paper.current!, LINE * drawn, size); }
+      cards.current!.style.transform = `${to} scale(${k})`;
+      // while it moves, the browser slides and stretches what it has drawn; at rest, and once a zoom has stretched it too far, it draws the board sharp
+      const hint = camera.moving && (k !== drawn || drawn === last) ? 'transform' : '';
+      last = drawn;
+      paper.current!.style.willChange = cards.current!.style.willChange = hint;
+      if (layer) { layer.style.transform = to; layer.style.willChange = camera.moving ? 'transform' : ''; }
+    };
+    draw();
+    const unwatch = camera.watch(draw);
+    return () => { unwatch(); off(); };
+  }, [camera, view, layer]);
 
   // wheel needs passive: false to keep the page from zooming, so it is bound here and not through React
   useEffect(() => {
@@ -101,25 +151,54 @@ export function Board({ camera, view, tool, children, overlay, onPaper, label, g
     if (had && pans.current && moved.current < 4 && !pts.current.size) onPaper?.();
   };
 
-  const step = LINE * cam.k;
-  const major = step * 5;
-  const first = Math.ceil(-cam.y / major);
-  const count = view.current ? Math.ceil(view.current.clientHeight / major) + 1 : 12;
   return (
     <div ref={view} role="application" aria-label={label} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
-      className="dh-paper absolute inset-0 overflow-hidden select-none" data-tool={tool}
-      style={{ touchAction: 'none', backgroundSize: `100% ${major}px, 100% ${step}px`, backgroundPosition: `0 ${cam.y}px, 0 ${cam.y}px` }}>
-      {gutter && <div aria-hidden className="pointer-events-none absolute inset-y-0 left-0 w-9.5 border-r border-desk-rule">
+      className="dh-board absolute inset-0 overflow-hidden select-none" data-tool={tool} style={{ touchAction: 'none' }}>
+      <svg ref={paper} aria-hidden className="pointer-events-none absolute top-0 left-0 origin-top fill-desk-ink"><path fillOpacity={0.035} /><path fillOpacity={0.07} /></svg>
+      {gutter && <Gutter camera={camera} />}
+      <div ref={cards} className="absolute top-0 left-0 origin-top-left"><Top value={top}>{children}</Top></div>
+      <div ref={setLayer} className="pointer-events-none absolute top-0 left-0" />
+    </div>
+  );
+}
+
+/**
+ * Rules the paper: every line on the first path, every fifth again on the second. Tall enough that its foot stays out of sight when
+ * the paper starts a block above the board or is stretched mid-zoom. Two paths and not a CSS gradient: they redraw 20 times faster.
+ */
+function rule(paper: SVGSVGElement, step: number, { w, h }: { w: number; h: number }) {
+  const high = h * DRIFT + step * 5 * DRIFT;
+  paper.setAttribute('width', String(w));
+  paper.setAttribute('height', String(high));
+  const every = (gap: number) => Array.from({ length: Math.ceil(high / gap) }, (_, i) => `M0 ${i * gap}h${w}v1H0z`).join('');
+  paper.children[0]!.setAttribute('d', every(step));
+  paper.children[1]!.setAttribute('d', every(step * 5));
+}
+
+/** The line numbers in the margin. */
+function Gutter({ camera }: { camera: Camera }) {
+  const [{ first, block, count }, setAt] = useState({ first: 0, block: 0, count: 0 });
+  const slide = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const draw = () => {
+      const { now: { y, k }, size } = camera;
+      const at = { block: LINE * 5 * k, first: Math.ceil(-y / (LINE * 5 * k)), count: Math.ceil(size.h / (LINE * 5 * k)) + 1 };
+      slide.current!.style.transform = `translate3d(0, ${y}px, 0)`;
+      slide.current!.style.willChange = camera.moving ? 'transform' : '';
+      setAt((a) => (a.first === at.first && a.block === at.block && a.count === at.count ? a : at));
+    };
+    draw();
+    return camera.watch(draw);
+  }, [camera]);
+  return (
+    <div aria-hidden className="pointer-events-none absolute inset-y-0 left-0 w-9.5 border-r border-desk-rule">
+      <div ref={slide} className="absolute inset-x-0 top-0">
         {Array.from({ length: count }, (_, i) => {
           const n = first + i;
           // numbered like lines of a file: the board's origin sits some way down the page, so the numbers stay positive
-          return n + 12 > 0 ? <span key={n} className="absolute right-2.5 font-mono text-micro text-desk-muted" style={{ top: cam.y + n * major - 6 }}>{(n + 12) * 5 + 1}</span> : null;
+          return n + 12 > 0 ? <span key={n} className="absolute right-2.5 font-mono text-micro text-desk-muted" style={{ top: n * block - 6 }}>{(n + 12) * 5 + 1}</span> : null;
         })}
-      </div>}
-      <div className="absolute top-0 left-0 origin-top-left" style={{ transform: `translate(${cam.x}px, ${cam.y}px) scale(${cam.k})`, transition: glide ? 'transform var(--motion-duration-slow) var(--motion-ease-out)' : undefined }}>
-        {children}
       </div>
-      {overlay}
     </div>
   );
 }
@@ -135,7 +214,7 @@ function mid(m: Map<number, { x: number; y: number }>) {
 
 const HOLD = 400;
 /** A press on a board item: a click opens it, a drag moves it (in world units), unless the hand tool is on. Pointing at it, or holding it on a touch screen, picks it. */
-export function useItemDrag(k: number, onMove: (dx: number, dy: number) => void, onTap: (e: RPointerEvent) => void, onPick?: (on: boolean) => void) {
+export function useItemDrag(camera: Camera, onMove: (dx: number, dy: number) => void, onTap: (e: RPointerEvent) => void, onPick?: (on: boolean) => void) {
   const s = useRef<{ x: number; y: number; d: number; held: boolean } | null>(null);
   const timer = useRef(0);
   useEffect(() => () => clearTimeout(timer.current), []);
@@ -152,7 +231,7 @@ export function useItemDrag(k: number, onMove: (dx: number, dy: number) => void,
       const dx = e.clientX - p.x, dy = e.clientY - p.y;
       p.d += Math.abs(dx) + Math.abs(dy);
       p.x = e.clientX; p.y = e.clientY;
-      if (p.d > 4 && !pinching) onMove(dx / k, dy / k);
+      if (p.d > 4 && !pinching) onMove(dx / camera.now.k, dy / camera.now.k);
     },
     onPointerUp: (e: RPointerEvent) => { const p = s.current; s.current = null; clearTimeout(timer.current); if (p && !p.held && p.d <= 4 && !pinching) onTap(e); },
     onPointerCancel: () => { s.current = null; clearTimeout(timer.current); },
@@ -169,7 +248,8 @@ const ICON: Record<Tool | 'full', ReactNode> = {
 const Svg = ({ d }: { d: ReactNode }) => <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden>{d}</svg>;
 
 /** The board's tools: pick, move, comment; zoom out, the zoom, zoom in, Fit; full view. */
-export function Tools({ tool, onTool, k, onZoom, onFit, phone = false }: { tool: Tool; onTool: (t: Tool) => void; k: number; onZoom: (f: number) => void; onFit: () => void; phone?: boolean }) {
+export function Tools({ tool, onTool, camera, onFit, phone = false }: { tool: Tool; onTool: (t: Tool) => void; camera: Camera; onFit: () => void; phone?: boolean }) {
+  const percent = useZoomPercent(camera);
   const b = 'flex size-9 items-center justify-center rounded-tab text-desk-muted hover:text-desk-ink';
   const names: Record<Tool, string> = { select: 'Select', hand: 'Move around', comment: 'Comment' };
   return (
@@ -179,9 +259,9 @@ export function Tools({ tool, onTool, k, onZoom, onFit, phone = false }: { tool:
           className={`${b} ${tool === t ? 'bg-desk-signal/14 text-desk-signal-text' : ''}`}><Svg d={ICON[t]} /></button>
       ))}
       {!phone && <span aria-hidden className="mx-1 h-6 w-px bg-desk-rule" />}
-      <button type="button" aria-label="Zoom out" onClick={() => onZoom(1 / 1.25)} className={b}><Svg d={<path d="M6 12h12" />} /></button>
-      <span className="w-11 text-center font-mono text-code" aria-live="polite">{Math.round(k * 100)}%</span>
-      <button type="button" aria-label="Zoom in" onClick={() => onZoom(1.25)} className={b}><Svg d={<path d="M6 12h12M12 6v12" />} /></button>
+      <button type="button" aria-label="Zoom out" onClick={() => camera.zoomStep(1 / 1.25)} className={b}><Svg d={<path d="M6 12h12" />} /></button>
+      <span className="w-11 text-center font-mono text-code" aria-live="polite">{percent}%</span>
+      <button type="button" aria-label="Zoom in" onClick={() => camera.zoomStep(1.25)} className={b}><Svg d={<path d="M6 12h12M12 6v12" />} /></button>
       <button type="button" onClick={onFit} className={`${b} w-auto px-2.5 font-medium`}>Fit</button>
       {!phone && <span aria-hidden className="mx-1 h-6 w-px bg-desk-rule" />}
       {!phone && <button type="button" aria-label="Full view" title="Full view" className={b}
@@ -191,7 +271,7 @@ export function Tools({ tool, onTool, k, onZoom, onFit, phone = false }: { tool:
 }
 
 /** A list beside the board: screens or cases, folding to a single row when the reviewer wants the whole board. */
-export function SideList<T extends string>({ title, items, value, onPick, open, onOpen }: {
+function List<T extends string>({ title, items, value, onPick, open, onOpen }: {
   title: string; open: boolean; onOpen: (o: boolean) => void; value?: T | undefined; onPick: (id: T) => void;
   items: { id: T; name: string; sub: string; n?: number | string | undefined; tone: 'signal' | 'ok' | 'muted' | 'no' }[];
 }) {
@@ -222,6 +302,9 @@ export function SideList<T extends string>({ title, items, value, onPick, open, 
   );
 }
 
+/** Drawn again only when its own rows change, not with every zoom of the board beside it. */
+export const SideList = memo(List) as typeof List;
+
 /** A short line on how to use the board. */
 export function Hint({ text }: { text: ReactNode }) {
   return <div className={`px-3.5 py-2 text-desk-muted ${bar}`}>{text}</div>;
@@ -247,22 +330,25 @@ export function Chrome({ top, children, phone }: { top: ReactNode; children?: Re
  * pick a card and its own lines and labels stand out while the rest step back.
  */
 export function useWires(links: Link[], at: Map<string, Pt>, size: CardSize, k: number, active?: string) {
-  // a card being dragged moves at once; its lines follow as fast as they can be worked out
+  // a card being dragged moves at once, and so does the board in a zoom; lines and labels follow as fast as they can be worked out
   const spots = useDeferredValue(at);
+  const zoom = useDeferredValue(k);
   const lines = useMemo(() => routeLines(links, spots, size), [links, spots, size]);
   const own = useMemo(() => (active ? lines.filter((l) => l.from === active || l.to === active) : []), [lines, active]);
-  const labels = useMemo(() => (own.length ? placeLabels(own, spots, size, k, true) : placeLabels(lines, spots, size, k)), [own, lines, spots, size, k]);
+  const labels = useMemo(() => (own.length ? placeLabels(own, spots, size, zoom, true) : placeLabels(lines, spots, size, zoom)), [own, lines, spots, size, zoom]);
   return { lines, own, labels };
 }
 
 /** The lines drawn. When `faint`, as on a small board, only the straight ones show fully until a card is picked. */
-export function Wires({ lines, own, k, faint = false }: { lines: Line[]; own: Line[]; k: number; faint?: boolean }) {
+export const Wires = memo(function Wires({ lines, own, k, faint = false }: { lines: Line[]; own: Line[]; k: number; faint?: boolean }) {
+  const paths = useMemo(() => lines.map((l) => pathOf(l.pts)), [lines]);
   // far out, the arrow stays shorter than the last stretch of its line
   const s = Math.min(7 / k, 26);
   return (
-    <svg aria-hidden className="pointer-events-none absolute top-0 left-0 overflow-visible" width="1" height="1">
-      {lines.map((l) => {
-        const { d, tip, angle } = pathOf(l.pts);
+    // transform-gpu: one layer for all the lines. Left to itself the browser makes one per line and compares each with every card on every step
+    <svg aria-hidden className="pointer-events-none absolute top-0 left-0 overflow-visible transform-gpu" width="1" height="1">
+      {lines.map((l, i) => {
+        const { d, tip, angle } = paths[i]!;
         const arm = (t: number) => `${tip.x - s * Math.cos(angle + t)} ${tip.y - s * Math.sin(angle + t)}`;
         const on = own.includes(l);
         return (
@@ -274,9 +360,19 @@ export function Wires({ lines, own, k, faint = false }: { lines: Line[]; own: Li
       })}
     </svg>
   );
-}
+});
 
 /** What a line's tap is, on the board at the same size whatever the zoom. */
-export function Tag({ x, y, k, on, children }: { x: number; y: number; k: number; on: boolean; children: ReactNode }) {
-  return <span data-tag className={`pointer-events-none absolute rounded-tab bg-desk-bg px-1 text-caption leading-tight whitespace-nowrap ${on ? 'font-medium text-desk-ink' : 'text-desk-muted'}`} style={{ left: x, top: y, transform: `translate(-50%, -50%) scale(${1 / k})` }}>{children}</span>;
+export function Tag({ x, y, on, children }: { x: number; y: number; on: boolean; children: ReactNode }) {
+  return <OnTop x={x} y={y}><span data-tag className={`absolute -translate-1/2 rounded-tab bg-desk-bg px-1 text-caption leading-tight whitespace-nowrap ${on ? 'font-medium text-desk-ink' : 'text-desk-muted'}`}>{children}</span></OnTop>;
+}
+
+/** What a card is called, above its top left corner. */
+export function Name({ x, y, delay = 0, children }: { x: number; y: number; delay?: number; children: ReactNode }) {
+  return <OnTop x={x} y={y}><div className="dh-rise absolute bottom-0 left-0 flex items-baseline gap-1.5 pb-2 whitespace-nowrap" style={{ animationDelay: `${0.04 * delay}s` }}>{children}</div></OnTop>;
+}
+
+/** The outline of the card in hand. */
+export function Picked({ x, y, w, h, radius }: Rect & { radius: string }) {
+  return <OnTop x={x} y={y} w={w} h={h} scaled><div aria-hidden className="outline-solid outline-desk-signal" style={{ width: world(w), height: world(h), borderRadius: `calc(var(${radius}) * var(--k))`, outlineWidth: `max(3px, ${world(3)})`, outlineOffset: `max(6px, ${world(6)})` }} /></OnTop>;
 }

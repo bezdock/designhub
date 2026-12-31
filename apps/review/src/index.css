@@ -97,7 +97,8 @@
 @media (prefers-reduced-motion: reduce) { .dh-wire i::after { display: none; } }
 
 /* Twin and the boards: cards rise in, tethers draw themselves, the new line types in */
-.dh-rise { animation: dh-rise calc(var(--motion-duration-slow) * 1.8) var(--motion-ease-out) both; }
+/* backwards, not both: an animation that holds its end keeps every card on a layer of its own */
+.dh-rise { animation: dh-rise calc(var(--motion-duration-slow) * 1.8) var(--motion-ease-out) backwards; }
 @keyframes dh-rise { from { opacity: 0; transform: translateY(var(--space-2)); } }
 .dh-tie { stroke-dasharray: 1; animation: dh-draw calc(var(--motion-duration-slow) * 3.2) var(--motion-ease-standard) both; transition: stroke var(--motion-duration-base); }
 @keyframes dh-draw { from { stroke-dashoffset: 1; } }
@@ -129,19 +130,20 @@
 /* nothing on the desk may widen the page: wide files scroll inside their own box */
 .dh-desk { overflow-x: clip; }
 
-/* the board's paper: ruled lines, every fifth darker, under everything on Screens and Components */
+/* the board's paper, ruled lines with every fifth darker, for the loading screen; the board itself draws them as paths (ui/Board.tsx), which zoom faster */
 .dh-paper {
   background-color: var(--color-desk-bg);
   background-image: linear-gradient(to bottom, color-mix(in oklch, var(--color-desk-ink) 7%, transparent) 1px, transparent 1px),
     linear-gradient(to bottom, color-mix(in oklch, var(--color-desk-ink) 3.5%, transparent) 1px, transparent 1px);
-  cursor: default;
 }
-.dh-paper [data-item] { cursor: pointer; }
+/* the board under Screens and Components: the cursor of the tool in hand */
+.dh-board { cursor: default; }
+.dh-board [data-item] { cursor: pointer; }
 /* a card on the board is a button inside: it keeps the cursor of the tool in hand */
-.dh-paper [data-item] button { cursor: inherit; }
-.dh-paper[data-tool="hand"], .dh-paper[data-tool="hand"] [data-item] { cursor: grab; }
-.dh-paper[data-tool="hand"]:active, .dh-paper[data-tool="hand"]:active [data-item] { cursor: grabbing; }
-.dh-paper[data-tool="comment"] [data-item] { cursor: crosshair; }
+.dh-board [data-item] button { cursor: inherit; }
+.dh-board[data-tool="hand"], .dh-board[data-tool="hand"] [data-item] { cursor: grab; }
+.dh-board[data-tool="hand"]:active, .dh-board[data-tool="hand"]:active [data-item] { cursor: grabbing; }
+.dh-board[data-tool="comment"] [data-item] { cursor: crosshair; }
 /* a changed part: its outline traces itself in, the comment pin breathes */
 .dh-trace { animation: dh-trace calc(var(--motion-duration-slow) * 2.8) var(--motion-ease-out) calc(var(--motion-duration-slow) * 1.2) both; }
 @keyframes dh-trace { from { clip-path: inset(0 100% 0 0); } }
