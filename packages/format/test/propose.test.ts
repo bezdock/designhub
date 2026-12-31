@@ -122,14 +122,13 @@ describe('propose', () => {
   it('changes a motion preset without touching the rest of the token', () => {
     const root = fixtureCopy();
     const p = 'design/tokens/motion.tokens.json';
-    const name = Object.keys(readJson(root, p).motion.transition)[0]!;
-    const at = () => readJson(root, p).motion.transition[name];
+    const at = () => readJson(root, p).motion.transition.push;
     const before = at();
-    const r = propose(root, { kind: 'tokens', name: 'motion', content: { motion: { transition: { [name]: { $extensions: { designhub: { preset: 'scale' } } } } } }, reason: 'softer' });
+    const r = propose(root, { kind: 'tokens', name: 'motion', content: { motion: { transition: { push: { $extensions: { designhub: { preset: 'scale' } } } } } }, reason: 'softer' });
     expect(r).toMatchObject({ ok: true, path: p });
     expect(r.unchanged).toBeUndefined();
     expect(at().$value).toEqual(before.$value);
-    expect(at().$extensions.designhub.preset).toBe('scale');
+    expect(at().$extensions.designhub).toMatchObject({ preset: 'scale', reduced: 'fade' });
   });
 
   it('checks a set of changes together', () => {

@@ -8,6 +8,9 @@ declare const DESIGNHUB_VERSION: string | undefined;
 /** The release, set by the plugin and CLI bundles at build time. */
 export const VERSION = typeof DESIGNHUB_VERSION === 'string' ? DESIGNHUB_VERSION : '0.0.0-dev';
 
+const Content = z.union([z.string(), z.record(z.string(), z.unknown())]);
+const Change = z.object({ kind: z.enum(PROPOSE_KINDS), name: z.string(), content: Content });
+
 /** Stateless: every call re-reads design/ from the working tree. */
 export function createServer(repoRoot: string): McpServer {
   let dirs: string[] = [];
@@ -73,18 +76,23 @@ export function createServer(repoRoot: string): McpServer {
   }, (a) => reply(r.findTool(loadDesign(at(a)), a)));
 
   server.registerTool('design_propose', {
-    description: 'Write a design change for human review (never approved). Validates; rejects on errors, nothing written. tokens: partial tree merged into the file, null deletes. Changes that only hold together (a color in each theme, pairs on theme colors): send the rest in also.',
+    description: 'Write a design change for human review (never approved). Validates; rejects on errors, nothing written. tokens: partial tree merged into the file, null deletes.',
     inputSchema: {
       ...sys,
       kind: z.enum(PROPOSE_KINDS),
       name: z.string().describe('tokens: file (color, themes/dark); manifest/brand: any; else kebab-case name'),
-      content: z.union([z.string(), z.record(z.string(), z.unknown())]).describe('JSON for tokens/component/flow, {name,stack,preview} for manifest, SVG for icon, markdown for brand'),
-      also: z.array(z.object({ kind: z.enum(PROPOSE_KINDS), name: z.string(), content: z.union([z.string(), z.record(z.string(), z.unknown())]) })).optional().describe('more changes, checked and written as one set'),
+      content: Content.describe('JSON for tokens/component/flow, {name,stack,preview} for manifest, SVG for icon, markdown for brand'),
+      also: z.array(z.record(z.string(), z.unknown())).optional().describe('more {kind, name, content}, checked and written as one set'),
       reason: z.string().describe('one line for the reviewer'),
       status: z.enum(['draft', 'in_review']).optional().describe('default in_review'),
     },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-  }, (a) => reply(r.proposeTool(at(a), a)));
+  }, (a) => {
+    // checked here, not in the schema, which every session pays for
+    const also = z.array(Change).optional().safeParse(a.also);
+    if (!also.success) return reply({ text: `also: ${z.prettifyError(also.error)}`, isError: true });
+    return reply(r.proposeTool(at(a), { ...a, also: also.data }));
+  });
 
   server.registerTool('design_check', {
     description: 'Violations as `file:line rule: msg -> fix`. No paths: whole design/. Paths: those design items or UI files (hardcoded values, unapproved tokens).',
