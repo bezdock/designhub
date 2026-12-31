@@ -78,7 +78,7 @@ export function createServer(repoRoot: string): McpServer {
       ...sys,
       kind: z.enum(PROPOSE_KINDS),
       name: z.string().describe('tokens: file (color, themes/dark); manifest/brand: any; else kebab-case name'),
-      content: z.union([z.string(), z.record(z.string(), z.unknown())]).describe('JSON for tokens/component/flow, {name,stack,preview} for manifest, SVG for icon, markdown for brand'),
+      content: z.union([z.string(), z.record(z.string(), z.unknown())]).describe('JSON for tokens/component/flow, {name,stack,target,preview} for manifest, SVG for icon, markdown for brand'),
       also: z.array(z.object({ kind: z.enum(PROPOSE_KINDS), name: z.string(), content: z.union([z.string(), z.record(z.string(), z.unknown())]) })).optional().describe('more changes, checked and written as one set'),
       reason: z.string().describe('one line for the reviewer'),
       status: z.enum(['draft', 'in_review']).optional().describe('default in_review'),

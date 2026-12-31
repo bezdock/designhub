@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { screenViolations } from './screens.js';
-import { blastRadius, checkPaths, contrastMargins, listUiFiles, loadWorkspace, usesRef, findIgnores, flattenFile, generatedDrift, itemContent, loadDesign, parseDesign, readDesignFiles, type ReviewItem, reviewItems, UI_FILE_RE, type Violation } from '@designhub/format';
+import { blastRadius, checkPaths, contrastMargins, listUiFiles, loadWorkspace, usesRef, findIgnores, flattenFile, generatedDrift, isReactNative, isUiFile, itemContent, loadDesign, parseDesign, readDesignFiles, type ReviewItem, reviewItems, type Violation } from '@designhub/format';
 
 export const APPROVAL_TRAILER = (login: string) => `Reviewed in DesignHub by @${login}`;
 
@@ -57,9 +57,9 @@ function inNestedSystem(root: string, path: string): boolean {
 }
 
 /** UI files a PR adds or changes, relative to root. */
-export function changedUiFiles(root: string, base: string): string[] {
+export function changedUiFiles(root: string, base: string, reactNative = false): string[] {
   try {
-    return git(root, 'diff', '--name-only', '--diff-filter=AMR', '--relative', `${base}...HEAD`).split('\n').filter((p) => p && !p.startsWith('design/') && UI_FILE_RE.test(p) && !inNestedSystem(root, p));
+    return git(root, 'diff', '--name-only', '--diff-filter=AMR', '--relative', `${base}...HEAD`).split('\n').filter((p) => p && !p.startsWith('design/') && isUiFile(p, reactNative) && !inNestedSystem(root, p));
   } catch {
     return [];
   }
@@ -68,7 +68,7 @@ export function changedUiFiles(root: string, base: string): string[] {
 export interface AddedIgnore { path: string; line: number; reason?: string; text: string }
 
 /** designhub-ignore comments a PR adds, so reviewers see every raw-value override. */
-export function addedIgnores(root: string, base: string): AddedIgnore[] {
+export function addedIgnores(root: string, base: string, reactNative = false): AddedIgnore[] {
   let diff = '';
   try { diff = git(root, 'diff', '-U0', '--relative', `${base}...HEAD`); } catch { return []; }
   const out: AddedIgnore[] = [];
@@ -80,7 +80,7 @@ export function addedIgnores(root: string, base: string): AddedIgnore[] {
     if (h) { line = Number(h[1]); continue; }
     if (l.startsWith('+')) {
       const ig = findIgnores(l.slice(1))[0];
-      if (ig && UI_FILE_RE.test(file)) out.push({ path: file, line, ...(ig.reason ? { reason: ig.reason } : {}), text: ig.text });
+      if (ig && isUiFile(file, reactNative)) out.push({ path: file, line, ...(ig.reason ? { reason: ig.reason } : {}), text: ig.text });
       line++;
     }
   }
@@ -95,9 +95,10 @@ export function runCi(root: string, base?: string): Violation[] {
     const head = readDesignFiles(root);
     vs.push(...statusGuard(filesAt(root, base), head, (p) => { try { return git(root, 'log', '-1', '--format=%B', '--', p); } catch { return ''; } }));
     // the same checks the local hooks run, so skipping a hook (Bash edits, the Stop cap) does not get raw values merged
-    const ui = changedUiFiles(root, base);
+    const native = isReactNative(design);
+    const ui = changedUiFiles(root, base, native);
     if (ui.length) vs.push(...checkPaths(root, ui));
-    for (const ig of addedIgnores(root, base)) {
+    for (const ig of addedIgnores(root, base, native)) {
       vs.push({ path: ig.path, line: ig.line, rule: 'ignore-added', severity: 'warn', msg: ig.reason ? `raw value allowed: ${ig.reason}` : 'designhub-ignore without a reason' });
     }
   }
@@ -135,7 +136,7 @@ export type PendingItem = ReviewItem & { usedIn?: number; reaches?: number };
 export function withUsage(root: string, items: ReviewItem[]): PendingItem[] {
   if (!items.length) return [];
   const design = loadDesign(root);
-  const texts = listUiFiles(root).map((p) => { try { return readFileSync(join(root, p), 'utf8'); } catch { return ''; } });
+  const texts = listUiFiles(root, isReactNative(design)).map((p) => { try { return readFileSync(join(root, p), 'utf8'); } catch { return ''; } });
   return items.map((it) => {
     const b = blastRadius(design, it);
     if (!b.codeRefs.length) return it;
@@ -215,7 +216,7 @@ if (process.argv[1] && /ci\.(mjs|ts|js)$/.test(process.argv[1])) {
       pending.push(...items.map((it) => (d ? { ...it, name: `${d}: ${it.name}`, ...(it.token ? { token: `${d}: ${it.token}` } : {}) } : it)));
       try { extra.push(...contrastMargins(loadDesign(root))); } catch { /* reported above */ }
     }
-    const ignores = dirs.flatMap((d) => addedIgnores(join(project, d), base).map((ig) => ({ ...ig, path: at(d, ig.path) })));
+    const ignores = dirs.flatMap((d) => addedIgnores(join(project, d), base, isReactNative(loadDesign(join(project, d)))).map((ig) => ({ ...ig, path: at(d, ig.path) })));
     const body = commentBody({ repo, pr, reviewUrl: process.env.DESIGNHUB_REVIEW_URL || 'https://designhub.bezdock.com', pending, vs: [...vs, ...extra], ignores, brand });
     try { console.log(`designhub: PR comment ${await upsertComment(repo, pr, body, process.env.GITHUB_TOKEN)}`); } catch (e) { console.log(`designhub: PR comment skipped (${(e as Error).message})`); }
   }

@@ -22,7 +22,7 @@ Pull only the slice you need:
 
 ## Build UI with the system
 
-- Style with tokens only. CSS variable = `--` + token name with dots as dashes: `color.text.default` -> `var(--color-text-default)`. With Tailwind v4 the generated `design/generated/tailwind.css` maps them (`bg-action-primary`, `text-label-md`, `rounded-control`).
+- Style with tokens only. CSS variable = `--` + token name with dots as dashes: `color.text.default` -> `var(--color-text-default)`. With Tailwind v4 the generated `design/generated/tailwind.css` maps them (`bg-action-primary`, `text-label-md`, `rounded-control`). When the manifest has `target: react-native`, import from `design/generated/tokens.ts` instead: `color[theme].textDefault`, `space.inset`, `...type.body`.
 - Use semantic tokens (`color.text.*`, `color.surface.*`, `radius.control`), never primitives (`color.ink.900`).
 - Use only `approved` items in shipped code. `in_review` is fine behind a prototype flag. Never use `draft` or `deprecated` (use `replacedBy`).
 - Implement a component from its contract: every listed state (hover, focus-visible, disabled, loading), every rule. Link the code in `impl`.

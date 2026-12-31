@@ -5,8 +5,8 @@ import { tmpdir } from 'node:os';
 import { join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  buildManifest, checkCode, checkComponentUsage, checkPaths, codeContext, designRev, formatViolation, hasErrors, loadDesign, manifestJson,
-  loadWorkspace, recordedRev, recordRev, reviewItems, systemFor, UI_FILE_RE, type Violation,
+  buildManifest, checkCode, checkComponentUsage, checkPaths, codeContext, designRev, formatViolation, hasErrors, isReactNative, isUiFile, loadDesign, manifestJson,
+  loadWorkspace, recordedRev, recordRev, reviewItems, systemFor, type Violation,
 } from '@designhub/format';
 import { type Agent, fromClaude, type HookInput, merge, toClaude } from './agents.js';
 import { DESIGNHUB_WRITE, drift, openComments, openQuestions, screenHeads } from './screens.js';
@@ -44,7 +44,10 @@ function sessionStart(i: HookInput): unknown {
   }
   const parts = dirs.map((d) => systemContext(join(project, d), d));
   if (dirs.length > 1) parts.push(`Monorepo: each folder above has its own system. Pass system: "<folder>" to DesignHub tools; UI files follow the system of their folder.`);
-  parts.push('Style UI with design tokens only (CSS var = -- + token name with dots as dashes). Change the system only via design_propose; humans approve.');
+  const native = dirs.filter((d) => isReactNative(loadDesign(join(project, d))));
+  if (native.length < dirs.length) parts.push('Style UI with design tokens only (CSS var = -- + token name with dots as dashes).');
+  if (native.length) parts.push(`${dirs.length > 1 ? `${native.join(', ')}: ` : ''}Style UI with design tokens only, imported from design/generated/tokens.ts (color[theme].x, space.x, type.x). Typed numbers and hex colors are blocked.`);
+  parts.push('Change the system only via design_propose; humans approve.');
   return { hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext: parts.join('\n') } };
 }
 
@@ -90,12 +93,14 @@ function preEdit(i: HookInput): unknown {
       : 'design/ changes go through design_propose (validates, keeps review status, rebuilds the manifest). Use design_propose instead of editing files.';
     return { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: reason } };
   }
-  if (!UI_FILE_RE.test(rel)) return undefined;
+  // only a React Native system checks .ts files, so load the design for those before deciding
+  if (!isUiFile(rel, true)) return undefined;
+  const design = loadDesign(root);
+  if (!isUiFile(rel, isReactNative(design))) return undefined;
   const screen = screenHeads(root).find((h) => h.impl === rel);
   if (screen && screen.status !== 'approved' && !existsSync(join(root, rel))) {
     return { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: `${rel} builds screen ${screen.id}, which is ${screen.status}. Code is built from approved screens: get the screen approved in DesignHub Review first, then run designhub gen ${screen.id}.` } };
   }
-  const design = loadDesign(root);
   const text = newText(i);
   const vs = [...checkCode(rel, text, codeContext(design)), ...checkComponentUsage(rel, text, design)].map((v) => ({ ...v, path: `${v.path} (new text)` }));
   if (!vs.length) return undefined;
@@ -127,7 +132,7 @@ function postEdit(i: HookInput): unknown {
   const root = file && systemRoot(rootOf(i), file);
   if (!file || !root) return undefined;
   const rel = relPath(root, resolve(rootOf(i), file));
-  if (rel.startsWith('..') || rel.startsWith('design/') || !UI_FILE_RE.test(rel)) return undefined;
+  if (rel.startsWith('..') || rel.startsWith('design/') || !isUiFile(rel)) return undefined;
   const findings = impeccable(root, rel);
   if (!findings.length) return undefined;
   return { decision: 'block', reason: `impeccable found generic-UI patterns in ${rel}. Fix them using design tokens:\n${findings.join('\n')}` };
@@ -151,7 +156,7 @@ function changedViolations(project: string, dir: string, others: string[]): Viol
   const nested = others.filter((o) => o !== dir && (dir === '' || o.startsWith(`${dir}/`))).map((o) => `${dir ? o.slice(dir.length + 1) : o}/`);
   const changed = (changedFiles(root) ?? []).filter((p) => !nested.some((n) => p.startsWith(n)));
   if (!changed.length) return [];
-  const ui = changed.filter((p) => !p.startsWith('design/') && UI_FILE_RE.test(p));
+  const ui = changed.filter((p) => !p.startsWith('design/') && isUiFile(p, true));
   const designTouched = changed.some((p) => p.startsWith('design/'));
   const vs = [...(ui.length ? checkPaths(root, ui) : []), ...(designTouched ? checkPaths(root, undefined, { drift: true }) : [])];
   return dir ? vs.map((v) => ({ ...v, path: `${dir}/${v.path}` })) : vs;

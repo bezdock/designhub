@@ -11,7 +11,7 @@ const MARK = 'designhub-attest';
 
 type Files = Record<string, string>;
 
-/** An item's content with every designhub status stripped (contrast pairs kept), so status-only edits compare equal. */
+/** An item's content with every designhub status stripped (contrast pairs and font names kept), so status-only edits compare equal. */
 export function itemContent(files: Files, it: Pick<ReviewItem, 'path' | 'token'>): string | undefined {
   const raw = files[it.path];
   if (raw === undefined) return undefined;
@@ -23,8 +23,8 @@ export function itemContent(files: Files, it: Pick<ReviewItem, 'path' | 'token'>
     for (const [k, x] of Object.entries(v)) {
       if (k === '$extensions' && x && typeof x === 'object') {
         const { designhub, ...rest } = x as Record<string, unknown>;
-        const pairs = designhub && typeof designhub === 'object' ? (designhub as { pairs?: unknown }).pairs : undefined;
-        const keep = { ...rest, ...(pairs ? { pairs } : {}) };
+        const { pairs, faces } = (designhub && typeof designhub === 'object' ? designhub : {}) as { pairs?: unknown; faces?: unknown };
+        const keep = { ...rest, ...(pairs ? { pairs } : {}), ...(faces ? { faces } : {}) };
         if (Object.keys(keep).length) o[k] = strip(keep);
       } else o[k] = strip(x);
     }

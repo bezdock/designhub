@@ -1,4 +1,5 @@
 import { type Design, items } from './load.js';
+import { isReactNative } from './react-native.js';
 import type { Manifest, Status } from './schema.js';
 import { flattenFile } from './tokens.js';
 
@@ -89,6 +90,7 @@ export function buildManifest(design: Design, rev = designRev(design)): Manifest
     gen: GENERATOR_VERSION,
     name: typeof raw.name === 'string' ? raw.name : design.root.split(/[\\/]/).filter(Boolean).pop() ?? 'design',
     stack: typeof raw.stack === 'string' ? raw.stack : 'unknown',
+    ...(isReactNative(design) ? { target: 'react-native' as const } : {}),
     ...(design.brandLock ? { brand: `${design.brandLock.repo}@${design.brandLock.sha.slice(0, 7)}` } : {}),
     ...(typeof raw.preview === 'string' && PREVIEW_RE.test(raw.preview) ? { preview: raw.preview } : {}),
     themes: design.themes,
@@ -108,7 +110,7 @@ export function buildManifest(design: Design, rev = designRev(design)): Manifest
 
 /** Stable compact serialization (key order fixed by buildManifest). */
 export const manifestJson = (m: Manifest) =>
-  JSON.stringify({ v: m.v, ...(m.gen !== undefined ? { gen: m.gen } : {}), name: m.name, stack: m.stack, ...(m.brand ? { brand: m.brand } : {}), ...(m.preview ? { preview: m.preview } : {}), themes: m.themes, tokens: m.tokens, components: m.components, icons: m.icons, flows: m.flows, pending: m.pending, ...(m.rejected ? { rejected: m.rejected } : {}), ...(m.screens ? { screens: m.screens } : {}), ...(m.comments ? { comments: m.comments } : {}), ...(m.questions ? { questions: m.questions } : {}), rev: m.rev });
+  JSON.stringify({ v: m.v, ...(m.gen !== undefined ? { gen: m.gen } : {}), name: m.name, stack: m.stack, ...(m.target ? { target: m.target } : {}), ...(m.brand ? { brand: m.brand } : {}), ...(m.preview ? { preview: m.preview } : {}), themes: m.themes, tokens: m.tokens, components: m.components, icons: m.icons, flows: m.flows, pending: m.pending, ...(m.rejected ? { rejected: m.rejected } : {}), ...(m.screens ? { screens: m.screens } : {}), ...(m.comments ? { comments: m.comments } : {}), ...(m.questions ? { questions: m.questions } : {}), rev: m.rev });
 
 /** A preview deployment URL template: https, placeholders {pr} {branch} {sha} {path} only. */
 export const PREVIEW_RE = /^https:\/\/[^\s"'<>{}]*(?:\{(?:pr|branch|sha|path)\}[^\s"'<>{}]*)*$/;

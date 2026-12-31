@@ -1,9 +1,10 @@
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, sep } from 'node:path';
-import { checkCode, checkComponentUsage, codeContext, UI_FILE_RE } from './code-check.js';
+import { checkCode, checkComponentUsage, codeContext, isUiFile } from './code-check.js';
 import { buildOutputs, generateAll } from './generate.js';
 import type { Design } from './load.js';
 import { loadDesign } from './fs.js';
+import { isReactNative } from './react-native.js';
 import type { Manifest } from './schema.js';
 import { validateDesign } from './validate.js';
 import { type MigrateEdit, type Migration, migrateText, migrations } from './migrate.js';
@@ -49,7 +50,7 @@ const toRel = (root: string, p: string) => {
 /**
  * One entry point for MCP, hooks and CI.
  * No paths: validate all of design/ (+ generated drift). With paths: design/ paths are validated
- * as part of the whole system and filtered; UI files get code rules.
+ * as part of the whole system and filtered; UI files, and the ones in any folder named, get code rules.
  */
 export function checkPaths(root: string, paths?: string[], opts: { drift?: boolean } = {}): Violation[] {
   const design = loadDesign(root);
@@ -63,7 +64,9 @@ export function checkPaths(root: string, paths?: string[], opts: { drift?: boole
     const all = validateDesign(design, { drift: false });
     out.push(...all.filter((v) => designPaths.some((p) => v.path === p || v.path.startsWith(`${p.replace(/\/$/, '')}/`))));
   }
-  const codePaths = rels.filter((p) => !p.startsWith('design/') && UI_FILE_RE.test(p));
+  const native = isReactNative(design);
+  const isDir = (p: string) => !!statSync(join(root, p), { throwIfNoEntry: false })?.isDirectory();
+  const codePaths = rels.filter((p) => !/^design(?:\/|$)/.test(p)).flatMap((p) => (isDir(p) ? listUiFiles(root, native, p.replace(/^\.?\/*|\/+$/g, '')) : isUiFile(p, native) ? [p] : []));
   if (codePaths.length) {
     const ctx = codeContext(design);
     for (const p of codePaths) {
@@ -80,16 +83,16 @@ export function checkPaths(root: string, paths?: string[], opts: { drift?: boole
 }
 
 const SKIP_DIR = /^(?:node_modules|\.git|dist|build|out|coverage|design|\.next|\.svelte-kit)$/;
-/** UI source files under root, repo-relative, skipping dependencies, build output and design/. */
-export function listUiFiles(root: string): string[] {
+/** UI source files under root (or one folder in it), repo-relative, skipping dependencies, build output and design/. */
+export function listUiFiles(root: string, reactNative = false, dir = ''): string[] {
   const out: string[] = [];
   const walk = (abs: string, rel: string) => {
     for (const f of readdirSync(abs, { withFileTypes: true })) {
       if (f.isDirectory()) { if (!SKIP_DIR.test(f.name)) walk(join(abs, f.name), rel ? `${rel}/${f.name}` : f.name); }
-      else if (UI_FILE_RE.test(f.name)) out.push(rel ? `${rel}/${f.name}` : f.name);
+      else if (isUiFile(f.name, reactNative)) out.push(rel ? `${rel}/${f.name}` : f.name);
     }
   };
-  walk(root, '');
+  walk(join(root, dir), dir);
   return out.sort();
 }
 
@@ -99,7 +102,7 @@ export function listUiFiles(root: string): string[] {
  */
 export function migrateCode(root: string, paths?: string[], write = false): { edits: MigrateEdit[]; files: string[]; migrations: Migration[] } {
   const ms = migrations(loadDesign(root));
-  const rels = (paths?.length ? paths.map((p) => toRel(root, p)) : listUiFiles(root)).filter((p) => !p.startsWith('design/') && UI_FILE_RE.test(p));
+  const rels = (paths?.length ? paths.map((p) => toRel(root, p)) : listUiFiles(root)).filter((p) => !p.startsWith('design/') && isUiFile(p));
   const edits: MigrateEdit[] = [];
   const files: string[] = [];
   if (!ms.length) return { edits, files, migrations: ms };

@@ -174,10 +174,12 @@ function draft({ kind, name, content }: ProposeChange, path: string, status: 'dr
     const product = typeof c.name === 'string' && c.name.trim() ? c.name.trim() : old.name;
     const stack = typeof c.stack === 'string' && c.stack.trim() ? c.stack.trim() : old.stack;
     if (typeof product !== 'string' || typeof stack !== 'string') throw new Refused('manifest content needs {"name": "...", "stack": "..."}');
-    const { preview: oldPreview, ...rest } = old;
+    if (c.target != null && c.target !== 'react-native') throw new Refused('target must be "react-native", or null for CSS');
+    const { preview: oldPreview, target: oldTarget, ...rest } = old;
+    const target = c.target === null ? undefined : (c.target ?? oldTarget);
     const preview = c.preview === null ? undefined : typeof c.preview === 'string' ? c.preview.trim() : oldPreview;
     if (preview !== undefined && (typeof preview !== 'string' || !PREVIEW_RE.test(preview))) throw new Refused('preview must be an https URL template using only {pr} {branch} {sha} {path}, e.g. https://pr-{pr}.example.pages.dev/{path}');
-    return { path, status: 'n/a', next: `${JSON.stringify({ ...rest, v: 1, gen: GENERATOR_VERSION, name: product, stack, ...(preview ? { preview } : {}) })}\n` };
+    return { path, status: 'n/a', next: `${JSON.stringify({ ...rest, v: 1, gen: GENERATOR_VERSION, name: product, stack, ...(target ? { target } : {}), ...(preview ? { preview } : {}) })}\n` };
   }
   if (kind === 'brand') {
     if (typeof content !== 'string') throw new Refused('brand content must be markdown');

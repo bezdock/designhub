@@ -293,17 +293,22 @@ impl Design {
         None
     }
 
-    /// Resolve aliases to the final value for a theme.
-    pub fn resolve(&self, name: &str, theme: Option<&str>) -> Option<Value> {
-        let mut cur = name.to_string();
+    /// The token at the end of an alias chain, for a theme.
+    pub fn follow(&self, name: &str, theme: Option<&str>) -> Option<&Token> {
+        let mut cur = name;
         for _ in 0..16 {
-            let t = theme.and_then(|th| self.theme_tokens.get(th)).and_then(|m| m.get(&cur)).or_else(|| self.tokens.get(&cur))?;
+            let t = theme.and_then(|th| self.theme_tokens.get(th)).and_then(|m| m.get(cur)).or_else(|| self.tokens.get(cur))?;
             match is_alias(&t.value) {
-                Some(a) => cur = a.to_string(),
-                None => return Some(t.value.clone()),
+                Some(a) => cur = a,
+                None => return Some(t),
             }
         }
         None
+    }
+
+    /// Resolve aliases to the final value for a theme.
+    pub fn resolve(&self, name: &str, theme: Option<&str>) -> Option<Value> {
+        self.follow(name, theme).map(|t| t.value.clone())
     }
 
     pub fn is_component(&self, w: &str) -> bool {

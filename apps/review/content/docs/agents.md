@@ -11,7 +11,7 @@ The plugin gives Claude Code the design system to read and stops it from working
 | When | What happens |
 | --- | --- |
 | Session start | The manifest (about 150 tokens) and any open rejection notes are added to the session, so Claude knows the design system and what you asked it to fix. |
-| Before an edit | Raw colors, `px` font sizes, spacing or radius off the scale, raw durations, unknown tokens, and draft or deprecated tokens are blocked. The message names the token to use instead. |
+| Before an edit | Raw colors, `px` font sizes, spacing or radius off the scale, raw durations, unknown tokens, and draft or deprecated tokens are blocked. In a [React Native](/docs/design-folder#react-native) project, plain numbers in styles count too. The message names the token to use instead. |
 | After an edit | If the project has impeccable installed, its detector runs on the file. |
 | Before stopping | Every changed file is checked. Claude can't finish with violations. After three rounds it stops and reports what's left. |
 | Shell commands | Commands that write into `design/` (redirects, `sed -i`, `tee`, `cp`, `mv`, scripts) are blocked. A `design/` change that appears after a shell command without going through `design_propose` stops the turn. |
