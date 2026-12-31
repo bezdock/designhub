@@ -1,0 +1,37 @@
+# Temporary, removed before this branch is merged: pictures of the review app on a public repo's design files.
+name: shots
+on:
+  push:
+    branches: ['previews/**']
+permissions:
+  contents: write
+jobs:
+  shots:
+    if: "!contains(github.event.head_commit.message, '[no shots]')"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/checkout@v4
+        with: { repository: bezdock/weigh-in, ref: main, path: .shots/app }
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @designhub/review exec playwright install --with-deps chromium
+      - name: After
+        run: |
+          pnpm build:review
+          APP_REPO=$PWD/.shots/app SHOTS=$RUNNER_TEMP/shots/after pnpm --filter @designhub/review exec playwright test shots.spec.ts || true
+      - name: Before
+        if: contains(github.event.head_commit.message, '[before]')
+        run: |
+          git checkout -q origin/main -- apps/review/src packages/format/src
+          rm -f apps/review/src/lib/paint.ts
+          pnpm build:review
+          APP_REPO=$PWD/.shots/app SHOTS=$RUNNER_TEMP/shots/before pnpm --filter @designhub/review exec playwright test shots.spec.ts || true
+          git checkout -q HEAD -- .
+      - run: |
+          rm -rf shots-out && mkdir -p shots-out && cp -r "$RUNNER_TEMP"/shots/* shots-out/
+          git config user.name shots && git config user.email shots@localhost
+          git add -f shots-out && git commit -qm "Temporary: pictures [no shots]" && git push

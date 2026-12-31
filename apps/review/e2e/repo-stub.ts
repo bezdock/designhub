@@ -1,4 +1,16 @@
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join, relative } from 'node:path';
 import type { Page } from '@playwright/test';
+
+/** Every design/ file of a repo on disk, by its path in that repo. */
+export function designOf(root: string, dir = join(root, 'design'), out: Record<string, string> = {}) {
+  for (const n of readdirSync(dir)) {
+    const p = join(dir, n);
+    if (statSync(p).isDirectory()) designOf(root, p, out);
+    else out[relative(root, p)] = readFileSync(p, 'utf8');
+  }
+  return out;
+}
 
 /** Signs the page in with one repo, `acme/<name>`, whose main branch holds these files. */
 export async function stubRepo(page: Page, name: string, files: Record<string, string>) {
