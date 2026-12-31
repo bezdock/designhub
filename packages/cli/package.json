@@ -37,6 +37,7 @@
   ],
   "scripts": {
     "build": "node build.mjs",
+    "prepublishOnly": "node ../../scripts/check-publish.mjs",
     "typecheck": "tsc -p tsconfig.json"
   },
   "devDependencies": {

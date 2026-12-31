@@ -106,7 +106,14 @@ describe('native npm packages', () => {
     expect(dirs).toHaveLength(6);
     const mac = JSON.parse(readFileSync(join(tmp, 'out/darwin-arm64/package.json'), 'utf8'));
     expect(mac).toMatchObject({ name: '@bezdock/designhub-darwin-arm64', version: '2.0.0', os: ['darwin'], cpu: ['arm64'], files: ['bin'] });
-    expect(Object.keys(JSON.parse(readFileSync(cli, 'utf8')).optionalDependencies)).toContain('@bezdock/designhub-win32-x64');
+    const pkg = JSON.parse(readFileSync(cli, 'utf8'));
+    expect(Object.keys(pkg.optionalDependencies)).toContain('@bezdock/designhub-win32-x64');
+    // npm publish refuses a CLI without them, or with those of another version
+    // @ts-expect-error plain .mjs script
+    const { missingNative } = await import('../../../scripts/check-publish.mjs');
+    expect(missingNative(pkg)).toEqual([]);
+    expect(missingNative({ ...pkg, version: '2.0.1' })).toHaveLength(6);
+    expect(missingNative({ name: '@bezdock/designhub', version: '2.0.0' })).toHaveLength(6);
     rmSync(tmp, { recursive: true, force: true });
   });
 });
