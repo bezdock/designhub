@@ -138,9 +138,12 @@ const violationsText = (vs: Violation[]) => {
 
 export function proposeTool(root: string, a: ProposeInput): Out {
   const r = propose(root, a);
-  if (!r.ok) return err(`rejected ${r.path}, nothing written\n${violationsText(r.violations)}`);
-  if (r.unchanged) return { text: `unchanged ${r.path} (${r.status}); nothing written` };
-  return { text: `rev ${r.rev} · wrote ${r.path} ${r.status}\n${violationsText(r.violations)}` };
+  const all = [r, ...(r.also ?? [])];
+  if (!r.ok) return err(`rejected ${[...new Set(all.map((c) => c.path))].join(', ')}, nothing written\n${violationsText(r.violations)}`);
+  const unchanged = all.filter((c) => c.unchanged).map((c) => `unchanged ${c.path} (${c.status})`);
+  if (unchanged.length === all.length) return { text: `${unchanged.join('\n')}; nothing written` };
+  const wrote = all.filter((c) => !c.unchanged).map((c) => `wrote ${c.path} ${c.status}`);
+  return { text: `rev ${r.rev} · ${[...wrote, ...unchanged].join('\n')}\n${violationsText(r.violations)}` };
 }
 
 export function check(root: string, design: Design, a: { paths?: string[] }): Out {

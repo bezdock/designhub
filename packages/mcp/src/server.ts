@@ -73,12 +73,13 @@ export function createServer(repoRoot: string): McpServer {
   }, (a) => reply(r.findTool(loadDesign(at(a)), a)));
 
   server.registerTool('design_propose', {
-    description: 'Write a design change for human review (never approved). Validates; rejects and reverts on errors. tokens: partial tree merged into the file, null deletes.',
+    description: 'Write a design change for human review (never approved). Validates; rejects on errors, nothing written. tokens: partial tree merged into the file, null deletes. Changes that only hold together (a color in each theme, pairs on theme colors): send the rest in also.',
     inputSchema: {
       ...sys,
       kind: z.enum(PROPOSE_KINDS),
       name: z.string().describe('tokens: file (color, themes/dark); manifest/brand: any; else kebab-case name'),
       content: z.union([z.string(), z.record(z.string(), z.unknown())]).describe('JSON for tokens/component/flow, {name,stack,preview} for manifest, SVG for icon, markdown for brand'),
+      also: z.array(z.object({ kind: z.enum(PROPOSE_KINDS), name: z.string(), content: z.union([z.string(), z.record(z.string(), z.unknown())]) })).optional().describe('more changes, checked and written as one set'),
       reason: z.string().describe('one line for the reviewer'),
       status: z.enum(['draft', 'in_review']).optional().describe('default in_review'),
     },

@@ -126,7 +126,8 @@ export function parseDesign(files: Record<string, string>, opts: ParseOptions = 
     const ext = (json as { $extensions?: { designhub?: unknown } }).$extensions?.designhub;
     const r = FileMeta.safeParse(ext);
     if (r.success) entry.meta = r.data;
-    else problems.push({ path, rule: 'status', severity: 'error', msg: 'missing or invalid $extensions.designhub', fix: 'add {"status":"draft","by":"agent"}' });
+    else if (ext === undefined) problems.push({ path, rule: 'status', severity: 'error', msg: 'missing $extensions.designhub', fix: 'add {"status":"draft","by":"agent"}' });
+    else problems.push({ path, rule: 'status', severity: 'error', msg: `invalid $extensions.designhub: ${r.error.issues.map((i) => `${i.path.join('.') || '(root)'}: ${i.message}`).join('; ')}` });
     design.tokenFiles.push(entry);
   };
   // the brand's tokens load first; a local token with the same name overrides it

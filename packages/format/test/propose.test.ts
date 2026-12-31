@@ -104,6 +104,61 @@ describe('propose', () => {
     expect(bad.ok).toBe(false);
   });
 
+  it('removes contrast pairs and token fields set to null', () => {
+    const root = fixtureCopy();
+    const color = 'design/tokens/color.tokens.json';
+    expect(readJson(root, color).$extensions.designhub.pairs.length).toBeGreaterThan(0);
+    expect(propose(root, { kind: 'tokens', name: 'color', content: { $extensions: { designhub: { pairs: null } } }, reason: 'moved' }).ok).toBe(true);
+    expect(readJson(root, color).$extensions.designhub).not.toHaveProperty('pairs');
+
+    const space = 'design/tokens/space.tokens.json';
+    const value = readJson(root, space).space['4'].$value;
+    propose(root, { kind: 'tokens', name: 'space', content: { space: { '4': { $description: 'Card padding' } } }, reason: 'say what it is for' });
+    expect(readJson(root, space).space['4']).toMatchObject({ $value: value, $description: 'Card padding' });
+    propose(root, { kind: 'tokens', name: 'space', content: { space: { '4': { $description: null } } }, reason: 'undo' });
+    expect(readJson(root, space).space['4']).toEqual({ $value: value, $extensions: { designhub: { status: 'in_review', by: 'agent' } } });
+  });
+
+  it('changes a motion preset without touching the rest of the token', () => {
+    const root = fixtureCopy();
+    const p = 'design/tokens/motion.tokens.json';
+    const name = Object.keys(readJson(root, p).motion.transition)[0]!;
+    const at = () => readJson(root, p).motion.transition[name];
+    const before = at();
+    const r = propose(root, { kind: 'tokens', name: 'motion', content: { motion: { transition: { [name]: { $extensions: { designhub: { preset: 'scale' } } } } } }, reason: 'softer' });
+    expect(r).toMatchObject({ ok: true, path: p });
+    expect(r.unchanged).toBeUndefined();
+    expect(at().$value).toEqual(before.$value);
+    expect(at().$extensions.designhub.preset).toBe('scale');
+  });
+
+  it('checks a set of changes together', () => {
+    const root = fixtureCopy();
+    const ink = { $value: '{color.ink.950}' };
+    const dark = { kind: 'tokens' as const, name: 'themes/dark', content: { color: { 'on-badge': ink } } };
+    const light = { kind: 'tokens' as const, name: 'themes/light', content: { color: { 'on-badge': ink } } };
+    const pairs = readJson(root, 'design/tokens/color.tokens.json').$extensions.designhub.pairs;
+    const pair = { kind: 'tokens' as const, name: 'color', content: { $extensions: { designhub: { pairs: [...pairs, { fg: 'color.on-badge', bg: 'color.surface.default', exempt: 'only on a badge' }] } } } };
+    // each alone breaks theme parity or points at a token that is not there yet
+    expect(propose(root, { ...light, reason: 'badge text' }).violations.map((v) => v.rule)).toEqual(['theme-parity']);
+    const r = propose(root, { ...pair, also: [light, dark], reason: 'badge text' });
+    expect(r).toMatchObject({ ok: true, path: 'design/tokens/color.tokens.json', also: [{ path: 'design/tokens/themes/light.tokens.json' }, { path: 'design/tokens/themes/dark.tokens.json' }] });
+    expect(readJson(root, 'design/tokens/themes/dark.tokens.json').color['on-badge'].$value).toBe('{color.ink.950}');
+    expect(checkPaths(root)).toEqual([]);
+  });
+
+  it('writes nothing from a set when one change fails, and merges two changes to one file', () => {
+    const root = fixtureCopy();
+    const before = readFileSync(join(root, 'design/tokens/space.tokens.json'), 'utf8');
+    const step = (n: string, px: number) => ({ kind: 'tokens' as const, name: 'space', content: { space: { [n]: { $value: { value: px, unit: 'px' } } } } });
+    const bad = propose(root, { ...step('20', 80), also: [{ kind: 'component', name: 'badge', content: { ...badge, tokens: { 'root.bg': '{color.nope}' } } }], reason: 'x' });
+    expect(bad.ok).toBe(false);
+    expect(readFileSync(join(root, 'design/tokens/space.tokens.json'), 'utf8')).toBe(before);
+    expect(existsSync(join(root, 'design/components/badge.contract.json'))).toBe(false);
+    expect(propose(root, { ...step('20', 80), also: [step('24', 96)], reason: 'x' }).ok).toBe(true);
+    expect(Object.keys(readJson(root, 'design/tokens/space.tokens.json').space)).toEqual(expect.arrayContaining(['20', '24']));
+  });
+
   it('rejects invalid names', () => {
     const root = fixtureCopy();
     expect(propose(root, { kind: 'component', name: 'Bad Name', content: badge, reason: 'x' }).ok).toBe(false);

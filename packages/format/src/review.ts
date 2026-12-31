@@ -126,8 +126,10 @@ export function applyDecision(files: Record<string, string>, item: ReviewItem, d
     for (const seg of item.token!.split('.')) node = isObj(node) ? node[seg] : undefined;
     if (!isObj(node)) throw new Error(`token ${item.token} not found in ${item.path}`);
     const fileStatus = (isObj(doc.$extensions) && isObj((doc.$extensions as Obj).designhub) ? ((doc.$extensions as Obj).designhub as Obj).status : undefined) as Status | undefined;
-    if (decision.action === 'approve') setMeta(node, fileStatus === 'approved' ? undefined : approved);
-    else setMeta(node, { status: 'draft', by: 'agent', note: rel! });
+    const cur = isObj(node.$extensions) && isObj(node.$extensions.designhub) ? node.$extensions.designhub : {};
+    const { status: _s, by: _b, note: _n, replacedBy: _r, ...own } = cur; // a motion preset or gradient angle outlives the review
+    const next = decision.action === 'reject' ? { status: 'draft' as const, by: 'agent', note: rel! } : fileStatus === 'approved' ? {} : approved;
+    setMeta(node, Object.keys({ ...next, ...own }).length ? { ...next, ...own } : undefined);
   } else {
     const cur = (isObj(doc.$extensions) && isObj((doc.$extensions as Obj).designhub) ? (doc.$extensions as Obj).designhub : {}) as Obj;
     const { note: _n, status: _s, by, ...keep } = cur; // keep pairs etc.

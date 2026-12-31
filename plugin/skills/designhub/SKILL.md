@@ -35,7 +35,8 @@ When the system lacks what you need, propose it. Do not hand-edit `design/` (hoo
 
 `design_propose kind=<tokens|component|icon|flow|brand|manifest> name=<...> content=<...> reason="<one line for the reviewer>"`
 
-- tokens: send only the subtree you change; it merges into the file; `null` deletes. Changing an approved file marks just those tokens `in_review`.
+- tokens: send only the subtree you change; it merges into the file; `null` deletes a token, a token's field or the file's `pairs`. Changing an approved file marks just those tokens `in_review`.
+- changes that only work together (a new color in each theme, a contrast pair with its tokens): one call, with the others in `also: [{kind, name, content}]`.
 - component: the full contract (anatomy, props, states, tokens bound to semantic tokens, a11y, rules, impl).
 - icon: 24x24 viewBox, `currentColor`, no inline styles, under 1.5 KB. Named for meaning (`archive`), not shape.
 - A proposal that fails validation is rejected and nothing is written. Read the violations and send a fixed one.

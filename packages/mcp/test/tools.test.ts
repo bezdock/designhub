@@ -102,6 +102,15 @@ describe('design_propose', () => {
     expect(m.rev).not.toBe(before);
     expect(m.components.badge).toBe('in_review');
   });
+  it('takes changes that only hold together in one call', async () => {
+    const root = fixtureCopy();
+    const { call: c } = await connect(root);
+    const content = { color: { 'on-badge': { $value: '{color.ink.950}' } } };
+    const alone = await c('design_propose', { kind: 'tokens', name: 'themes/light', content, reason: 'badge text' });
+    expect(alone.isError).toBe(true);
+    const r = await c('design_propose', { kind: 'tokens', name: 'themes/light', content, also: [{ kind: 'tokens', name: 'themes/dark', content }], reason: 'badge text' });
+    expect(r.text).toMatch(/^rev [0-9a-f]{7} · wrote design\/tokens\/themes\/light\.tokens\.json .*\nwrote design\/tokens\/themes\/dark\.tokens\.json .*\nok$/);
+  });
   it('rejects bad proposals without writing', async () => {
     const root = fixtureCopy();
     const { call: c } = await connect(root);

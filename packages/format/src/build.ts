@@ -31,6 +31,8 @@ export function buildDesign(root: string): { manifest: Manifest; changed: string
 
 export function generatedDrift(design: Design): Violation[] {
   const out: Violation[] = [];
+  // a rebuild from files that do not parse would drop their tokens, so ask for the fix first
+  if (design.problems.some((p) => p.rule === 'json')) return out;
   for (const [p, content] of Object.entries(generateAll(design))) {
     const abs = join(design.root, p);
     const cur = existsSync(abs) ? readFileSync(abs, 'utf8') : undefined;

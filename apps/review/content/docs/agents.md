@@ -18,6 +18,8 @@ The plugin gives Claude Code the design system to read and stops it from working
 
 Edits to `design/` itself go through `design_propose` only. It validates the change, sets the status to `draft` or `in_review`, and rebuilds the generated files. It refuses to set `approved`.
 
+Some changes only hold together: a new color needs a value in every theme, and a contrast pair needs both of its tokens. `design_propose` takes the rest of such a set in `also`, then checks and writes all of it or none of it. In token files, `null` removes a token, a field of a token, or the file's contrast `pairs`.
+
 ## MCP tools
 
 The plugin's MCP server runs on your machine, reads and writes your working tree, and never talks to GitHub. Every reply is short text that starts with `rev`, the commit of the last `design/` change.
@@ -30,7 +32,7 @@ The plugin's MCP server runs on your machine, reads and writes your working tree
 | `design_icon` | An icon as SVG, as a React component, or just its import path |
 | `design_flow` | A flow's screens and transitions |
 | `design_find` | The five best matches across tokens, components and icons |
-| `design_propose` | Writes a change as `draft` or `in_review`, validates it and returns any problems |
+| `design_propose` | Validates a change and writes it as `draft` or `in_review`, or returns the problems and writes nothing |
 | `design_check` | Problems in the given code or `design/` files |
 | `design_migrate` | Rewrites uses of deprecated items to their replacements (dry run unless `write`) |
 
