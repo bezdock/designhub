@@ -7,6 +7,8 @@ Subscribe with the [Atom feed](/changelog.xml). Releases of the plugin and CLI a
 
 ## 2026-12-31
 
+- React Native target: with `"target": "react-native"` in the manifest, `tokens.ts` holds numbers, hex colors and font names, and the code check reads plain numbers in styles. See [React Native](/docs/design-folder#react-native).
+- `designhub check` takes folders.
 - `design_propose` takes several changes at once and checks them together, so a new color can go into every theme and a contrast pair can come with its tokens.
 - `null` in a proposal also removes a file's contrast pairs and a token's own fields, and a motion preset stays when its token is approved.
 - One mistake is reported once, on the token or file that holds it, instead of on everything that refers to it.

@@ -2,6 +2,7 @@ import { stringify } from 'yaml';
 import { cssColor, hexOf } from './color.js';
 import type { Design } from './load.js';
 import { buildManifest, manifestJson } from './manifest.js';
+import { isReactNative, nativeTokens } from './react-native.js';
 import type { ColorValue, DimensionValue, DurationValue, Manifest } from './schema.js';
 import { aliasTarget, cssVar, formatValue, isAlias, resolveToken, type Token, type TokenSet, tokenSet } from './tokens.js';
 import { parseContractKey } from './validate.js';
@@ -108,6 +109,7 @@ export function tailwindCss(design: Design): string {
 }
 
 export function tokensTs(design: Design): string {
+  if (isReactNative(design)) return `// ${GENERATED_HEADER}\n// React Native values: sizes in dp, durations in ms, colors as hex.\n${nativeTokens(design)}`;
   const names = [...tokenSet(design).keys()].sort();
   const body = names.map((n) => `  ${JSON.stringify(n)}: ${JSON.stringify(`var(${cssVar(n)})`)},`).join('\n');
   return `// ${GENERATED_HEADER}\nexport const tokens = {\n${body}\n} as const;\n\nexport type TokenName = keyof typeof tokens;\n\n/** CSS var() reference for a design token. */\nexport const token = (name: TokenName): string => tokens[name];\n`;

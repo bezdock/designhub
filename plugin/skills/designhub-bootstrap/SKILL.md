@@ -15,7 +15,9 @@ Run the `designhub-discovery` skill first (multiple-choice questions, research, 
 
 ## 2. Name and stack
 
-`design_propose kind=manifest name=manifest content={"name":"<product>","stack":"<react-tailwind4|react-css|vue|svelte|...>"} reason="bootstrap"`
+`design_propose kind=manifest name=manifest content={"name":"<product>","stack":"<react-tailwind4|react-css|vue|svelte|react-native-expo|...>"} reason="bootstrap"`
+
+For React Native, add `"target":"react-native"`: tokens.ts then holds numbers and hex, and the hooks read plain numbers in styles. Put the font names the app loads on each `fontFamily` token: `$extensions.designhub.faces: {"400":"Inter_400Regular","600":"Inter_600SemiBold"}`.
 
 ## 3. Read what exists
 

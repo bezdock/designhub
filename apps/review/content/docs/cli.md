@@ -61,7 +61,20 @@ src/components/Button.tsx:1 hardcoded-color: #2563eb -> var(--color-text-muted)
 1 errors, 0 warnings
 ```
 
+Name a folder to check every UI file in it: `designhub check . src`.
+
 It is the same check the GitHub Action runs, so you can run it before you push.
+
+### React Native
+
+With `"target": "react-native"` in the manifest ([how to set it](/docs/design-folder#react-native)), the check also reads the plain numbers in styles, in `.tsx`, `.jsx` and the `.ts` files that import `react-native`:
+
+```text
+src/app/index.tsx:209 hardcoded-size: height: 56 -> size.button
+src/app/index.tsx:214 hardcoded-spacing: paddingTop: 18 -> space.inset
+```
+
+It covers padding, margin, gap, font size, line height, letter spacing, radius, durations, and width and height from 24 up once the system has `size` tokens. Token keys (`space[3]`), factors (`space.inset * 2`) and percentages pass. Positions such as `top` and `left` aren't checked. A value that belongs to a drawing can carry an [ignore with a reason](/docs/agents#allowing-an-exception).
 
 ## host
 

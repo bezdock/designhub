@@ -1,11 +1,14 @@
 import { formatHex } from 'culori';
 import { colorDistance, cssColor, hexOf, parseCssColor } from './color.js';
 import type { Design } from './load.js';
+import { dp, isReactNative, millis, nativeRef, themedGroups } from './react-native.js';
 import type { ColorValue, DimensionValue, DurationValue } from './schema.js';
 import { cssVar, resolveToken, type Token, tokenSet } from './tokens.js';
 import type { Violation } from './violation.js';
 
-export const UI_FILE_RE = /\.(css|scss|sass|less|tsx|jsx|vue|svelte|astro|html)$/;
+const UI_FILE_RE = /\.(css|scss|sass|less|tsx|jsx|vue|svelte|astro|html)$/;
+/** Is this a file the code check reads? React Native keeps styles in plain .ts files too. */
+export const isUiFile = (path: string, reactNative = false) => UI_FILE_RE.test(path) || (reactNative && /\.ts$/.test(path) && !/\.(?:d|test|spec)\.ts$/.test(path));
 const IGNORE = 'designhub-ignore';
 /** `designhub-ignore[rule,rule]: reason`, `designhub-ignore-next-line: reason` or `designhub-ignore-file: reason`. A reason is required. */
 const IGNORE_RE = /designhub-ignore(-next-line|-file)?(?:\[([\w,-]+)\])?(?::\s*(\S[^*]*?))?\s*(?:\*\/\s*\}?|-->)?\s*$/;
@@ -31,14 +34,22 @@ export interface CodeContext {
   space: Scale[];
   radius: Scale[];
   fontSize: Scale[];
+  /** size.* tokens: control heights, tiles, icons */
+  size: Scale[];
   durations: { name: string; ms: number; ok?: boolean }[];
+  reactNative: boolean;
+  /** how code refers to a token, for suggestions */
+  ref: (name: string) => string;
 }
-
-const toPx = (d: DimensionValue) => (d.unit === 'rem' ? d.value * 16 : d.value);
 
 export function codeContext(design: Design): CodeContext {
   const set = tokenSet(design);
-  const ctx: CodeContext = { byVar: new Map(), colors: [], space: [], radius: [], fontSize: [], durations: [] };
+  const reactNative = isReactNative(design);
+  const themed = themedGroups(design);
+  const ctx: CodeContext = {
+    byVar: new Map(), colors: [], space: [], radius: [], fontSize: [], size: [], durations: [],
+    reactNative, ref: reactNative ? (n) => nativeRef(n, themed) : (n) => `var(${cssVar(n)})`,
+  };
   for (const t of set.values()) {
     ctx.byVar.set(cssVar(t.name), t);
     let r;
@@ -47,13 +58,11 @@ export function codeContext(design: Design): CodeContext {
     if (t.status === 'deprecated') continue;
     const ok = t.status === 'approved';
     if (r.type === 'color') ctx.colors.push({ name: t.name, css: hexOf(r.value as ColorValue), semantic: t.tier === 'semantic', ok });
-    else if (r.type === 'dimension' && ns === 'space') ctx.space.push({ name: t.name, px: toPx(r.value as DimensionValue), ok });
-    else if (r.type === 'dimension' && ns === 'radius') ctx.radius.push({ name: t.name, px: toPx(r.value as DimensionValue), ok });
-    else if (r.type === 'typography') ctx.fontSize.push({ name: t.name, px: toPx((r.value as { fontSize: DimensionValue }).fontSize), ok });
-    else if (r.type === 'duration') {
-      const d = r.value as DurationValue;
-      ctx.durations.push({ name: t.name, ms: d.unit === 's' ? d.value * 1000 : d.value, ok });
-    }
+    else if (r.type === 'dimension' && ns === 'space') ctx.space.push({ name: t.name, px: dp(r.value as DimensionValue), ok });
+    else if (r.type === 'dimension' && ns === 'radius') ctx.radius.push({ name: t.name, px: dp(r.value as DimensionValue), ok });
+    else if (r.type === 'dimension' && ns === 'size') ctx.size.push({ name: t.name, px: dp(r.value as DimensionValue), ok });
+    else if (r.type === 'typography') ctx.fontSize.push({ name: t.name, px: dp((r.value as { fontSize: DimensionValue }).fontSize), ok });
+    else if (r.type === 'duration') ctx.durations.push({ name: t.name, ms: millis(r.value as DurationValue), ok });
   }
   return ctx;
 }
@@ -72,18 +81,51 @@ function nearest<T extends { name: string; ok?: boolean }>(list: T[], score: (x:
 export function suggestColor(ctx: CodeContext, css: string): string | undefined {
   const pool = ctx.colors.some((c) => c.semantic) ? ctx.colors.filter((c) => c.semantic) : ctx.colors;
   const n = nearest(pool, (c) => colorDistance(c.css, css));
-  return n && `var(${cssVar(n.name)})`;
+  return n && ctx.ref(n.name);
 }
-const suggestScale = (list: Scale[], px: number) => {
+const suggestScale = (ctx: CodeContext, list: Scale[], px: number) => {
   const n = nearest(list, (s) => Math.abs(s.px - px));
-  return n && `var(${cssVar(n.name)})`;
+  return n && ctx.ref(n.name);
 };
+const suggestDuration = (ctx: CodeContext, ms: number) => suggestScale(ctx, ctx.durations.map((d) => ({ ...d, px: d.ms })), ms);
 
 const COLOR_RE = /(?<![\w&/-])(#[0-9a-fA-F]{8}\b|#[0-9a-fA-F]{6}\b|#[0-9a-fA-F]{3,4}\b|(?:rgba?|hsla?|oklch|oklab|lab|lch|hwb)\([^)]*\))/g;
 const FONT_SIZE_RE = /(?:font-size\s*:\s*|fontSize\s*:\s*['"]?|text-\[)(\d+(?:\.\d+)?)(px|rem)/g;
 const SPACE_RE = /(?:(?:padding|margin|gap|row-gap|column-gap|inset|top|right|bottom|left)(?:-(?:top|right|bottom|left|inline|block)(?:-start|-end)?)?\s*:\s*|(?:padding|margin|gap)(?:Top|Right|Bottom|Left|Inline|Block)?\s*:\s*['"]?|\b(?:p|m|px|py|pt|pr|pb|pl|mx|my|mt|mr|mb|ml|gap|gap-x|gap-y|space-x|space-y|inset|top|left|right|bottom)-\[)(-?\d+(?:\.\d+)?)(px|rem)/g;
 const RADIUS_RE = /(?:border-radius\s*:\s*|borderRadius\s*:\s*['"]?|rounded(?:-[a-z]{1,2})?-\[)(\d+(?:\.\d+)?)(px|rem)/g;
 const DURATION_RE = /(?:(?:transition|animation)(?:-duration)?\s*:[^;{}\n]*?|duration-\[|(?:transition|animation)Duration\s*:\s*['"]?)\b(\d+(?:\.\d+)?)(ms|s)\b/g;
+
+/* React Native styles hold plain numbers: `paddingTop: 18`, `height: compact ? 52 : 56`, `duration: 300`. */
+const NATIVE_VALUE = String.raw`\s*:\s*([^,{}\n]+)`;
+const nativeProp = (names: string) => new RegExp(String.raw`(?<![\w$.])(${names})${NATIVE_VALUE}`, 'g');
+const EDGES = '(?:Top|Bottom|Left|Right|Start|End|Horizontal|Vertical|Block|BlockStart|BlockEnd|Inline|InlineStart|InlineEnd)?';
+type NativeKind = 'spacing' | 'font-size' | 'line-height' | 'letter-spacing' | 'radius' | 'size' | 'duration';
+/** What to look for, and the smallest number that counts: a hairline, an icon's box or a one-frame delay is not a style choice. */
+const NATIVE_RULES: { kind: NativeKind; re: RegExp; min: number }[] = [
+  { kind: 'spacing', re: nativeProp(`(?:padding|margin)${EDGES}|gap|rowGap|columnGap`), min: 2 },
+  { kind: 'font-size', re: nativeProp('fontSize'), min: 1 },
+  { kind: 'line-height', re: nativeProp('lineHeight'), min: 1 },
+  { kind: 'letter-spacing', re: nativeProp('letterSpacing'), min: 0.01 },
+  { kind: 'radius', re: nativeProp('border(?:(?:Top|Bottom)(?:Left|Right|Start|End)|(?:Start|End)(?:Start|End))?Radius'), min: 1 },
+  { kind: 'size', re: nativeProp('(?:min|max)?(?:Height|Width)|height|width'), min: 24 },
+  { kind: 'duration', re: nativeProp('duration|delay'), min: 10 },
+  // Reanimated's builders: FadeIn.duration(300).delay(100)
+  { kind: 'duration', re: /\.(duration|delay)\(([^,(){}\n]+)\)/g, min: 10 },
+];
+/** Numbers typed into a value, leaving out strings, comments, token keys (space[3]), factors (* 2) and percentages. */
+const typedNumbers = (value: string) =>
+  [...value.replace(/'[^']*'|"[^"]*"|`[^`]*`/g, '').replace(/\/\*.*?\*\/|\/\/.*$/g, '').replace(/\[[^\]]*\]/g, '').replace(/[*/]\s*\d+(?:\.\d+)?|\d+(?:\.\d+)?\s*\*/g, '')
+    .matchAll(/(?<![\w.$])\d+(?:\.\d+)?(?![\w.%])/g)].map((m) => Number(m[0]));
+
+function* nativeNumbers(line: string): Generator<{ kind: NativeKind; prop: string; n: number }> {
+  if (/^\s*(?:\/\/|\*|\/\*)/.test(line)) return;
+  for (const { kind, re, min } of NATIVE_RULES) {
+    for (const m of line.matchAll(re)) for (const n of typedNumbers(m[2]!)) if (n >= min) yield { kind, prop: m[1]!, n };
+  }
+}
+/** Imports that mean a file styles or animates views. A plain .ts file without one is data or logic, where `height: 175` is no style. */
+const NATIVE_IMPORT_RE = /from\s+['"]react-native(?:-reanimated|-unistyles)?['"]/;
+
 const VAR_RE = /var\(\s*(--[a-z0-9-]+)/g;
 
 /** Hardcoded values and unapproved token usage in a UI source file. */
@@ -91,6 +133,7 @@ export function checkCode(path: string, text: string, ctx: CodeContext): Violati
   // `designhub-ignore-file: reason` in the first lines skips a file that styles something other than this product
   const head = /designhub-ignore-file(?::\s*(\S[^*]*?))?\s*(?:\*\/|-->)?\s*$/m.exec(text.split('\n').slice(0, 3).join('\n'));
   if (head) return head[1] ? [] : [{ path, line: 1, rule: 'ignore-reason', severity: 'error', msg: 'designhub-ignore-file needs a reason', fix: 'designhub-ignore-file: why this file is not product UI' }];
+  if (path.endsWith('.ts') && !NATIVE_IMPORT_RE.test(text)) return [];
   const out: Violation[] = [];
   const knownPrefixes = new Set([...ctx.byVar.keys()].map((v) => v.split('-').slice(0, 3).join('-')));
   const lines = text.split('\n');
@@ -125,17 +168,27 @@ export function checkCode(path: string, text: string, ctx: CodeContext): Violati
     for (const m of line.matchAll(SPACE_RE)) {
       const v = Number(m[1]);
       if (v === 0 || (v === 1 && m[2] === 'px')) continue;
-      push('hardcoded-spacing', `${m[1]}${m[2]}`, suggestScale(ctx.space, Math.abs(v) * (m[2] === 'rem' ? 16 : 1)));
+      push('hardcoded-spacing', `${m[1]}${m[2]}`, suggestScale(ctx, ctx.space, Math.abs(v) * (m[2] === 'rem' ? 16 : 1)));
     }
     for (const m of line.matchAll(RADIUS_RE)) {
       if (Number(m[1]) === 0) continue;
-      push('hardcoded-radius', `${m[1]}${m[2]}`, suggestScale(ctx.radius, Number(m[1]) * (m[2] === 'rem' ? 16 : 1)));
+      push('hardcoded-radius', `${m[1]}${m[2]}`, suggestScale(ctx, ctx.radius, Number(m[1]) * (m[2] === 'rem' ? 16 : 1)));
     }
     for (const m of line.matchAll(DURATION_RE)) {
       const ms = Number(m[1]) * (m[2] === 's' ? 1000 : 1);
       if (ms === 0) continue;
-      const n = nearest(ctx.durations, (d) => Math.abs(d.ms - ms));
-      push('hardcoded-duration', `${m[1]}${m[2]}`, n && `var(${cssVar(n.name)})`);
+      push('hardcoded-duration', `${m[1]}${m[2]}`, suggestDuration(ctx, ms));
+    }
+    if (ctx.reactNative) for (const { kind, prop, n } of nativeNumbers(line)) {
+      if (kind === 'size' && !ctx.size.length) continue; // a system without a size scale leaves sizes to the layout
+      const text = nearest(ctx.fontSize, (s) => Math.abs(s.px - n));
+      const fix = kind === 'spacing' ? suggestScale(ctx, ctx.space, n)
+        : kind === 'radius' ? suggestScale(ctx, ctx.radius, n)
+        : kind === 'size' ? suggestScale(ctx, ctx.size, n)
+        : kind === 'duration' ? suggestDuration(ctx, n)
+        : kind === 'font-size' ? text && `...${ctx.ref(text.name)}`
+        : 'it comes with the text style';
+      push(`hardcoded-${kind}`, `${prop}: ${n}`, fix);
     }
     for (const m of line.matchAll(VAR_RE)) {
       const v = m[1]!;
@@ -194,6 +247,9 @@ export function extractValues(texts: string[], top = 24): Extracted {
     for (const m of text.matchAll(SPACE_RE)) if (Number(m[1]) !== 0) inc(bins.spacing, `${Math.abs(Number(m[1]))}${m[2]}`);
     for (const m of text.matchAll(RADIUS_RE)) inc(bins.radius, `${m[1]}${m[2]}`);
     for (const m of text.matchAll(DURATION_RE)) inc(bins.durations, `${m[1]}${m[2]}`);
+    if (!NATIVE_IMPORT_RE.test(text)) continue;
+    const bin = { spacing: bins.spacing, 'font-size': bins.fontSizes, radius: bins.radius, duration: bins.durations };
+    for (const line of text.split('\n')) for (const { kind, n } of nativeNumbers(line)) if (kind in bin) inc(bin[kind as keyof typeof bin], String(n));
   }
   const sorted = (m: Map<string, number>) => [...m.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, top);
   return { colors: sorted(bins.colors), fontSizes: sorted(bins.fontSizes), spacing: sorted(bins.spacing), radius: sorted(bins.radius), durations: sorted(bins.durations) };

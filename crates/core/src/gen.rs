@@ -997,18 +997,25 @@ fn rn_value(d: &Design, name: &str, theme: Option<&str>) -> Option<String> {
                 }
             }
             let w = sub(&v["fontWeight"]);
-            if let Some(n) = w.as_f64() {
-                // React Native accepts weights in steps of 100
-                parts.push(format!("fontWeight: '{}'", ((n / 100.0).round() * 100.0).clamp(100.0, 900.0) as i64));
-            }
-            let fam = sub(&v["fontFamily"]);
-            let fam = match &fam {
-                Value::Array(a) => a.first().and_then(|x| x.as_str()).map(String::from),
-                Value::String(s) => Some(s.clone()),
-                _ => None,
-            };
-            if let Some(f) = fam {
-                parts.push(format!("fontFamily: {}", js(&f)));
+            // React Native accepts weights in steps of 100
+            let weight = w.as_f64().map(|n| (((n / 100.0).round() * 100.0).clamp(100.0, 900.0) as i64).to_string());
+            // a font the app loads per weight (faces on the fontFamily token) replaces family and weight
+            let face = weight.as_ref().and_then(|w| d.follow(is_alias(&v["fontFamily"])?, theme)?.ext.as_ref()?.get("faces")?.get(w)?.as_str());
+            if let Some(f) = face {
+                parts.push(format!("fontFamily: {}", js(f)));
+            } else {
+                if let Some(w) = weight {
+                    parts.push(format!("fontWeight: '{w}'"));
+                }
+                let fam = sub(&v["fontFamily"]);
+                let fam = match &fam {
+                    Value::Array(a) => a.first().and_then(|x| x.as_str()).map(String::from),
+                    Value::String(s) => Some(s.clone()),
+                    _ => None,
+                };
+                if let Some(f) = fam {
+                    parts.push(format!("fontFamily: {}", js(&f)));
+                }
             }
             let ls = sub(&v["letterSpacing"]);
             if let Some(n) = dim_num(&ls) {
@@ -1772,6 +1779,22 @@ mod tests {
         // oklch(62.8% 0.2577 29.23) is sRGB red
         assert_eq!(oklch_hex(0.628, 0.2577, 29.23, None), "#ff0000");
     }
+    #[test]
+    fn text_style_names_the_font_for_its_weight() {
+        let ty = |ext: &str| {
+            let src = format!(
+                r#"{{"$extensions":{{"designhub":{{"status":"approved","by":"ana"}}}},"type":{{"family":{{"$type":"fontFamily","body":{{"$value":["Inter"]{ext}}}}},"label":{{"$type":"typography","$value":{{"fontFamily":"{{type.family.body}}","fontWeight":600,"fontSize":{{"value":14,"unit":"px"}},"lineHeight":1.5}}}}}}}}"#
+            );
+            let d = Design::from_files([("design/tokens/type.tokens.json".to_string(), src)].into());
+            rn_value(&d, "type.label", None).unwrap()
+        };
+        assert_eq!(ty(""), r#"{ fontSize: 14, lineHeight: 21, fontWeight: '600', fontFamily: "Inter" }"#);
+        assert_eq!(
+            ty(r#","$extensions":{"designhub":{"faces":{"600":"Inter_600SemiBold"}}}"#),
+            r#"{ fontSize: 14, lineHeight: 21, fontFamily: "Inter_600SemiBold" }"#
+        );
+    }
+
     #[test]
     fn imports() {
         assert_eq!(rel_import("src/screens/Ledger.tsx", "src/components/ListRow.tsx"), "../components/ListRow");

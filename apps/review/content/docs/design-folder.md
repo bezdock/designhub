@@ -77,6 +77,32 @@ A pair that passes within 5 points (APCA Lc) of its minimum gets a warning, so y
 
 `design/generated/` holds `tokens.css`, `tokens.ts`, a Tailwind v4 `@theme`, and a `DESIGN.md` that other tools can read. They're rebuilt on every proposal, never edited by hand and never read by agents. CI fails if they're out of date.
 
+### React Native
+
+React Native can't read CSS variables. Set the target in the manifest, through `design_propose` (kind `manifest`, content `{ "target": "react-native" }`), and `tokens.ts` holds plain values instead:
+
+```ts
+import { color, space, type } from '../design/generated/tokens';
+
+const t = color[theme]; // 'light' or 'dark'
+<Text style={{ ...type.body, color: t.textDefault, marginTop: space.inset }} />
+```
+
+There is one export per token group, with the rest of the name in camel case: `color.text.default` is `color[theme].textDefault` and `space.4` is `space[4]`. Sizes are in dp (1rem is 16), durations in ms, colors in hex, and text styles are ready to spread. Groups that a theme overrides are keyed by theme first. The other generated files stay the same.
+
+A custom font has one name per weight in React Native. List the names your app loads on the `fontFamily` token, and each text style gets the right one:
+
+```json
+"body": {
+  "$value": ["Inter", "sans-serif"],
+  "$extensions": { "designhub": { "faces": { "400": "Inter_400Regular", "600": "Inter_600SemiBold" } } }
+}
+```
+
+A text style with a weight that has no name fails the check. Without `faces`, styles use the family name and `fontWeight`.
+
+The target also changes the code check, see [CLI](/docs/cli#react-native). Before you set it, move the CLI, the plugin and the CI check to a release that has it, because older ones reject the field.
+
 ## Status
 
 Every item (a token file, a contract, an icon, a flow) carries a status:

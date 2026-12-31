@@ -2,7 +2,8 @@ import { brandViolations } from './brand.js';
 import { contrast, flatten, hexOf, THRESHOLDS } from './color.js';
 import { items, type Design } from './load.js';
 import { buildManifest, GENERATOR_VERSION, manifestJson } from './manifest.js';
-import { type ColorValue, type Contract, MANIFEST_MAX_BYTES, Manifest, type Pair, TOKEN_TYPES, type TokenType } from './schema.js';
+import { facesOf, isReactNative, textFace } from './react-native.js';
+import { type ColorValue, type Contract, FontFaces, MANIFEST_MAX_BYTES, Manifest, type Pair, TOKEN_TYPES, type TokenType } from './schema.js';
 import { checkSvg } from './svg.js';
 import { aliasesIn, AliasError, aliasTarget, containsAlias, flattenFile, isAlias, resolveToken, type Token, type TokenSet, tokenSet } from './tokens.js';
 import { utf8Bytes, type Violation } from './violation.js';
@@ -61,6 +62,11 @@ export function validateDesign(design: Design, opts: ValidateOptions = {}): Viol
         push({ path: t.file, rule: 'token-value', severity: 'error', msg: `${t.name}: ${r.error.issues[0]?.message ?? 'invalid'} for $type ${t.type}` });
       } else if (t.type === 'color' && (t.value as ColorValue).colorSpace !== 'oklch') {
         push({ path: t.file, rule: 'token-oklch', severity: 'warn', msg: `${t.name} uses ${(t.value as ColorValue).colorSpace}`, fix: 'store colors in oklch' });
+      }
+      const faces = facesOf(t);
+      if (faces !== undefined) {
+        const f = FontFaces.safeParse(faces);
+        if (!f.success) { invalid.add(id(t)); push({ path: t.file, rule: 'font-face', severity: 'error', msg: `${t.name}: faces ${f.error.issues[0]?.message ?? 'invalid'}`, fix: 'faces: {"400": "Inter_400Regular", "600": "Inter_600SemiBold"}' }); }
       }
       if (t.override?.status === 'approved' && t.override.by === 'agent') {
         push({ path: t.file, rule: 'status-agent-approved', severity: 'error', msg: `${t.name} approved by agent`, fix: 'only a human can approve' });
@@ -139,6 +145,15 @@ export function validateDesign(design: Design, opts: ValidateOptions = {}): Viol
     if (primaries.every((p) => GENERIC_FONTS.includes(p))) {
       push({ path: families[0]!.file, rule: 'generic-font', severity: 'warn', msg: `only generic families (${[...new Set(primaries)].join(', ')})`, fix: 'pick a typeface that fits brand.md, or get explicit human approval' });
     }
+  }
+
+  const text = sets.get(themes[0])!;
+  for (const t of text.values()) {
+    if (t.type !== 'typography' || uses(text, t.name, (x) => invalid.has(id(x)))) continue;
+    try {
+      const f = textFace(text, t.name);
+      if (f && !f.faces[f.weight]) push({ path: t.file, rule: 'font-face', severity: 'error', msg: `${t.name} uses weight ${f.weight}, and ${f.family} has no font for it (${Object.keys(f.faces).join(', ')})`, fix: `add "${f.weight}" to the faces of ${f.family}, or use a weight it has` });
+    } catch { /* broken alias, reported above */ }
   }
 
   const sizes = [...new Set([...(sets.get(themes[0])?.values() ?? [])].flatMap((t) => {
@@ -220,6 +235,9 @@ export function validateDesign(design: Design, opts: ValidateOptions = {}): Viol
         msg: `written by DesignHub generator ${gen === undefined ? '0 (before versioning)' : `v${String(gen)}`}, this DesignHub is v${GENERATOR_VERSION}`,
         fix: 'use the same DesignHub release for the plugin, check action and review app, then rebuild (designhub build)',
       });
+    }
+    if (!isReactNative(design) && /\b(?:react-native|expo)\b/i.test(String(design.manifestRaw.stack))) {
+      push({ path: 'design/manifest.json', rule: 'manifest-target', severity: 'warn', msg: `stack is ${String(design.manifestRaw.stack)}, but tokens.ts and the code check are set up for CSS`, fix: 'propose the manifest with "target": "react-native"' });
     }
     const bytes = utf8Bytes(JSON.stringify(design.manifestRaw));
     if (bytes > MANIFEST_MAX_BYTES) push({ path: 'design/manifest.json', rule: 'manifest-size', severity: 'error', msg: `${bytes} B > ${MANIFEST_MAX_BYTES} B` });

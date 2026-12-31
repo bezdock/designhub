@@ -3,7 +3,7 @@ import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'n
 import { join, resolve } from 'node:path';
 import { z } from 'zod';
 import { buildDesign, checkPaths, migrateCode } from './build.js';
-import { extractValues, UI_FILE_RE } from './code-check.js';
+import { extractValues, isUiFile } from './code-check.js';
 import { SCHEMAS } from './schema.js';
 import { formatViolation, hasErrors } from './violation.js';
 
@@ -45,7 +45,7 @@ switch (cmd) {
     const walk = (p: string) => {
       const st = statSync(p);
       if (st.isDirectory()) { if (!/node_modules|\.git|dist|design$/.test(p)) for (const f of readdirSync(p)) walk(join(p, f)); }
-      else if (UI_FILE_RE.test(p)) texts.push(readFileSync(p, 'utf8'));
+      else if (isUiFile(p, true)) texts.push(readFileSync(p, 'utf8'));
     };
     for (const d of args.length ? args : ['.']) walk(resolve(d));
     const ex = extractValues(texts);

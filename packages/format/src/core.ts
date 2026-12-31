@@ -7,6 +7,7 @@ export * from './color.js';
 export * from './validate.js';
 export * from './manifest.js';
 export * from './generate.js';
+export { isReactNative } from './react-native.js';
 export * from './svg.js';
 export * from './code-check.js';
 export * from './find.js';

@@ -99,6 +99,9 @@ export const MOTION_PRESETS = ['fade', 'push', 'pop', 'slide-up', 'scale', 'shar
 /** DTCG gradient: color stops. The angle (linear) or shape (radial) lives in $extensions.designhub. */
 export const GradientValue = z.array(z.object({ color: orAlias(ColorValue), position: orAlias(z.number().min(0).max(1)) }).strict()).min(2);
 
+/** Font names the app loads for a family, by weight. React Native has one font per weight: {"600": "Inter_600SemiBold"}. */
+export const FontFaces = z.record(z.string().regex(/^[1-9]00$/, 'weights are 100 to 900'), z.string().min(1)).refine((f) => Object.keys(f).length > 0, 'needs at least one weight');
+
 export const TOKEN_TYPES = {
   color: ColorValue,
   dimension: DimensionValue,
@@ -124,7 +127,7 @@ export const TokenNode = z
     $deprecated: z.union([z.boolean(), z.string()]).optional(),
     $extensions: Ext(
       Meta.partial()
-        .extend({ preset: z.enum(MOTION_PRESETS).optional(), reduced: z.enum(MOTION_PRESETS).optional(), angle: z.number().min(0).max(360).optional(), shape: z.enum(['linear', 'radial']).optional() })
+        .extend({ preset: z.enum(MOTION_PRESETS).optional(), reduced: z.enum(MOTION_PRESETS).optional(), angle: z.number().min(0).max(360).optional(), shape: z.enum(['linear', 'radial']).optional(), faces: FontFaces.optional() })
         .strict(),
     ).optional(),
   })
@@ -204,6 +207,8 @@ export const Manifest = z
     gen: z.number().int().optional(),
     name: z.string(),
     stack: z.string(),
+    /** what tokens.ts and the code check speak: CSS when absent */
+    target: z.enum(['react-native']).optional(),
     /** the brand repo this system inherits from: owner/repo@sha7 (design/brand.lock.json) */
     brand: z.string().optional(),
     /** preview deployment URL template; placeholders {pr} {branch} {sha} {path} */
