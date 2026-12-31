@@ -1,4 +1,5 @@
-import { Fragment, type ReactNode, type RefObject, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, memo, type ReactNode, type RefObject, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Camera, type Rect, useDrawnZoom } from '../lib/camera';
 import type { ScreenInfo } from '../lib/core';
 import { type Edge, edgesOf } from '../lib/journey';
 import { boundsOf, useMoved } from '../lib/layout';
@@ -7,7 +8,7 @@ import { componentMatrix, type Use } from '../lib/preview';
 import { paintOf } from '../lib/paint';
 import { fillOf, shapeOf } from '../lib/shape';
 import { textOf, type Tree } from '../lib/twin';
-import { Board, Chrome, Hint, type Rect, ResetLayout, SideList, Tag, type Tool, Tools, useCamera, useItemDrag, useWires, Wires } from '../ui/Board';
+import { Board, Chrome, Hint, Name, Picked, ResetLayout, SideList, Tag, type Tool, Tools, useItemDrag, useWires, Wires } from '../ui/Board';
 import { card, chip, mono, Seg } from '../ui/Desk';
 import { Fitted, Specimen, useFit } from '../ui/Specimen';
 import { type Box, Live, useScreenHtml } from './Live';
@@ -78,7 +79,7 @@ interface Props {
 /** Components on the board, in the order the screens use them. Open one and its cases spread out in light and dark. */
 export function ComponentsBoard(p: Props) {
   const view = useRef<HTMLDivElement>(null);
-  const camera = useCamera(view);
+  const [camera] = useState(() => new Camera());
   const [tool, setTool] = useState<Tool>('select');
   const [listOpen, setListOpen] = useState(!p.phone);
   const comps = useComps(p.design, p.trees, p.order, p.files);
@@ -92,7 +93,7 @@ export function ComponentsBoard(p: Props) {
   );
 }
 
-type Shared = Props & { comps: Comp[]; sets: { theme: string; set: TokenSet }[]; camera: ReturnType<typeof useCamera>; view: RefObject<HTMLDivElement | null>; tool: Tool; setTool: (t: Tool) => void; listOpen: boolean; setListOpen: (o: boolean) => void };
+type Shared = Props & { comps: Comp[]; sets: { theme: string; set: TokenSet }[]; camera: Camera; view: RefObject<HTMLDivElement | null>; tool: Tool; setTool: (t: Tool) => void; listOpen: boolean; setListOpen: (o: boolean) => void };
 const setOf = (sets: Shared['sets'], theme: Theme) => (sets.find((s) => s.theme === theme) ?? sets[0]!).set;
 
 function Overview({ repo, comps, sets, design, trees, screens, head, camera, view, tool, setTool, listOpen, setListOpen, phone, top, onFocus, queuedNames }: Shared) {
@@ -108,7 +109,7 @@ function Overview({ repo, comps, sets, design, trees, screens, head, camera, vie
   const shape = useMemo(() => JSON.stringify([...auto]), [auto]);
   const fitted = useRef('');
   useEffect(() => { if (comps.length && fitted.current !== shape) { fitAll(fitted.current !== ''); fitted.current = shape; } }, [comps.length, shape, fitAll]);
-  const k = camera.cam.k;
+  const k = useDrawnZoom(camera);
   const changedLayout = Object.keys(moved).length > 0;
   const [active, setActive] = useState<string>();
   const links = useMemo(() => flow.map((e) => ({ key: `${e.from}>${e.to}`, from: e.from, to: e.to, text: e.label })), [flow]);
@@ -121,14 +122,14 @@ function Overview({ repo, comps, sets, design, trees, screens, head, camera, vie
         {comps.map((x, i) => {
           const at = spots.get(x.c.name)!;
           return (
-            <CompCard key={x.c.name} at={at} k={k} delay={i} tool={tool} bg={paintOf(design, light).paper.css} label={x.c.name} sub={queuedNames.has(x.c.name) ? 'queued' : statusWord(x.status).toLowerCase()}
+            <CompCard key={x.c.name} at={at} camera={camera} delay={i} tool={tool} bg={paintOf(design, light).paper.css} label={x.c.name} sub={queuedNames.has(x.c.name) ? 'queued' : statusWord(x.status).toLowerCase()}
               onOpen={() => onFocus(x.c.name)} onMove={(dx, dy) => move(x.c.name, at, dx, dy)}
               onPick={(on) => setActive((c) => (on ? x.c.name : c === x.c.name ? undefined : c))}>
               <CaseBody part="matrix" x={x} set={light} design={design} head={head} trees={trees} theme="light" />
             </CompCard>
           );
         })}
-        {!phone && labels.map((t) => <Tag key={t.key} x={t.x} y={t.y} k={k} on={own.length > 0}>{t.text}</Tag>)}
+        {!phone && labels.map((t) => <Tag key={t.key} x={t.x} y={t.y} on={own.length > 0}>{t.text}</Tag>)}
       </Board>
       <Chrome top={top} phone={phone}><Hint text={phone ? 'Pinch to zoom, drag to move around. Tap one to open it.' : 'Tap a component to open every variant and state, light and dark.'} />{!phone && changedLayout && <ResetLayout onReset={reset} />}</Chrome>
       {!phone && (
@@ -139,25 +140,24 @@ function Overview({ repo, comps, sets, design, trees, screens, head, camera, vie
       )}
       {phone && changedLayout && <div className="absolute bottom-6 left-3 z-20"><ResetLayout onReset={reset} /></div>}
       <div className={`absolute z-20 ${phone ? 'right-3 bottom-6' : 'right-4 bottom-4'}`}>
-        <Tools tool={tool} onTool={setTool} k={k} onZoom={camera.zoomStep} onFit={() => fitAll()} phone={phone} />
+        <Tools tool={tool} onTool={setTool} camera={camera} onFit={() => fitAll()} phone={phone} />
       </div>
     </>
   );
 }
 
-function CompCard({ at, k, delay, tool, label, sub, onOpen, onMove, onPick, children, w = CW, h = CH, on = false, bg }: {
-  at: { x: number; y: number }; k: number; delay: number; tool: Tool; label: string; sub: string; onOpen: () => void; onMove?: (dx: number, dy: number) => void; onPick?: (on: boolean) => void;
+function CompCard({ at, camera, delay, tool, label, sub, onOpen, onMove, onPick, children, w = CW, h = CH, on = false, bg }: {
+  at: { x: number; y: number }; camera: Camera; delay: number; tool: Tool; label: string; sub: string; onOpen: () => void; onMove?: (dx: number, dy: number) => void; onPick?: (on: boolean) => void;
   children: ReactNode; w?: number; h?: number; on?: boolean; bg?: string | undefined;
 }) {
-  const drag = useItemDrag(k, onMove ?? (() => undefined), onOpen, onPick);
+  const drag = useItemDrag(camera, onMove ?? (() => undefined), onOpen, onPick);
   return (
     <div data-item className="dh-rise absolute" style={{ left: at.x, top: at.y, width: w, height: h, animationDelay: `${0.04 * delay}s` }} {...(tool === 'hand' ? {} : drag)}>
-      <div className="pointer-events-none absolute bottom-full left-0 flex origin-bottom-left items-baseline gap-1.5 pb-2 whitespace-nowrap" style={{ transform: `scale(${1 / k})` }}>
-        <span className="font-semibold">{label}</span><span className="text-desk-muted">{sub}</span>
-      </div>
-      <div className="relative size-full overflow-hidden rounded-2xl shadow-float" style={{ background: bg, outline: on ? `${Math.max(3, 3 / k)}px solid var(--color-desk-signal)` : undefined, outlineOffset: Math.max(6, 6 / k) }}>
+      <Name x={at.x} y={at.y} delay={delay}><span className="font-semibold">{label}</span><span className="text-desk-muted">{sub}</span></Name>
+      <div className="relative size-full overflow-hidden rounded-2xl shadow-float" style={{ background: bg }}>
         <div className="pointer-events-none absolute inset-0">{children}</div>
       </div>
+      {on && <Picked x={at.x} y={at.y} w={w} h={h} radius="--radius-2xl" />}
     </div>
   );
 }
@@ -208,7 +208,7 @@ function Matrix({ x, set, design, title, muted }: { x: Comp; set: TokenSet; desi
 }
 
 /** What one case of a component shows, drawn in the app's own colours for one theme. */
-function CaseBody({ part, x, set, design, head, trees, theme }: { part: Part; x: Comp; set: TokenSet; design: Design; head: Snap; trees: Record<string, Tree>; theme: Theme }) {
+const CaseBody = memo(function CaseBody({ part, x, set, design, head, trees, theme }: { part: Part; x: Comp; set: TokenSet; design: Design; head: Snap; trees: Record<string, Tree>; theme: Theme }) {
   const m = componentMatrix(x.c, set);
   const variants = m.variants.length ? m.variants : [undefined];
   const { box, k } = useFit(300, 200, 1);
@@ -263,7 +263,7 @@ function CaseBody({ part, x, set, design, head, trees, theme }: { part: Part; x:
       </div>
     </div>
   </>);
-}
+});
 
 function UseShot({ id, name, head, theme, trees, muted }: { id: string; name: string; head: Snap; theme: Theme; trees: Record<string, Tree>; muted: string }) {
   const { html } = useScreenHtml(head, id, { theme });
@@ -294,7 +294,6 @@ function Focus(p: Shared & { cur: Comp }) {
   const pick = (c: Part) => { setSel((s) => ({ ...s, c })); fitRow(CASES.findIndex((x) => x.id === c)); };
   const at = comps.findIndex((x) => x === cur);
   const step = (d: number) => { const n = comps[(at + d + comps.length) % comps.length]; if (n) onFocus(n.c.name); };
-  const k = camera.cam.k;
   const caseNow = CASES.find((c) => c.id === sel.c)!;
 
   const bar = (
@@ -341,7 +340,7 @@ function Focus(p: Shared & { cur: Comp }) {
         {CASES.map((c, i) => (['light', 'dark'] as const).map((theme) => {
           const set = setOf(sets, theme);
           return (
-            <CompCard key={`${c.id}-${theme}`} at={{ x: theme === 'light' ? 0 : CW + GAP_X, y: rowY(i) }} k={k} delay={i} tool={tool} label={theme === 'light' ? c.name : ''} sub={theme} bg={paintOf(design, set).paper.css}
+            <CompCard key={`${c.id}-${theme}`} at={{ x: theme === 'light' ? 0 : CW + GAP_X, y: rowY(i) }} camera={camera} delay={i} tool={tool} label={theme === 'light' ? c.name : ''} sub={theme} bg={paintOf(design, set).paper.css}
               on={sel.c === c.id && sel.theme === theme} onOpen={() => { setSel({ c: c.id, theme }); if (sel.c !== c.id) fitRow(i); }}>
               <CaseBody part={c.id} x={cur} set={set} design={design} head={head} trees={trees} theme={theme} />
             </CompCard>
@@ -374,7 +373,7 @@ function Focus(p: Shared & { cur: Comp }) {
       )}
       {!phone && (
         <div className="absolute right-4 bottom-4 z-20">
-          <Tools tool={tool} onTool={setTool} k={k} onZoom={camera.zoomStep} onFit={() => fitRow(CASES.findIndex((c) => c.id === sel.c))} />
+          <Tools tool={tool} onTool={setTool} camera={camera} onFit={() => fitRow(CASES.findIndex((c) => c.id === sel.c))} />
         </div>
       )}
     </>

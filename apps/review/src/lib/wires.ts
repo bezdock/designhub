@@ -181,12 +181,19 @@ export function placeLabels(lines: Line[], at: Map<string, Pt>, s: CardSize, k: 
   const title = Math.max(s.title, 30 / k);
   const solid: Box[] = [...at.values()].map((c) => ({ x: c.x, y: c.y - title, w: s.w, h: s.h + title }));
   const gap = 3 / k;
-  const segs = lines.flatMap((l) => l.pts.slice(1).map((q, i) => { const p = l.pts[i]!; return { key: l.key, p, q, box: { x: Math.min(p.x, q.x) - gap, y: Math.min(p.y, q.y) - gap, w: Math.abs(p.x - q.x) + 2 * gap, h: Math.abs(p.y - q.y) + 2 * gap } }; }));
+  const ofLine = lines.map((l) => l.pts.slice(1).map((q, i) => { const p = l.pts[i]!; return { key: l.key, p, q, box: { x: Math.min(p.x, q.x) - gap, y: Math.min(p.y, q.y) - gap, w: Math.abs(p.x - q.x) + 2 * gap, h: Math.abs(p.y - q.y) + 2 * gap } }; }));
+  const segs = ofLine.flat();
   const placed: (Label & { box: Box })[] = [];
-  for (const l of lines) {
+  for (const [i, l] of lines.entries()) {
     const w = labelW(l.text) / k, h = LABEL_H / k;
     let best: { box: Box; bad: number } | undefined;
-    const own = segs.filter((g) => g.key === l.key).toSorted((a, b) => Number(a.p.y !== a.q.y) - Number(b.p.y !== b.q.y) || b.box.w + b.box.h - a.box.w - a.box.h);
+    const mine = ofLine[i]!;
+    // a label never strays further from its line than its own size, so only what lies around the line can be in its way
+    const x0 = Math.min(...mine.map((g) => g.box.x)) - w - gap * 2, y0 = Math.min(...mine.map((g) => g.box.y)) - h - gap * 2;
+    const x1 = Math.max(...mine.map((g) => g.box.x + g.box.w)) + w + gap * 2, y1 = Math.max(...mine.map((g) => g.box.y + g.box.h)) + h + gap * 2;
+    const around = (b: Box) => b.x < x1 && b.x + b.w > x0 && b.y < y1 && b.y + b.h > y0;
+    const cards = solid.filter(around), others = segs.filter((g) => g.key !== l.key && around(g.box)), labels = placed.filter((p) => around(p.box));
+    const own = mine.toSorted((a, b) => Number(a.p.y !== a.q.y) - Number(b.p.y !== b.q.y) || b.box.w + b.box.h - a.box.w - a.box.h);
     for (const g of own) {
       const flat = g.p.y === g.q.y;
       if (!all && (flat ? g.box.w < w : g.box.h < h * 1.8)) continue;
@@ -195,7 +202,7 @@ export function placeLabels(lines: Line[], at: Map<string, Pt>, s: CardSize, k: 
         if (best && !best.bad) break;
         const x = g.p.x + (g.q.x - g.p.x) * t + dx, y = g.p.y + (g.q.y - g.p.y) * t - (flat ? h / 2 + gap * 1.5 : 0);
         const box = { x: x - w / 2, y: y - h / 2, w, h };
-        const bad = solid.reduce((n, b) => n + hit(box, b) * 3, 0) + placed.reduce((n, b) => n + hit(box, b.box) * 9, 0) + segs.reduce((n, b) => (b.key === l.key ? n : n + hit(box, b.box)), 0);
+        const bad = cards.reduce((n, b) => n + hit(box, b) * 3, 0) + labels.reduce((n, b) => n + hit(box, b.box) * 9, 0) + others.reduce((n, b) => n + hit(box, b.box), 0);
         if (!best || bad < best.bad) best = { box, bad };
       }
       if (best && !best.bad) break;
