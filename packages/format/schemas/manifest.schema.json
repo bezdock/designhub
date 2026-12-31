@@ -17,6 +17,12 @@
     "stack": {
       "type": "string"
     },
+    "target": {
+      "type": "string",
+      "enum": [
+        "react-native"
+      ]
+    },
     "brand": {
       "type": "string"
     },
